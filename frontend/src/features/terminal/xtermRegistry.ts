@@ -5,6 +5,7 @@ import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { api, events, type TerminalDataEvent } from "@/lib/ipc";
+import { noteTerminalInput } from "@/stores/agentActivity";
 
 interface Entry {
   term: XTerm;
@@ -137,7 +138,10 @@ export function ensureXterm(id: string, fontSize: number): Entry {
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    term.onData((data) => void api.terminalWrite(id, data).catch(() => {}));
+    term.onData((data) => {
+      noteTerminalInput(id);
+      void api.terminalWrite(id, data).catch(() => {});
+    });
     term.onResize(({ cols, rows }) => {
       if (entries.get(id)?.fixed) return;
       void api.terminalResize(id, cols, rows).catch(() => {});

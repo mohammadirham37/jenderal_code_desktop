@@ -2,7 +2,7 @@
  *  modal), and recently opened projects for quick switching. */
 import { useEffect, useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { FolderGit2, FolderOpen, FolderPlus, History, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { CheckCircle2, FolderGit2, FolderOpen, FolderPlus, History, Loader2, MessageSquare, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useApp } from "@/stores/app";
 import { useChat } from "@/stores/chat";
 import { IconButton, Modal } from "@/components/ui";
@@ -10,6 +10,7 @@ import { formatRelative } from "@/lib/format";
 import type { WorkspaceInfo } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
 import { useCenterTabs } from "@/stores/centerTabs";
+import { projectActivity, useAgentActivity } from "@/stores/agentActivity";
 
 export function ChatSidebar() {
   const workspace = useApp((s) => s.workspace);
@@ -47,6 +48,12 @@ function ProjectList() {
   // Terminal / agent-CLI tabs still running in the other projects.
   const parked = useCenterTabs((s) => s.parked);
   const running = (id: string) => parked[id]?.tabs.filter((t) => !t.exited) ?? [];
+  // Agents working (spinner) or finished while unseen (check), per project.
+  const activity = useAgentActivity();
+  const currentTabs = useCenterTabs((s) => s.tabs);
+  const sessions = useChat((s) => s.sessions);
+  const activityOf = (id: string) =>
+    projectActivity(id, activity, workspace?.id ?? null, currentTabs, parked, (sid) => sessions.find((x) => x.id === sid)?.title);
   const [menu, setMenu] = useState<{ w: WorkspaceInfo; x: number; y: number } | null>(null);
 
   /** Take a project off the list (its chat history stays; opening the
@@ -92,6 +99,7 @@ function ProjectList() {
         {projects.length === 0 && <div className="px-2 py-6 text-center text-[11px] text-neutral-500">No projects yet</div>}
         {projects.map((w) => {
           const active = w.id === workspace?.id;
+          const act = activityOf(w.id);
           const Icon = w.is_git_repo ? FolderGit2 : FolderOpen;
           return (
             <div
@@ -111,7 +119,20 @@ function ProjectList() {
               <div className="flex items-center gap-1.5">
                 <Icon size={12} className={`shrink-0 ${active ? "text-accent-600 dark:text-accent-400" : "text-neutral-400"}`} />
                 <span className={`min-w-0 flex-1 truncate text-xs ${active ? "font-medium" : ""}`}>{w.name}</span>
-                {!active && running(w.id).length > 0 && (
+                {act.working.length > 0 ? (
+                  <span
+                    title={`Working: ${act.working.join(", ")}`}
+                    className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-accent-700 group-hover:hidden dark:text-accent-300"
+                  >
+                    <Loader2 size={11} className="animate-spin" />
+                    {act.working.length > 1 && act.working.length}
+                  </span>
+                ) : act.done ? (
+                  <span title="Agent finished" className="shrink-0 text-accent-600 group-hover:hidden dark:text-accent-400">
+                    <CheckCircle2 size={11} />
+                  </span>
+                ) : null}
+                {!active && !act.working.length && !act.done && running(w.id).length > 0 && (
                   <span
                     title={`Still running: ${running(w.id).map((t) => t.title).join(", ")}`}
                     className="flex shrink-0 items-center gap-1 rounded-[3px] bg-accent-500/10 px-1 font-mono text-[10px] text-accent-700 group-hover:hidden dark:text-accent-300"

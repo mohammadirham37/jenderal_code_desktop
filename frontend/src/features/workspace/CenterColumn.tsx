@@ -5,7 +5,7 @@
  *  tabs and the active tab carry over when the layout is switched. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Bot, Download, MessageSquare, Plus, RotateCcw, Settings, ShieldOff, Smartphone, Terminal as TerminalIcon, X } from "lucide-react";
+import { Bot, Download, Loader2, MessageSquare, Plus, RotateCcw, Settings, ShieldOff, Smartphone, Terminal as TerminalIcon, X } from "lucide-react";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { useApp } from "@/stores/app";
 import { CHAT_TAB, useCenterTabs, type CenterTab } from "@/stores/centerTabs";
@@ -13,6 +13,7 @@ import { Button, IconButton } from "@/components/ui";
 import { LazyXtermView, PanelSuspense } from "./lazy";
 import { AgentUsageButton } from "./AgentUsage";
 import { confirmAction } from "@/lib/confirm";
+import { useAgentActivity } from "@/stores/agentActivity";
 
 export function CenterColumn({
   leading,
@@ -25,6 +26,19 @@ export function CenterColumn({
 }) {
   const { tabs, activeId } = useCenterTabs(useShallow((s) => ({ tabs: s.tabs, activeId: s.activeId })));
   const showChat = activeId === CHAT_TAB;
+  // Spinner on agents that are working, a dot on ones that finished unseen.
+  const { busyTabs, doneTabs, busySessions } = useAgentActivity(
+    useShallow((s) => ({ busyTabs: s.busyTabs, doneTabs: s.doneTabs, busySessions: s.busySessions })),
+  );
+  const wsId = useApp((s) => s.workspace?.id);
+  const chatBusy = Object.values(busySessions).some((ws) => ws === wsId);
+  const spinner = <Loader2 size={12} className="animate-spin text-accent-600 dark:text-accent-400" />;
+  const withDot = (icon: ReactNode) => (
+    <span className="relative flex">
+      {icon}
+      <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-accent-500" />
+    </span>
+  );
   useNewTerminalShortcut();
 
   return (
@@ -34,7 +48,7 @@ export function CenterColumn({
         <div className="flex min-w-0 items-stretch overflow-x-auto [scrollbar-width:none]">
           <TabButton
             active={showChat}
-            icon={<MessageSquare size={12} />}
+            icon={chatBusy ? spinner : <MessageSquare size={12} />}
             label="Chat"
             onClick={() => useCenterTabs.getState().setActive(CHAT_TAB)}
           />
@@ -43,7 +57,11 @@ export function CenterColumn({
               key={t.id}
               active={t.id === activeId}
               icon={
-                t.bypass ? (
+                busyTabs[t.id] ? (
+                  spinner
+                ) : doneTabs[t.id] ? (
+                  withDot(t.bypass ? <ShieldOff size={12} className="text-red-500" /> : t.remote ? <Smartphone size={12} /> : <Bot size={12} />)
+                ) : t.bypass ? (
                   <ShieldOff size={12} className="text-red-500" />
                 ) : t.remote ? (
                   <Smartphone size={12} />
@@ -56,6 +74,8 @@ export function CenterColumn({
               label={t.title}
               title={
                 [
+                  busyTabs[t.id] && `${t.title}: working`,
+                  doneTabs[t.id] && `${t.title}: finished`,
                   t.remote && `${t.title}: opened from the phone (sized like the phone)`,
                   t.bypass && `${t.title}: permission checks bypassed`,
                 ]
