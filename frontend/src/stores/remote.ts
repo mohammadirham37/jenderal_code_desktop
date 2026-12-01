@@ -2,7 +2,6 @@
  *  `remote://status`. Sessions created from the phone reload the list. */
 import { create } from "zustand";
 import { api, events, type RemoteStatus } from "@/lib/ipc";
-import { useApp } from "@/stores/app";
 import { useChat } from "@/stores/chat";
 
 interface RemoteStore {
@@ -31,8 +30,6 @@ export function startRemoteSync() {
   void useRemote.getState().refresh();
   void events.remoteStatus((s) => useRemote.getState().setStatus(s)).catch(() => {});
   void events
-    .remoteSessions(({ workspace_id }) => {
-      if (useApp.getState().workspace?.id === workspace_id) void useChat.getState().loadSessions(workspace_id);
-    })
+    .remoteSessions(() => void useChat.getState().loadSessions())
     .catch(() => {});
 }

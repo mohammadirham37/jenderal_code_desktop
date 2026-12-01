@@ -60,7 +60,8 @@ interface ChatState {
   queueHeld: Record<string, boolean>;
 
   init: () => Promise<void>;
-  loadSessions: (workspaceId?: string) => Promise<void>;
+  /** Loads the sessions of every project (consumers filter by workspace). */
+  loadSessions: () => Promise<void>;
   loadProfiles: () => Promise<void>;
   selectSession: (id: string) => Promise<void>;
   newSession: (workspaceId: string, agentProfileId?: string, providerId?: string, modelName?: string) => Promise<string>;
@@ -266,8 +267,11 @@ export const useChat = create<ChatState>((set, get) => ({
     });
   },
 
-  loadSessions: async (workspaceId) => {
-    set({ sessions: await api.listSessions(workspaceId), sessionsLoaded: true });
+  // Always the full list: ChatPanel's "ensure a session" effect looks for the
+  // shown project's sessions in it, and a list narrowed to another project
+  // made it create an empty session on every project switch.
+  loadSessions: async () => {
+    set({ sessions: await api.listSessions(), sessionsLoaded: true });
   },
 
   loadProfiles: async () => {
@@ -295,13 +299,24 @@ export const useChat = create<ChatState>((set, get) => ({
   },
 
   newSession: async (workspaceId, agentProfileId, providerId, modelName) => {
+    // A plain "new conversation" reuses an empty one of the project instead
+    // of piling up untouched sessions.
+    if (!agentProfileId && !providerId && !modelName) {
+      const empty = get().sessions.find(
+        (x) => x.workspace_id === workspaceId && x.message_count === 0 && !running.has(x.id),
+      );
+      if (empty) {
+        await get().selectSession(empty.id);
+        return empty.id;
+      }
+    }
     const s = await api.createSession(workspaceId, agentProfileId, providerId, modelName);
     // In the list before it becomes active: ChatPanel's "ensure a session"
     // effect switches away from an active session it cannot find, which
     // made the first click on New conversation look like it did nothing.
     set((st) => ({ sessions: st.sessions.some((x) => x.id === s.id) ? st.sessions : [s, ...st.sessions] }));
     await get().selectSession(s.id);
-    await get().loadSessions(workspaceId);
+    await get().loadSessions();
     return s.id;
   },
 
