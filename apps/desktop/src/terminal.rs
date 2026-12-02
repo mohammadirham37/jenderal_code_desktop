@@ -60,14 +60,52 @@ pub enum TerminalEvent {
 type Observer = Arc<dyn Fn(&TerminalEvent) + Send + Sync>;
 
 /// Text ring buffer cut at char boundaries, plus the total output length
-/// (the `seq` of terminal data events).
-#[derive(Default)]
-struct Scrollback(String, u64);
+/// (the `seq` of terminal data events), plus a headless emulator of the
+/// screen.
+///
+/// The raw tail alone cannot redraw a full-screen program (OpenCode, vim,
+/// …): it only sends what changed, so replaying the last bytes on a blank
+/// emulator left a nearly empty screen. [`Scrollback::replay`] therefore
+/// adds a full repaint of the alternate screen from the emulator.
+struct Scrollback(String, u64, vt100::Parser);
+
+impl Default for Scrollback {
+    fn default() -> Self {
+        Self::new(24, 80)
+    }
+}
+
+fn nz(n: u16) -> std::num::NonZeroU16 {
+    std::num::NonZeroU16::new(n).unwrap_or(std::num::NonZeroU16::MIN)
+}
 
 impl Scrollback {
+    fn new(rows: u16, cols: u16) -> Self {
+        Self(String::new(), 0, vt100::Parser::new(nz(rows), nz(cols), 0))
+    }
+
+    fn resize(&mut self, rows: u16, cols: u16) {
+        self.2.set_size(nz(rows), nz(cols));
+    }
+
+    /// What a fresh emulator needs to show the terminal as it is now: the
+    /// recent output (history for the normal screen), then, while a
+    /// full-screen program runs, its whole screen and input modes.
+    fn replay(&self) -> String {
+        let screen = self.2.screen();
+        if !screen.alternate_screen() {
+            return self.0.clone();
+        }
+        let mut out = self.0.clone();
+        out.push_str("\x1b[?1049h");
+        out.push_str(&screen.state_formatted());
+        out
+    }
+
     /// Append and return the new total.
     fn push(&mut self, data: &str) -> u64 {
         self.1 += data.len() as u64;
+        self.2.process(data.as_bytes());
         self.0.push_str(data);
         if self.0.len() > SCROLLBACK_BYTES + SCROLLBACK_BYTES / 4 {
             let mut cut = self.0.len() - SCROLLBACK_BYTES;
@@ -266,7 +304,7 @@ impl TerminalManager {
             .filter(|t| !t.is_empty())
             .or_else(|| command.and_then(|c| c.split_whitespace().next()).map(str::to_string))
             .unwrap_or_else(|| "shell".to_string());
-        let scrollback = Arc::new(Mutex::new(Scrollback::default()));
+        let scrollback = Arc::new(Mutex::new(Scrollback::new(rows, cols)));
         // Insert before the reader starts so its EOF cleanup always finds it.
         lock(&self.handles).insert(
             id.to_string(),
@@ -385,6 +423,7 @@ impl TerminalManager {
         let changed = handle.info.cols != cols || handle.info.rows != rows;
         handle.info.cols = cols;
         handle.info.rows = rows;
+        handle.scrollback.lock().unwrap_or_else(|e| e.into_inner()).resize(rows, cols);
         handle
             .master
             .resize(PtySize {
@@ -410,10 +449,11 @@ impl TerminalManager {
         lock(&self.handles).get(id).map(|h| h.info.clone())
     }
 
-    /// The recent output of a terminal (up to [`SCROLLBACK_BYTES`]).
+    /// The recent output of a terminal (up to [`SCROLLBACK_BYTES`]), plus a
+    /// repaint of a full-screen program's screen (see [`Scrollback::replay`]).
     pub fn scrollback(&self, id: &str) -> Option<String> {
         let sb = lock(&self.handles).get(id).map(|h| h.scrollback.clone())?;
-        let text = sb.lock().unwrap_or_else(|e| e.into_inner()).0.clone();
+        let text = sb.lock().unwrap_or_else(|e| e.into_inner()).replay();
         Some(text)
     }
 
@@ -422,7 +462,7 @@ impl TerminalManager {
     pub fn snapshot(&self, id: &str) -> Option<(String, u64)> {
         let sb = lock(&self.handles).get(id).map(|h| h.scrollback.clone())?;
         let sb = sb.lock().unwrap_or_else(|e| e.into_inner());
-        Some((sb.0.clone(), sb.1))
+        Some((sb.replay(), sb.1))
     }
 
     pub fn kill(&self, id: &str) -> Result<()> {
@@ -474,6 +514,27 @@ mod tests {
         let a = argv(&build_command(Some("goose session")));
         assert_eq!(a[0], user_shell());
         assert_eq!(&a[1..], [shell_args(), vec!["-c", "goose session"]].concat());
+    }
+
+    #[test]
+    fn replay_repaints_a_full_screen_program() {
+        let mut sb = Scrollback::new(5, 20);
+        sb.push("$ opencode\r\n\x1b[?1049h\x1b[2J\x1b[1;1HHasil kerja\x1b[3;1Hbaris tiga");
+        // Lots of small updates push the first paint out of the raw tail.
+        for i in 0..(SCROLLBACK_BYTES / 2) {
+            sb.push(&format!("\x1b[5;1H{}", i % 10));
+        }
+        assert!(!sb.0.contains("Hasil kerja"));
+        let replay = sb.replay();
+        let mut fresh = vt100::Parser::new(nz(5), nz(20), 0);
+        fresh.process(replay.as_bytes());
+        let text = fresh.screen().contents();
+        assert!(fresh.screen().alternate_screen());
+        assert!(text.contains("Hasil kerja") && text.contains("baris tiga"), "{text}");
+
+        // Back on the normal screen the raw output is enough.
+        sb.push("\x1b[?1049l");
+        assert_eq!(sb.replay(), sb.0);
     }
 
     #[test]
