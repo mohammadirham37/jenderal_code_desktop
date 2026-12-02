@@ -90,15 +90,19 @@ impl Scrollback {
 
     /// What a fresh emulator needs to show the terminal as it is now: the
     /// recent output (history for the normal screen), then, while a
-    /// full-screen program runs, its whole screen and input modes.
+    /// full-screen program runs, its whole screen, and always the input
+    /// modes (mouse reporting, application cursor, bracketed paste). Without
+    /// them a re-attached phone lost touch scrolling in agent CLIs when the
+    /// mode switch had left the raw tail.
     fn replay(&self) -> String {
         let screen = self.2.screen();
-        if !screen.alternate_screen() {
-            return self.0.clone();
-        }
         let mut out = self.0.clone();
-        out.push_str("\x1b[?1049h");
-        out.push_str(&screen.state_formatted());
+        if screen.alternate_screen() {
+            out.push_str("\x1b[?1049h");
+            out.push_str(&screen.state_formatted());
+        } else {
+            out.push_str(&screen.input_mode_formatted());
+        }
         out
     }
 
@@ -519,7 +523,7 @@ mod tests {
     #[test]
     fn replay_repaints_a_full_screen_program() {
         let mut sb = Scrollback::new(5, 20);
-        sb.push("$ opencode\r\n\x1b[?1049h\x1b[2J\x1b[1;1HHasil kerja\x1b[3;1Hbaris tiga");
+        sb.push("$ opencode\r\n\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[2J\x1b[1;1HHasil kerja\x1b[3;1Hbaris tiga");
         // Lots of small updates push the first paint out of the raw tail.
         for i in 0..(SCROLLBACK_BYTES / 2) {
             sb.push(&format!("\x1b[5;1H{}", i % 10));
@@ -532,9 +536,15 @@ mod tests {
         assert!(fresh.screen().alternate_screen());
         assert!(text.contains("Hasil kerja") && text.contains("baris tiga"), "{text}");
 
-        // Back on the normal screen the raw output is enough.
+        // Mouse reporting survives even when its switch left the raw tail.
+        let mut fresh = vt100::Parser::new(nz(5), nz(20), 0);
+        fresh.process(replay.as_bytes());
+        assert!(fresh.screen().mouse_protocol_mode() != vt100::MouseProtocolMode::None);
+
+        // Back on the normal screen: the raw output, plus the input modes.
         sb.push("\x1b[?1049l");
-        assert_eq!(sb.replay(), sb.0);
+        assert!(sb.replay().starts_with(&sb.0));
+        assert!(!sb.replay()[sb.0.len()..].contains("\x1b[?1049h"));
     }
 
     #[test]
