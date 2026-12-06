@@ -119,7 +119,7 @@ function TerminalTabBody({ tab, active }: { tab: CenterTab; active: boolean }) {
   return (
     <div className={`absolute inset-0 flex-col ${active ? "flex" : "hidden"}`}>
       {tab.exited && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-3 py-1 font-mono text-[11px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-3 py-1 font-mono text-[12px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
           <span className={`min-w-0 flex-1 truncate ${tab.error ? "text-red-600 dark:text-red-400" : ""}`}>
             {tab.error ?? "Process exited"}
           </span>
@@ -156,7 +156,7 @@ function TabButton({
     <div
       onClick={onClick}
       title={title}
-      className={`group -mb-px flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-2.5 font-mono text-[10.5px] tracking-wide transition-colors ${
+      className={`group -mb-px flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-2.5 font-mono text-[11.5px] tracking-wide transition-colors ${
         active
           ? "border-accent-500 text-neutral-900 dark:text-neutral-100"
           : "border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
@@ -250,7 +250,7 @@ function NewTabMenu() {
                         });
                       })
                     }
-                    className="flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-1.5 font-mono text-[10px] text-accent-600 transition-colors hover:bg-accent-500/10 dark:text-accent-400"
+                    className="flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-1.5 font-mono text-[11px] text-accent-600 transition-colors hover:bg-accent-500/10 dark:text-accent-400"
                   >
                     <Download size={12} /> install
                   </button>
@@ -259,7 +259,7 @@ function NewTabMenu() {
                   <button
                     title={`Open with bypass permissions: ${a.command} ${bypass}`}
                     onClick={() => run(() => void useCenterTabs.getState().openAgent(a, true))}
-                    className="flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-1.5 font-mono text-[10px] text-neutral-500 transition-colors hover:bg-red-500/10 hover:text-red-500"
+                    className="flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-1.5 font-mono text-[11px] text-neutral-500 transition-colors hover:bg-red-500/10 hover:text-red-500"
                   >
                     <ShieldOff size={12} /> bypass
                   </button>
@@ -297,7 +297,7 @@ function MenuItem({
     >
       <span className="shrink-0 text-neutral-500">{icon}</span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint && <span className="shrink-0 font-mono text-[10px] text-neutral-500">{hint}</span>}
+      {hint && <span className="shrink-0 font-mono text-[11px] text-neutral-500">{hint}</span>}
     </button>
   );
 }

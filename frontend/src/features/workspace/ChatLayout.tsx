@@ -130,7 +130,7 @@ export function ChatLayout() {
               key={id}
               onClick={() => showTab(id)}
               title={label}
-              className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 font-mono text-[10.5px] tracking-wide uppercase transition-colors ${
+              className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 font-mono text-[11.5px] tracking-wide uppercase transition-colors ${
                 tab === id
                   ? "border-accent-500 text-neutral-900 dark:text-neutral-100"
                   : "border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"

@@ -171,7 +171,7 @@ function AppShell() {
             <button
               onClick={() => void useApp.getState().resetZoom()}
               title={`Zoom ${Math.round(zoom * 100)}% — click or press ${isMac ? "⌘0" : "Ctrl+0"} to reset`}
-              className="rounded-[4px] border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-neutral-600 transition-colors hover:border-accent-500 hover:text-accent-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
+              className="rounded-[4px] border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600 transition-colors hover:border-accent-500 hover:text-accent-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
             >
               {Math.round(zoom * 100)}%
             </button>

@@ -378,7 +378,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
     <div className="flex h-full min-h-0 flex-col bg-white dark:bg-neutral-950">
       {/* Header */}
       <div className="relative flex h-10 shrink-0 items-center gap-1.5 border-b border-neutral-200 px-3 dark:border-neutral-800">
-        <span className="min-w-0 truncate font-display text-[14px] font-semibold" title={session?.title}>
+        <span className="min-w-0 truncate font-display text-[15px] font-semibold" title={session?.title}>
           {session?.title ?? "New conversation"}
         </span>
         <div className="ml-auto flex items-center gap-0.5">
@@ -421,7 +421,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       </div>
 
       {chat.lastError && (
-        <div className="flex items-start gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-400">
+        <div className="flex items-start gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[12px] text-red-400">
           <span className="min-w-0 flex-1 break-words">{chat.lastError}</span>
           <button
             className="shrink-0 rounded px-1 hover:bg-red-500/20"
@@ -462,7 +462,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           )}
           <StreamingBubble full={full} />
           {busy && (
-            <div className="flex items-center gap-1.5 text-[11px] text-accent-600 dark:text-accent-400">
+            <div className="flex items-center gap-1.5 text-[12px] text-accent-600 dark:text-accent-400">
               <Spinner className="h-3 w-3" />
               {STATUS_LABEL[chat.status] ?? chat.status}
               {chat.statusDetail && (
@@ -481,10 +481,10 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       >
         <div className={column}>
           {notice && (
-            <div className="mb-1.5 rounded-md bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-500">{notice}</div>
+            <div className="mb-1.5 rounded-md bg-amber-500/10 px-2.5 py-1 text-[12px] text-amber-500">{notice}</div>
           )}
           {enhanceUndo !== null && !enhancing && (
-            <div className="mb-1.5 flex items-center gap-2 rounded-md bg-accent-500/10 px-2.5 py-1 text-[11px] text-accent-700 dark:text-accent-300">
+            <div className="mb-1.5 flex items-center gap-2 rounded-md bg-accent-500/10 px-2.5 py-1 text-[12px] text-accent-700 dark:text-accent-300">
               <PenLine size={11} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">Prompt enhanced. Review it, then send.</span>
               <button
@@ -522,7 +522,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
             } ${full ? "shadow-[0_18px_40px_-28px_rgba(0,0,0,0.55)]" : ""}`}
           >
             {dragOver && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-md bg-accent-500/10 font-mono text-[11px] uppercase tracking-wider text-accent-600 dark:text-accent-400">
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-md bg-accent-500/10 font-mono text-[12px] uppercase tracking-wider text-accent-600 dark:text-accent-400">
                 Drop to attach · project files as @, images as images, other files as paths
               </div>
             )}
@@ -551,7 +551,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                 {attachments.map((a) => (
                   <span
                     key={a}
-                    className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent-500/10 px-1.5 py-0.5 font-mono text-[10px] text-accent-600 dark:text-accent-400"
+                    className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent-500/10 px-1.5 py-0.5 font-mono text-[11px] text-accent-600 dark:text-accent-400"
                   >
                     <span className="truncate">{a}</span>
                     <button
@@ -594,7 +594,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               readOnly={enhancing}
               rows={full ? 3 : 2}
               className={`block w-full resize-none overflow-x-hidden bg-transparent px-3 pt-3 leading-relaxed text-neutral-900 placeholder-neutral-400 focus:outline-none dark:text-neutral-200 ${
-                full ? "text-[13px]" : "text-xs"
+                full ? "text-[14px]" : "text-xs"
               }`}
             />
             <div className="flex min-w-0 items-center gap-0.5 px-1.5 pb-1.5 pt-1">
@@ -628,7 +628,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                     <button
                       title="Stop"
                       onClick={() => void useChat.getState().cancel()}
-                      className="flex h-7 items-center gap-1 rounded-[5px] bg-red-600 px-2 font-mono text-[10px] uppercase tracking-wider text-white hover:bg-red-500"
+                      className="flex h-7 items-center gap-1 rounded-[5px] bg-red-600 px-2 font-mono text-[11px] uppercase tracking-wider text-white hover:bg-red-500"
                     >
                       <Square size={9} fill="currentColor" /> Stop
                     </button>
@@ -647,7 +647,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
             </div>
           </div>
           {full && (
-            <div className="mt-1.5 text-center text-[10px] text-neutral-400">
+            <div className="mt-1.5 text-center text-[11px] text-neutral-400">
               {busy
                 ? `Enter to queue · ${isMac ? "⌘" : "Ctrl+"}Enter to steer the running turn · Shift+Enter for newline`
                 : `Enter to send · Shift+Enter for newline · @ to attach a file · drop files here${vision === false ? "" : " · paste images"}`}
@@ -679,7 +679,7 @@ function PendingMessages({
   onSendNext: () => void;
 }) {
   if (steering.length === 0 && queued.length === 0) return null;
-  const row = "flex items-center gap-2 px-2.5 py-1 text-[12px]";
+  const row = "flex items-center gap-2 px-2.5 py-1 text-[13px]";
   return (
     <div className="animate-rise mb-1.5 divide-y divide-neutral-200 overflow-hidden rounded-[5px] border border-neutral-200 bg-neutral-50 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
       {steering.map((m) => (
@@ -695,12 +695,12 @@ function PendingMessages({
           <span className="eyebrow w-10 shrink-0">{i === 0 ? "Next" : `#${i + 1}`}</span>
           <span className="min-w-0 flex-1 truncate text-neutral-700 dark:text-neutral-300">{m.text}</span>
           {m.images.length > 0 && (
-            <span className="shrink-0 font-mono text-[10px] text-neutral-500">
+            <span className="shrink-0 font-mono text-[11px] text-neutral-500">
               {m.images.length} image{m.images.length === 1 ? "" : "s"}
             </span>
           )}
           {m.attachments.length > 0 && (
-            <span className="shrink-0 font-mono text-[10px] text-neutral-500">
+            <span className="shrink-0 font-mono text-[11px] text-neutral-500">
               <Paperclip size={10} className="mr-0.5 inline" />
               {m.attachments.length}
             </span>
@@ -724,11 +724,11 @@ function PendingMessages({
         </div>
       ))}
       {held && queued.length > 0 && (
-        <div className={`${row} justify-between text-[11px] text-neutral-500`}>
+        <div className={`${row} justify-between text-[12px] text-neutral-500`}>
           <span>Queue paused: the last turn was stopped or failed.</span>
           <button
             onClick={onSendNext}
-            className="flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-accent-600 hover:bg-accent-500/10 dark:text-accent-400"
+            className="flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-accent-600 hover:bg-accent-500/10 dark:text-accent-400"
           >
             <Play size={9} fill="currentColor" /> Send next
           </button>
@@ -758,7 +758,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
   const modelLabel = session?.model_name ?? "Select model";
 
   const chip =
-    "flex min-w-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[11px] text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800";
+    "flex min-w-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800";
 
   return (
     <>
@@ -780,7 +780,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
                 }}
               >
                 {p.name}
-                <span className="ml-auto text-[9px] uppercase text-neutral-500">{p.mode}</span>
+                <span className="ml-auto text-[10px] uppercase text-neutral-500">{p.mode}</span>
               </MenuItem>
             ))}
           </Menu>
@@ -825,9 +825,9 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-xs font-medium">
                     {o.label}
-                    {o.value === currentPolicy && <span className="text-[9px] uppercase text-neutral-500">active</span>}
+                    {o.value === currentPolicy && <span className="text-[10px] uppercase text-neutral-500">active</span>}
                   </span>
-                  <span className="mt-0.5 block text-[10px] leading-snug text-neutral-500">{o.desc}</span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">{o.desc}</span>
                 </span>
               </button>
             ))}
@@ -844,17 +844,17 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
         {menu === "model" && (
           <Menu up wide onClose={() => setMenu(null)}>
             {enabledProviders.length === 0 && (
-              <div className="px-3 py-2 text-[11px] text-neutral-500">
+              <div className="px-3 py-2 text-[12px] text-neutral-500">
                 No enabled providers. Configure one in Provider Center.
               </div>
             )}
             {enabledProviders.map((p) => (
               <div key={p.id}>
-                <div className="px-3 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-wider text-neutral-500">
+                <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
                   {p.name}
                 </div>
                 {providers.modelsOf(p.id).length === 0 && (
-                  <div className="px-3 pb-1 text-[11px] text-neutral-500">
+                  <div className="px-3 pb-1 text-[12px] text-neutral-500">
                     No models — click "Test & refresh" in Provider Center.
                   </div>
                 )}
@@ -931,7 +931,7 @@ function ScrollFollow({
         <button
           onClick={jumpToLatest}
           title="Jump to latest"
-          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-[4px] border border-neutral-300 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-neutral-700 shadow-lg backdrop-blur transition-all hover:border-accent-400 hover:text-accent-500 dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-200"
+          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-[4px] border border-neutral-300 bg-white/95 px-3 py-1.5 text-[12px] font-medium text-neutral-700 shadow-lg backdrop-blur transition-all hover:border-accent-400 hover:text-accent-500 dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-200"
         >
           <ArrowDown size={11} />
           {busy ? "Follow latest" : "Jump to latest"}
@@ -979,7 +979,7 @@ function EmptyChat({
               onClick={() => onPick(s)}
               className="group flex w-full items-center gap-3 border-b border-neutral-200 py-2.5 text-left text-xs text-neutral-700 transition-colors hover:text-neutral-950 disabled:opacity-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:text-white"
             >
-              <span className="font-mono text-[10px] text-neutral-400 group-hover:text-accent-500">
+              <span className="font-mono text-[11px] text-neutral-400 group-hover:text-accent-500">
                 {String(i + 1).padStart(2, "0")}
               </span>
               <span className="flex-1">{s}</span>
@@ -1062,7 +1062,7 @@ const ToolGroup = memo(function ToolGroup({
       {collapsible && !expanded ? (
         <button
           onClick={() => setExpanded(true)}
-          className="flex w-full items-center gap-2 rounded-md border border-neutral-200 px-2.5 py-1.5 text-left text-[11px] text-neutral-500 hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800/50"
+          className="flex w-full items-center gap-2 rounded-md border border-neutral-200 px-2.5 py-1.5 text-left text-[12px] text-neutral-500 hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800/50"
         >
           <Wrench size={12} />
           <span className="font-medium text-neutral-700 dark:text-neutral-300">Used {runs.length} tools</span>
@@ -1074,7 +1074,7 @@ const ToolGroup = memo(function ToolGroup({
           {collapsible && (
             <button
               onClick={() => setExpanded(false)}
-              className="mb-1 flex items-center gap-1 text-[10px] text-neutral-500 hover:text-neutral-300"
+              className="mb-1 flex items-center gap-1 text-[11px] text-neutral-500 hover:text-neutral-300"
             >
               <ChevronDown size={11} /> Hide {runs.length} tool calls
             </button>
@@ -1118,7 +1118,7 @@ function PausedNotice({
       {canContinue && (
         <button
           onClick={onContinue}
-          className="flex shrink-0 items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-amber-400"
+          className="flex shrink-0 items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[12px] font-medium text-white hover:bg-amber-400"
         >
           <Play size={11} fill="currentColor" /> Continue
         </button>
@@ -1172,7 +1172,7 @@ function ThinkingBlock({ text, live = false }: { text: string; live?: boolean })
       {expanded && (
         <div
           ref={bodyRef}
-          className={`mt-1 whitespace-pre-wrap break-words border-l border-neutral-200 pl-3 font-mono text-[11px] leading-relaxed text-neutral-500 dark:border-neutral-800 ${
+          className={`mt-1 whitespace-pre-wrap break-words border-l border-neutral-200 pl-3 font-mono text-[12px] leading-relaxed text-neutral-500 dark:border-neutral-800 ${
             live ? "max-h-40 overflow-y-auto" : ""
           }`}
         >
@@ -1216,12 +1216,12 @@ const MessageBubble = memo(function MessageBubble({
         </div>
         <div
           className={`whitespace-pre-wrap break-words rounded-[5px] border border-neutral-200 bg-white px-3 py-2 text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 ${
-            full ? "max-w-[80%] text-[13px]" : "w-full text-xs"
+            full ? "max-w-[80%] text-[14px]" : "w-full text-xs"
           }`}
         >
           {skillUse ? (
             <>
-              <span className="mr-1.5 rounded-[3px] bg-accent-500/15 px-1 py-px font-mono text-[11px] text-accent-700 dark:text-accent-300">
+              <span className="mr-1.5 rounded-[3px] bg-accent-500/15 px-1 py-px font-mono text-[12px] text-accent-700 dark:text-accent-300">
                 /{skillUse.name}
               </span>
               {skillUse.request}
@@ -1237,7 +1237,7 @@ const MessageBubble = memo(function MessageBubble({
                   key={f}
                   title={`Attached: ${f}`}
                   onClick={() => onOpenFile(f)}
-                  className="inline-flex max-w-full items-center gap-1 rounded-[3px] bg-accent-500/10 px-1.5 py-0.5 font-mono text-[10px] text-accent-700 hover:bg-accent-500/20 dark:text-accent-300"
+                  className="inline-flex max-w-full items-center gap-1 rounded-[3px] bg-accent-500/10 px-1.5 py-0.5 font-mono text-[11px] text-accent-700 hover:bg-accent-500/20 dark:text-accent-300"
                 >
                   <Paperclip size={9} className="shrink-0" />
                   <span className="truncate">{f}</span>
@@ -1381,8 +1381,8 @@ function useSlashMenu(input: string, setInput: (v: string) => void) {
           onMouseEnter={() => setIndex(i)}
           className={`block w-full px-2.5 py-1.5 text-left ${i === index ? "bg-accent-500/10" : ""}`}
         >
-          <div className="font-mono text-[11.5px] text-neutral-900 dark:text-neutral-100">/{s.name}</div>
-          <div className="truncate text-[10.5px] text-neutral-500">{s.description}</div>
+          <div className="font-mono text-[12.5px] text-neutral-900 dark:text-neutral-100">/{s.name}</div>
+          <div className="truncate text-[11.5px] text-neutral-500">{s.description}</div>
         </button>
       ))}
     </div>
@@ -1469,8 +1469,8 @@ function useMentionMenu(
             onMouseEnter={() => setIndex(i)}
             className={`flex w-full items-baseline gap-2 px-2.5 py-1 text-left ${i === index ? "bg-accent-500/10" : ""}`}
           >
-            <span className="shrink-0 font-mono text-[11.5px] text-neutral-900 dark:text-neutral-100">{f.slice(slash + 1)}</span>
-            <span className="min-w-0 truncate font-mono text-[10.5px] text-neutral-500">{slash > 0 ? f.slice(0, slash) : ""}</span>
+            <span className="shrink-0 font-mono text-[12.5px] text-neutral-900 dark:text-neutral-100">{f.slice(slash + 1)}</span>
+            <span className="min-w-0 truncate font-mono text-[11.5px] text-neutral-500">{slash > 0 ? f.slice(0, slash) : ""}</span>
           </button>
         );
       })}
@@ -1493,7 +1493,7 @@ function SummaryCard({ content, full }: { content: string; full: boolean }) {
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         <span className="eyebrow">Earlier conversation summarized</span>
-        <span className="ml-auto text-[10.5px] text-neutral-500">the agent continues from this summary</span>
+        <span className="ml-auto text-[11.5px] text-neutral-500">the agent continues from this summary</span>
       </button>
       {open && (
         <div className="md border-t border-neutral-200 px-3 py-2 dark:border-neutral-800">
@@ -1550,7 +1550,7 @@ const Markdown = memo(function Markdown({
       },
       img({ src, alt }) {
         return (
-          <span className="rounded bg-neutral-200/70 px-1 text-[11px] text-neutral-500 dark:bg-neutral-800" title={typeof src === "string" ? src : undefined}>
+          <span className="rounded bg-neutral-200/70 px-1 text-[12px] text-neutral-500 dark:bg-neutral-800" title={typeof src === "string" ? src : undefined}>
             [image: {alt || "blocked"}]
           </span>
         );

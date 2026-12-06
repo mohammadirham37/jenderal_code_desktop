@@ -74,7 +74,7 @@ export function ContextMeter() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
         aria-label={`Context ${pctLabel} used`}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
@@ -98,7 +98,7 @@ export function ContextMeter() {
         {total > 0 && <span className="hidden tabular-nums sm:inline">· {formatTokens(total)} tok</span>}
       </button>
       {open && (
-        <div className="absolute bottom-full right-0 z-40 mb-1 w-64 rounded-md border border-neutral-200 bg-white p-3 text-[11px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
+        <div className="absolute bottom-full right-0 z-40 mb-1 w-64 rounded-md border border-neutral-200 bg-white p-3 text-[12px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
           <div className="mb-1.5 flex items-center justify-between font-semibold">
             <span>Context window</span>
             <span className={tone}>{pctLabel}</span>
@@ -108,12 +108,12 @@ export function ContextMeter() {
           </div>
           <Row label="Used" value={`${reported ? "" : "≈"}${formatTokens(used)} / ${formatTokens(ctxWindow.tokens)}`} />
           {!ctxWindow.known && (
-            <div className="mb-1.5 text-[10px] leading-snug text-neutral-500">
+            <div className="mb-1.5 text-[11px] leading-snug text-neutral-500">
               Window size not reported by the provider — using a typical value for this model.
             </div>
           )}
           {!reported && (
-            <div className="mb-1.5 text-[10px] leading-snug text-neutral-500">
+            <div className="mb-1.5 text-[11px] leading-snug text-neutral-500">
               Estimated from message length until the provider reports usage.
             </div>
           )}
@@ -124,7 +124,7 @@ export function ContextMeter() {
           <Row label="Model requests" value={String(usage?.requests ?? 0)} />
           <Row label="Est. cost" value={formatCost(usage?.total_cost)} />
           {pct >= 85 && (
-            <div className="mt-2 rounded bg-red-500/10 px-2 py-1 text-[10px] text-red-500">
+            <div className="mt-2 rounded bg-red-500/10 px-2 py-1 text-[11px] text-red-500">
               Context is almost full — older messages will be trimmed. Consider starting a new conversation.
             </div>
           )}

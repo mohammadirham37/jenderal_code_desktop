@@ -66,7 +66,7 @@ export function AgentUsageButton({ align = "left" }: { align?: "left" | "right" 
         title="Subscription limits of your agent CLIs (Claude Code, Codex, …)"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`ml-0.5 flex h-6 items-center gap-1.5 rounded-[4px] px-2 font-mono text-[10.5px] tracking-wide transition-colors ${
+        className={`ml-0.5 flex h-6 items-center gap-1.5 rounded-[4px] px-2 font-mono text-[11.5px] tracking-wide transition-colors ${
           open
             ? "bg-accent-500/10 text-accent-700 dark:text-accent-300"
             : "text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
@@ -101,10 +101,10 @@ function ReportCard({ report }: { report: AgentUsageReport }) {
     <div className={`rounded-[4px] px-2 py-2 ${dim ? "opacity-60" : ""}`}>
       <div className="flex items-baseline gap-2">
         <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">{report.name}</span>
-        {report.plan && <span className="font-mono text-[10px] text-accent-600 dark:text-accent-400">{report.plan}</span>}
+        {report.plan && <span className="font-mono text-[11px] text-accent-600 dark:text-accent-400">{report.plan}</span>}
         {status && (
           <span
-            className={`ml-auto font-mono text-[10px] ${
+            className={`ml-auto font-mono text-[11px] ${
               report.status === "error" || report.status === "expired" ? "text-red-500" : "text-neutral-500"
             }`}
           >
@@ -112,12 +112,12 @@ function ReportCard({ report }: { report: AgentUsageReport }) {
           </span>
         )}
       </div>
-      {report.account && <div className="mt-0.5 font-mono text-[10px] text-neutral-500">{report.account}</div>}
+      {report.account && <div className="mt-0.5 font-mono text-[11px] text-neutral-500">{report.account}</div>}
       {report.windows.map((w) => (
         <WindowRow key={w.label} window={w} />
       ))}
       {(report.note || report.updated_at) && (
-        <div className="mt-1.5 text-[10.5px] leading-snug text-neutral-500">
+        <div className="mt-1.5 text-[11.5px] leading-snug text-neutral-500">
           {report.note}
           {report.updated_at && <span className="font-mono"> · {formatRelative(report.updated_at)}</span>}
         </div>
@@ -132,7 +132,7 @@ function WindowRow({ window: w }: { window: UsageWindow }) {
   const tone = bar !== null && bar >= 90 ? "bg-red-500" : "bg-accent-500";
   return (
     <div className="mt-2">
-      <div className="flex items-baseline justify-between gap-2 text-[11px]">
+      <div className="flex items-baseline justify-between gap-2 text-[12px]">
         <span className="min-w-0 truncate text-neutral-600 dark:text-neutral-300">{w.label}</span>
         {pct !== null && <span className="shrink-0 font-mono text-neutral-800 dark:text-neutral-200">{Math.round(pct)}%</span>}
       </div>
@@ -142,7 +142,7 @@ function WindowRow({ window: w }: { window: UsageWindow }) {
         </div>
       )}
       {(w.resets_at || w.detail) && (
-        <div className="mt-0.5 font-mono text-[10px] text-neutral-500">
+        <div className="mt-0.5 font-mono text-[11px] text-neutral-500">
           {w.resets_at ? `resets ${formatUntil(w.resets_at)}` : null}
           {w.resets_at && w.detail ? " · " : null}
           {w.detail}

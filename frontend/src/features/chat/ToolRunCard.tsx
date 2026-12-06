@@ -89,7 +89,7 @@ export function ToolRunCard({
   return (
     <div className="my-1 overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
       <button
-        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[11px] hover:bg-neutral-100 dark:hover:bg-neutral-800/50"
+        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px] hover:bg-neutral-100 dark:hover:bg-neutral-800/50"
         onClick={() => setOpen(!open)}
       >
         <Icon size={12} className="shrink-0 text-neutral-500" />
@@ -133,15 +133,15 @@ export function ToolRunCard({
       </button>
       {todos && <TodoList todos={todos} />}
       {open && (
-        <div className="border-t border-neutral-200 bg-neutral-50 px-3 py-2 text-[11px] dark:border-neutral-800 dark:bg-neutral-925">
+        <div className="border-t border-neutral-200 bg-neutral-50 px-3 py-2 text-[12px] dark:border-neutral-800 dark:bg-neutral-925">
           <div className="mb-1 font-semibold text-neutral-500">Arguments</div>
-          <pre className="mb-2 max-h-40 overflow-auto rounded bg-neutral-200/60 p-2 font-mono text-[10px] dark:bg-neutral-800/60">
+          <pre className="mb-2 max-h-40 overflow-auto rounded bg-neutral-200/60 p-2 font-mono text-[11px] dark:bg-neutral-800/60">
             {JSON.stringify(run.args, null, 2)}
           </pre>
           {run.result_summary && (
             <>
               <div className="mb-1 font-semibold text-neutral-500">Result</div>
-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-neutral-200/60 p-2 font-mono text-[10px] dark:bg-neutral-800/60">
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-neutral-200/60 p-2 font-mono text-[11px] dark:bg-neutral-800/60">
                 {run.result_summary}
               </pre>
             </>
@@ -149,7 +149,7 @@ export function ToolRunCard({
           {run.error && (
             <>
               <div className="mb-1 font-semibold text-red-500">Error</div>
-              <pre className="whitespace-pre-wrap rounded bg-red-500/10 p-2 font-mono text-[10px] text-red-400">
+              <pre className="whitespace-pre-wrap rounded bg-red-500/10 p-2 font-mono text-[11px] text-red-400">
                 {run.error}
               </pre>
             </>
@@ -198,14 +198,14 @@ export function TodoDock({ runs }: { runs: ToolRunRecord[] }) {
           {collapsed ? <ChevronRight size={11} className="shrink-0" /> : <ChevronDown size={11} className="shrink-0" />}
           <ListChecks size={12} className="shrink-0 text-accent-600 dark:text-accent-400" />
           <span className="eyebrow shrink-0">Todos</span>
-          <span className="shrink-0 font-mono text-[10px] text-neutral-500">
+          <span className="shrink-0 font-mono text-[11px] text-neutral-500">
             {done}/{todos.length}
           </span>
           <span className="h-1 w-16 shrink-0 overflow-hidden rounded-[1px] bg-neutral-200 dark:bg-neutral-800">
             <span className="block h-full bg-accent-500 transition-[width]" style={{ width: `${(done / todos.length) * 100}%` }} />
           </span>
           {collapsed && (
-            <span className="min-w-0 truncate text-[11.5px] text-neutral-600 dark:text-neutral-400">
+            <span className="min-w-0 truncate text-[12.5px] text-neutral-600 dark:text-neutral-400">
               {allDone ? "All done" : current?.content}
             </span>
           )}
@@ -242,7 +242,7 @@ function TodoList({ todos }: { todos: Todo[] }) {
   return (
     <ul className="border-t border-neutral-200 px-3 py-1.5 dark:border-neutral-800">
       {todos.map((t, i) => (
-        <li key={i} className="flex items-start gap-2 py-0.5 text-[11.5px]">
+        <li key={i} className="flex items-start gap-2 py-0.5 text-[12.5px]">
           <span
             className={`mt-[3px] flex h-3 w-3 shrink-0 items-center justify-center rounded-[3px] border ${
               t.status === "completed"

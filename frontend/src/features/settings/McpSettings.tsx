@@ -115,7 +115,7 @@ export function McpSettings() {
     <div className="space-y-4">
       {message && (
         <div
-          className={`whitespace-pre-wrap rounded-[4px] px-2.5 py-1.5 text-[11px] ${
+          className={`whitespace-pre-wrap rounded-[4px] px-2.5 py-1.5 text-[12px] ${
             message.error ? "bg-red-500/10 text-red-500" : "bg-accent-500/10 text-accent-700 dark:text-accent-300"
           }`}
         >
@@ -128,7 +128,7 @@ export function McpSettings() {
         <div className="mb-1.5 flex items-center gap-2">
           <span className="eyebrow">Your servers</span>
           {overview.global_path && (
-            <span className="min-w-0 truncate font-mono text-[10px] text-neutral-500" title={overview.global_path}>
+            <span className="min-w-0 truncate font-mono text-[11px] text-neutral-500" title={overview.global_path}>
               {overview.global_path}
             </span>
           )}
@@ -142,9 +142,9 @@ export function McpSettings() {
             </Button>
           </span>
         </div>
-        {overview.global_error && <div className="mb-1.5 text-[11px] text-red-500">{overview.global_error}</div>}
+        {overview.global_error && <div className="mb-1.5 text-[12px] text-red-500">{overview.global_error}</div>}
         {global.length === 0 && !editing && (
-          <div className="rounded-[5px] border border-dashed border-neutral-300 px-3 py-3 text-[11px] text-neutral-500 dark:border-neutral-700">
+          <div className="rounded-[5px] border border-dashed border-neutral-300 px-3 py-3 text-[12px] text-neutral-500 dark:border-neutral-700">
             No MCP servers yet. Add one, e.g.{" "}
             {PRESETS.slice(0, 2).map((p, i) => (
               <span key={p.label}>
@@ -204,18 +204,18 @@ export function McpSettings() {
         <div>
           <div className="mb-1.5 flex items-center gap-2">
             <span className="eyebrow">This project</span>
-            <span className="min-w-0 truncate font-mono text-[10px] text-neutral-500">{project?.path ?? ".mcp.json"}</span>
+            <span className="min-w-0 truncate font-mono text-[11px] text-neutral-500">{project?.path ?? ".mcp.json"}</span>
           </div>
           {!project ? (
-            <div className="text-[11px] text-neutral-500">
+            <div className="text-[12px] text-neutral-500">
               No <code className="font-mono">.mcp.json</code> in this project. Tools such as Laravel Boost (
               <code className="font-mono">php artisan boost:install</code>) create one.
             </div>
           ) : (
             <>
-              {project.error && <div className="mb-1.5 text-[11px] text-red-500">{project.error}</div>}
+              {project.error && <div className="mb-1.5 text-[12px] text-red-500">{project.error}</div>}
               {!project.trusted && project.servers.length > 0 && (
-                <div className="mb-1.5 flex items-start gap-2 rounded-[5px] border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-[11px]">
+                <div className="mb-1.5 flex items-start gap-2 rounded-[5px] border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-[12px]">
                   <ShieldAlert size={13} className="mt-0.5 shrink-0 text-amber-500" />
                   <div className="min-w-0 flex-1">
                     <div className="text-neutral-700 dark:text-neutral-300">
@@ -223,7 +223,7 @@ export function McpSettings() {
                       repository can put any command here, so they run only after you trust this exact file
                       (editing it asks again).
                     </div>
-                    <ul className="mt-1 space-y-0.5 font-mono text-[10.5px] text-neutral-600 dark:text-neutral-400">
+                    <ul className="mt-1 space-y-0.5 font-mono text-[11.5px] text-neutral-600 dark:text-neutral-400">
                       {project.servers.map((s) => (
                         <li key={s.name}>
                           {s.name}: {s.transport === "stdio" ? [s.command, ...s.args].join(" ") : s.url}
@@ -250,7 +250,7 @@ export function McpSettings() {
                     />
                   ))}
                   <button
-                    className="text-[11px] text-neutral-500 hover:text-red-500"
+                    className="text-[12px] text-neutral-500 hover:text-red-500"
                     onClick={() => void trust(false)}
                   >
                     Stop trusting this file
@@ -306,7 +306,7 @@ function ServerRow({
         <button className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOpen(!open)}>
           {open ? <ChevronDown size={11} className="shrink-0" /> : <ChevronRight size={11} className="shrink-0" />}
           <span className="shrink-0 text-xs font-medium">{config.name}</span>
-          <span className="min-w-0 truncate font-mono text-[10px] text-neutral-500">{summary}</span>
+          <span className="min-w-0 truncate font-mono text-[11px] text-neutral-500">{summary}</span>
         </button>
         <Badge tone={tone}>
           {state === "starting" && <Spinner className="h-2.5 w-2.5" />}
@@ -330,9 +330,9 @@ function ServerRow({
         <Toggle checked={enabled} onChange={onToggle} />
       </div>
       {open && (
-        <div className="border-t border-neutral-200 px-3 py-2 text-[11px] dark:border-neutral-800">
+        <div className="border-t border-neutral-200 px-3 py-2 text-[12px] dark:border-neutral-800">
           {status?.error && (
-            <pre className="mb-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-[4px] bg-red-500/10 p-2 font-mono text-[10px] text-red-500">
+            <pre className="mb-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-[4px] bg-red-500/10 p-2 font-mono text-[11px] text-red-500">
               {status.error}
             </pre>
           )}
@@ -340,7 +340,7 @@ function ServerRow({
             <ul className="space-y-1">
               {status.tools.map((t) => (
                 <li key={t.name}>
-                  <span className="font-mono text-[10.5px] text-accent-700 dark:text-accent-300">{t.tool}</span>
+                  <span className="font-mono text-[11.5px] text-accent-700 dark:text-accent-300">{t.tool}</span>
                   {t.description && (
                     <span className="ml-1.5 text-neutral-500">{t.description.split("\n")[0].slice(0, 160)}</span>
                   )}
@@ -413,7 +413,7 @@ function ServerForm({
     onSave(config);
   };
 
-  const label = "mb-1 block text-[10.5px] font-medium text-neutral-500";
+  const label = "mb-1 block text-[11.5px] font-medium text-neutral-500";
   return (
     <div className="animate-rise mt-2 rounded-[5px] border border-accent-500/50 p-3">
       {isNew && (
@@ -423,7 +423,7 @@ function ServerForm({
               key={p.label}
               title={p.hint}
               onClick={() => pick(p.config)}
-              className="rounded-[4px] border border-neutral-300 px-2 py-0.5 text-[11px] hover:border-accent-500 hover:text-accent-600 dark:border-neutral-700 dark:hover:text-accent-400"
+              className="rounded-[4px] border border-neutral-300 px-2 py-0.5 text-[12px] hover:border-accent-500 hover:text-accent-600 dark:border-neutral-700 dark:hover:text-accent-400"
             >
               {p.label}
             </button>
@@ -480,11 +480,11 @@ function ServerForm({
           </label>
         </>
       )}
-      <div className="mt-2 text-[10.5px] text-neutral-500">
+      <div className="mt-2 text-[11.5px] text-neutral-500">
         Stored in your home folder (readable only by you). Your shell's API keys are not passed to servers; put the
         ones a server needs under Environment.
       </div>
-      {error && <div className="mt-2 text-[11px] text-red-500">{error}</div>}
+      {error && <div className="mt-2 text-[12px] text-red-500">{error}</div>}
       <div className="mt-3 flex justify-end gap-2">
         <Button size="sm" onClick={onCancel}>
           Cancel

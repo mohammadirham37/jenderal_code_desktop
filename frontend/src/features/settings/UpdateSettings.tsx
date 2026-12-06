@@ -21,7 +21,7 @@ export function UpdateSettings() {
   return (
     <div className="space-y-2 text-xs">
       <div className="flex items-center gap-3">
-        <span className="font-mono text-[11px] text-neutral-500">
+        <span className="font-mono text-[12px] text-neutral-500">
           JenderalCode {u.current ? `v${u.current}` : ""}
         </span>
         <span className="text-neutral-600 dark:text-neutral-400">{line}</span>
@@ -41,7 +41,7 @@ export function UpdateSettings() {
         </span>
       </div>
       {u.status === "error" && u.error && (
-        <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[11px] text-red-500">
+        <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[12px] text-red-500">
           Could not check for updates: {u.error}
         </div>
       )}

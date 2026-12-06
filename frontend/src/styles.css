@@ -15,6 +15,12 @@
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Ubuntu Mono",
     "DejaVu Sans Mono", "Liberation Mono", monospace;
   --font-display: var(--font-sans);
+  /* Readable text sizes. The root font size (14px) also sets 1rem, so the
+     default scale (text-xs = 0.75rem ≈ 10.5px) would stay too small. */
+  --text-xs: 11.5px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
 
   --color-accent-50: #ebfcf7;
   --color-accent-100: #cdf6ea;
@@ -81,7 +87,7 @@ body,
   height: 100%;
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 14px;
   overflow: hidden;
 }
 
@@ -130,7 +136,7 @@ body {
 /* Mono, spaced, uppercase micro-labels ("01 · RECENT"). */
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;

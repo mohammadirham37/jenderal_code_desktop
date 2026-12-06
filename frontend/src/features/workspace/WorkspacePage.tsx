@@ -21,13 +21,13 @@ export function WorkspacePage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-neutral-200 px-3 text-[11px] dark:border-neutral-800">
-        <span className="font-display text-[14px] font-semibold">{workspace.name}</span>
-        <span className="hidden truncate font-mono text-[10.5px] text-neutral-500 md:inline" title={workspace.root_path}>
+      <div className="flex h-10 shrink-0 items-center gap-2.5 border-b border-neutral-200 px-3 text-[12px] dark:border-neutral-800">
+        <span className="font-display text-[15px] font-semibold">{workspace.name}</span>
+        <span className="hidden truncate font-mono text-[11.5px] text-neutral-500 md:inline" title={workspace.root_path}>
           {workspace.root_path}
         </span>
         {workspace.is_git_repo && (
-          <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] text-neutral-500">
+          <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] text-neutral-500">
             <GitBranch size={10} /> git
           </span>
         )}
@@ -59,7 +59,7 @@ function LayoutSwitch() {
           aria-selected={layout === id}
           title={hint}
           onClick={() => setLayout(id)}
-          className={`flex items-center gap-1.5 rounded-[3px] px-2.5 py-1 font-mono text-[10px] tracking-wider uppercase transition-colors ${
+          className={`flex items-center gap-1.5 rounded-[3px] px-2.5 py-1 font-mono text-[11px] tracking-wider uppercase transition-colors ${
             layout === id
               ? "bg-neutral-900 text-accent-300 dark:bg-accent-400 dark:text-neutral-950"
               : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
@@ -92,7 +92,7 @@ function CodeLayout() {
   };
 
   const tabClass = (t: BottomTab) =>
-    `-mb-px flex h-full items-center gap-1.5 border-b-2 px-1 font-mono text-[10.5px] tracking-wide uppercase transition-colors ${
+    `-mb-px flex h-full items-center gap-1.5 border-b-2 px-1 font-mono text-[11.5px] tracking-wide uppercase transition-colors ${
       bottomTab === t
         ? "border-accent-500 text-neutral-900 dark:text-neutral-100"
         : "border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"

@@ -60,7 +60,7 @@ export function Welcome() {
             <br />
             your codebase<span className="text-accent-500">.</span>
           </h1>
-          <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-sm text-[13px] leading-relaxed text-neutral-500">
+          <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-sm text-[14px] leading-relaxed text-neutral-500">
             Point an agent at a folder on this machine. It reads, edits, runs and checks — and stops to ask before
             anything you haven't allowed.
           </p>
@@ -96,10 +96,10 @@ export function Welcome() {
                   >
                     <LayoutSchematic mode={m.id} active={active} />
                     <div className="mt-3 flex items-center gap-2">
-                      <span className="font-display text-[15px] font-semibold">{m.title}</span>
+                      <span className="font-display text-[16px] font-semibold">{m.title}</span>
                       {active && <span className="h-1.5 w-1.5 rounded-full bg-accent-500" />}
                     </div>
-                    <div className="mt-1 text-[11px] leading-snug text-neutral-500">{m.desc}</div>
+                    <div className="mt-1 text-[12px] leading-snug text-neutral-500">{m.desc}</div>
                   </button>
                 );
               })}
@@ -111,7 +111,7 @@ export function Welcome() {
         <section className="flex flex-col lg:pt-[92px]">
           <div className="mb-3 flex items-baseline justify-between">
             <div className="eyebrow">Recent projects</div>
-            <div className="font-mono text-[10px] text-neutral-500">{String(recent.length).padStart(2, "0")}</div>
+            <div className="font-mono text-[11px] text-neutral-500">{String(recent.length).padStart(2, "0")}</div>
           </div>
 
           {recent.length === 0 ? (
@@ -134,23 +134,23 @@ export function Welcome() {
                     className="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3 py-3.5 pr-10 pl-3 text-left"
                     onClick={guard(() => openWorkspacePath(w.root_path))}
                   >
-                    <span className="font-mono text-[11px] text-neutral-400 group-hover:text-accent-600 dark:group-hover:text-accent-400">
+                    <span className="font-mono text-[12px] text-neutral-400 group-hover:text-accent-600 dark:group-hover:text-accent-400">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span className="min-w-0">
                       <span className="flex items-center gap-2">
-                        <span className="truncate font-display text-[16px] font-semibold text-neutral-900 dark:text-neutral-100">
+                        <span className="truncate font-display text-[17px] font-semibold text-neutral-900 dark:text-neutral-100">
                           {w.name}
                         </span>
                         {w.is_git_repo && (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[10px] text-neutral-500">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] text-neutral-500">
                             <GitBranch size={10} /> git
                           </span>
                         )}
                       </span>
-                      <span className="block truncate font-mono text-[11px] text-neutral-500">{w.root_path}</span>
+                      <span className="block truncate font-mono text-[12px] text-neutral-500">{w.root_path}</span>
                     </span>
-                    <span className="flex items-center gap-2 font-mono text-[10px] text-neutral-500">
+                    <span className="flex items-center gap-2 font-mono text-[11px] text-neutral-500">
                       {formatRelative(w.last_opened_at)}
                       <ArrowUpRight
                         size={13}
@@ -170,7 +170,7 @@ export function Welcome() {
             </ol>
           )}
 
-          <div className="mt-auto pt-10 font-mono text-[10.5px] leading-relaxed text-neutral-500">
+          <div className="mt-auto pt-10 font-mono text-[11.5px] leading-relaxed text-neutral-500">
             <Kbd>⌘K</Kbd> command palette &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> zoom &nbsp;·&nbsp; the built-in{" "}
             <span className="text-neutral-700 dark:text-neutral-300">Mock</span> provider runs the full agent loop without
             an API key.
@@ -183,7 +183,7 @@ export function Welcome() {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded-[3px] border border-neutral-300 bg-white px-1 py-px text-[10px] text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+    <kbd className="rounded-[3px] border border-neutral-300 bg-white px-1 py-px text-[11px] text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
       {children}
     </kbd>
   );

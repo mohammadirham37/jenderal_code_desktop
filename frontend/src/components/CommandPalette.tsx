@@ -168,7 +168,7 @@ export function CommandPalette() {
               }`}
             >
               <span>{c.label}</span>
-              {c.hint && <span className="text-[10px] text-neutral-500">{c.hint}</span>}
+              {c.hint && <span className="text-[11px] text-neutral-500">{c.hint}</span>}
             </button>
           ))}
           {filtered.length === 0 && (

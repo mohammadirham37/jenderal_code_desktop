@@ -143,7 +143,7 @@ export function FileExplorer() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
           Explorer
         </span>
         <div className="flex items-center gap-0.5">

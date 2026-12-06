@@ -98,10 +98,10 @@ export function AgentStudio() {
                   </Badge>
                 )}
               </div>
-              <p className="mb-2 line-clamp-3 text-[11px] leading-relaxed text-neutral-500">
+              <p className="mb-2 line-clamp-3 text-[12px] leading-relaxed text-neutral-500">
                 {p.system_prompt}
               </p>
-              <div className="mb-3 flex flex-wrap items-center gap-1 text-[10px] text-neutral-500">
+              <div className="mb-3 flex flex-wrap items-center gap-1 text-[11px] text-neutral-500">
                 <ShieldCheck size={10} /> {p.policy_mode}
                 <span>·</span>
                 <Wrench size={10} />
@@ -196,7 +196,7 @@ export function AgentStudio() {
                         }
                         setEditing({ ...editing, allowed_tools: next });
                       }}
-                      className={`rounded-md border px-2 py-1 font-mono text-[10px] ${
+                      className={`rounded-md border px-2 py-1 font-mono text-[11px] ${
                         checked
                           ? "border-accent-500 bg-accent-500/10 text-accent-600 dark:text-accent-400"
                           : "border-neutral-300 text-neutral-500 dark:border-neutral-700"
@@ -208,7 +208,7 @@ export function AgentStudio() {
                 })}
               </div>
             </Field>
-            {error && <div className="mb-2 text-[11px] text-red-500">{error}</div>}
+            {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
             <div className="mt-2 flex justify-end gap-2">
               <Button onClick={() => setEditing(null)}>Cancel</Button>
               <Button variant="primary" onClick={() => void save()}>

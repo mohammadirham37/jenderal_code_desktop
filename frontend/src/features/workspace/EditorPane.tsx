@@ -166,7 +166,7 @@ export function EditorPane() {
                 {t.kind === "file" && t.dirty && <Circle size={7} className="fill-amber-400 text-amber-400" />}
                 <span className={isActive ? "font-medium" : "text-neutral-500"}>{title}</span>
                 {t.kind === "diff" && (
-                  <span className="rounded bg-accent-500/15 px-1 text-[9px] font-semibold text-accent-500">
+                  <span className="rounded bg-accent-500/15 px-1 text-[10px] font-semibold text-accent-500">
                     DIFF
                   </span>
                 )}
@@ -188,7 +188,7 @@ export function EditorPane() {
             <button
               title="Editor language (auto-detected from file extension — override if needed)"
               onClick={() => setLangMenu(!langMenu)}
-              className="flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium uppercase tracking-wide text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium uppercase tracking-wide text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               {activeLang}
               <ChevronDown size={10} />

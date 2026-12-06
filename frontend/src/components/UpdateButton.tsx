@@ -17,7 +17,7 @@ export function UpdateButton({ showVersion = false }: { showVersion?: boolean })
     useShallow((s) => ({ status: s.status, current: s.current, version: s.update?.version ?? null, error: s.error })),
   );
   const base =
-    "flex items-center gap-1.5 rounded-[5px] border px-2 py-1 font-mono text-[10px] tracking-wider uppercase transition-colors disabled:opacity-60";
+    "flex items-center gap-1.5 rounded-[5px] border px-2 py-1 font-mono text-[11px] tracking-wider uppercase transition-colors disabled:opacity-60";
 
   if (u.version && u.status !== "current" && u.status !== "checking") {
     return (

@@ -29,7 +29,7 @@ export function TerminalPanel({ visible }: { visible: boolean }) {
           <div
             key={t.id}
             onClick={() => ws && setActive(ws, t.id)}
-            className={`flex cursor-pointer items-center gap-1 px-3 text-[11px] ${
+            className={`flex cursor-pointer items-center gap-1 px-3 text-[12px] ${
               activeId === t.id
                 ? "border-b-2 border-b-accent-500 font-medium"
                 : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-300"

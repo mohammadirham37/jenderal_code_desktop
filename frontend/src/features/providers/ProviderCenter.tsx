@@ -148,7 +148,7 @@ export function ProviderCenter() {
                           </Badge>
                         )}
                       </div>
-                      <div className="text-[11px] text-neutral-500">
+                      <div className="text-[12px] text-neutral-500">
                         {KIND_LABEL[p.kind]}
                         {p.base_url ? ` · ${p.base_url}` : ""}
                       </div>
@@ -200,7 +200,7 @@ export function ProviderCenter() {
 
                 {test && (
                   <div
-                    className={`mb-2 rounded-md px-2 py-1.5 text-[11px] ${test.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}
+                    className={`mb-2 rounded-md px-2 py-1.5 text-[12px] ${test.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}
                   >
                     {test.ok
                       ? `✓ Connected in ${test.latency_ms}ms · ${test.model_count} model(s) available`
@@ -215,7 +215,7 @@ export function ProviderCenter() {
                         <ModelRow key={m.id} model={m} onDelete={() => void store.deleteModel(m.id)} />
                       ))}
                       {models.length === 0 && (
-                        <div className="py-2 text-center text-[11px] text-neutral-500">
+                        <div className="py-2 text-center text-[12px] text-neutral-500">
                           No models — run “Test & refresh” or add one manually.
                         </div>
                       )}
@@ -287,7 +287,7 @@ export function ProviderCenter() {
                         base_url: preset.base_url,
                       });
                     }}
-                    className={`rounded-md border px-2 py-1 text-[11px] ${
+                    className={`rounded-md border px-2 py-1 text-[12px] ${
                       editing.name === preset.label
                         ? "border-accent-500 bg-accent-500/10 text-accent-600 dark:text-accent-400"
                         : "border-neutral-300 hover:border-neutral-400 dark:border-neutral-700"
@@ -342,7 +342,7 @@ export function ProviderCenter() {
                 onChange={(e) => setApiKey(e.target.value)}
               />
             </Field>
-            {error && <div className="mb-2 text-[11px] text-red-500">{error}</div>}
+            {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
             <div className="mt-2 flex justify-end gap-2">
               <Button onClick={() => setEditing(null)}>Cancel</Button>
               <Button variant="primary" onClick={() => void save()}>
@@ -359,7 +359,7 @@ export function ProviderCenter() {
 function ModelRow({ model, onDelete }: { model: ModelInfo; onDelete: () => void }) {
   const caps = model.capabilities;
   return (
-    <div className="group flex items-center gap-2 px-1 py-1 text-[11px]">
+    <div className="group flex items-center gap-2 px-1 py-1 text-[12px]">
       <RefreshCw size={9} className={model.custom ? "text-amber-400" : "text-neutral-600"} />
       <span className="min-w-0 flex-1 truncate font-mono">{model.name}</span>
       {caps.tool_calling && <Badge tone="accent">tools</Badge>}

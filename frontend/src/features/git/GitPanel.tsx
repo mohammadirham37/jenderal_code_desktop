@@ -144,7 +144,7 @@ export function GitPanel() {
       {/* Left: changes list */}
       <div className="flex w-1/2 min-w-0 flex-col border-r border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
-          <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
             <GitBranch size={11} /> {branch ?? "detached"}
           </span>
           <div className="flex items-center gap-0.5">
@@ -169,7 +169,7 @@ export function GitPanel() {
           ).map(([label, files]) =>
             files.length ? (
               <div key={label} className="mb-2">
-                <div className="px-1.5 py-1 text-[10px] font-semibold uppercase text-neutral-500">
+                <div className="px-1.5 py-1 text-[11px] font-semibold uppercase text-neutral-500">
                   {label} ({files.length})
                 </div>
                 {files.map((f) => (
@@ -179,7 +179,7 @@ export function GitPanel() {
                     onClick={() => toggle(f.path)}
                   >
                     <span
-                      className={`w-4 text-center font-mono text-[10px] ${
+                      className={`w-4 text-center font-mono text-[11px] ${
                         f.index === "untracked"
                           ? "text-neutral-400"
                           : f.index === "added" || f.worktree === "added"
@@ -240,7 +240,7 @@ export function GitPanel() {
 
       {/* Right: branches & log */}
       <div className="flex w-1/2 min-w-0 flex-col">
-        <div className="border-b border-neutral-200 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
+        <div className="border-b border-neutral-200 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
           Branches
         </div>
         <div className="max-h-28 overflow-y-auto p-1">
@@ -259,11 +259,11 @@ export function GitPanel() {
             >
               <GitBranch size={11} />
               {b.name}
-              {b.current && <span className="ml-auto text-[9px] uppercase">current</span>}
+              {b.current && <span className="ml-auto text-[10px] uppercase">current</span>}
             </button>
           ))}
         </div>
-        <div className="border-y border-neutral-200 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
+        <div className="border-y border-neutral-200 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
           Recent commits
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-1">
@@ -272,7 +272,7 @@ export function GitPanel() {
               <GitCommitHorizontal size={12} className="mt-0.5 shrink-0 text-neutral-500" />
               <div className="min-w-0">
                 <div className="truncate">{c.subject}</div>
-                <div className="text-[10px] text-neutral-500">
+                <div className="text-[11px] text-neutral-500">
                   {c.short_hash} · {c.author} · {formatRelative(c.timestamp * 1000)}
                 </div>
               </div>

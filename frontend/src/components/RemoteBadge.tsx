@@ -23,7 +23,7 @@ export function RemoteBadge() {
         useApp.getState().setView("settings");
         setTimeout(() => document.getElementById("remote")?.scrollIntoView({ block: "start" }), 50);
       }}
-      className={`flex items-center gap-1.5 rounded-[5px] border px-2 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+      className={`flex items-center gap-1.5 rounded-[5px] border px-2 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors ${
         live
           ? "border-accent-500/60 bg-accent-500/10 text-accent-700 hover:bg-accent-500/20 dark:text-accent-300"
           : "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300"

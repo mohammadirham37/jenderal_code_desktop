@@ -83,7 +83,7 @@ export function SessionsPage() {
                   )}
                   {s.policy_mode === "yolo" && <Badge tone="amber">full access</Badge>}
                 </div>
-                <div className="flex items-center gap-2 text-[11px] text-neutral-500">
+                <div className="flex items-center gap-2 text-[12px] text-neutral-500">
                   <GitBranch size={9} /> {wsName(s.workspace_id)}
                   {s.model_name && <span>· {s.model_name}</span>}
                   <span>· {formatRelative(s.updated_at)}</span>
