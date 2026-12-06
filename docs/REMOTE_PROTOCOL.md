@@ -194,7 +194,8 @@ Kode galat aplikasi: `bad_request`, `not_found`, `remote_disabled`,
 | Method | Params | Result |
 |---|---|---|
 | `hello` | `{app_version}` | `{desktop_version, desktop_name, capabilities:Capabilities}` |
-| `workspaces.list` | `{}` | `{workspaces:[Workspace]}` |
+| `workspaces.list` | `{}` | `{workspaces:[Workspace], activity:[Activity]}` (`activity` sejak desktop 0.1.27) |
+| `activity.get` | `{}` | `{activity:[Activity]}`. Agent yang sedang bekerja di semua project. |
 | `sessions.list` | `{workspace_id}` | `{sessions:[Session]}` |
 | `session.new` | `{workspace_id}` | `{session:Session}` |
 | `session.history` | `{session_id}` | `{session:Session, messages:[Message], tool_runs:[ToolRun], approvals:[Approval], busy:bool}` |
@@ -228,6 +229,7 @@ Hanya untuk sesi yang di-subscribe (koneksi baru mulai tanpa subscribe).
 | `terminal.data` | `{terminal_id, data}`. Output terminal yang di-attach (teks UTF-8, digabung ~50 ms, ≤ 64 KiB per event). |
 | `terminal.exit` | `{terminal_id, code:int\|null}` |
 | `terminal.resized` | `{terminal_id, cols, rows}`. Ukuran terminal desktop berubah. |
+| `activity` | `{activity:[Activity]}`. Daftar lengkap agent yang sedang bekerja, dikirim ke semua ponsel online setiap kali berubah (tanpa subscribe). |
 
 ### 6.4 Tipe
 
@@ -247,6 +249,9 @@ ToolRun   = {id, session_id, message_id?, tool_name,
 Approval  = {id, session_id, tool_run_id, kind, description, preview?,
              status:"pending"|"approved"|"denied", created_at, decided_at?}
 Capabilities = {full_access:bool, terminal:bool, edit:bool}
+Activity  = {workspace_id, kind:"chat"|"agent", id, title}
+             (chat: id = session id, sedang menjalankan turn; agent: id = terminal id
+             agent CLI yang output-nya masih mengalir, seperti spinner di desktop)
 Terminal  = {id, title, kind:"shell"|"agent", origin:"desktop"|"remote",
              workspace_id:string|null, cols, rows, bypass:bool}
              (bypass: agent CLI berjalan dengan flag bypass permissions)

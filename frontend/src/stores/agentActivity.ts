@@ -13,7 +13,7 @@
  *  Work that finishes in a project that is not shown, or in a tab that is
  *  not the active one, is marked "done" until the user looks at it. */
 import { create } from "zustand";
-import { api, events } from "@/lib/ipc";
+import { api, events, type RemoteAgentActivity } from "@/lib/ipc";
 import { useApp } from "./app";
 import { CHAT_TAB, useCenterTabs, type CenterTab } from "./centerTabs";
 import { useChat } from "./chat";
@@ -203,3 +203,49 @@ export function projectActivity(
   }
   return { working, done: !!activity.doneProjects[workspaceId] };
 }
+
+// ---- to the phone ---------------------------------------------------------
+
+/** What is working, flat, for the remote-control phone (Rust
+ *  `remote::AgentActivity`; the relay never sees it, §6.3 `activity`). */
+function remoteActivity(): RemoteAgentActivity[] {
+  const a = get();
+  const ct = useCenterTabs.getState();
+  const current = useApp.getState().workspace?.id ?? null;
+  const out: RemoteAgentActivity[] = [];
+  const tabsOf: [string | null, CenterTab[]][] = [
+    [current, ct.tabs],
+    ...Object.entries(ct.parked).map(([ws, p]) => [ws, p.tabs] as [string, CenterTab[]]),
+  ];
+  for (const [ws, tabs] of tabsOf) {
+    if (!ws) continue;
+    for (const t of tabs) {
+      if (a.busyTabs[t.id]) out.push({ workspace_id: ws, kind: "agent", id: t.id, title: t.title });
+    }
+  }
+  const sessions = useChat.getState().sessions;
+  for (const [sid, ws] of Object.entries(a.busySessions)) {
+    const title = sessions.find((x) => x.id === sid)?.title || "Chat";
+    out.push({ workspace_id: ws, kind: "chat", id: sid, title });
+  }
+  return out;
+}
+
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let lastPushed = "";
+function schedulePush() {
+  if (pushTimer) return;
+  pushTimer = setTimeout(() => {
+    pushTimer = null;
+    const items = remoteActivity();
+    const key = JSON.stringify(items);
+    if (key === lastPushed) return;
+    lastPushed = key;
+    void api.remoteSetActivity(items).catch(() => {
+      lastPushed = "";
+    });
+  }, 300);
+}
+useAgentActivity.subscribe((s, prev) => {
+  if (s.busyTabs !== prev.busyTabs || s.busySessions !== prev.busySessions) schedulePush();
+});

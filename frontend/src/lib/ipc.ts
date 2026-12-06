@@ -213,6 +213,14 @@ export interface AppSettings {
   remote_allow_full_access: boolean;
 }
 
+/** An agent at work, sent to the remote-control phone (Rust `remote::AgentActivity`). */
+export interface RemoteAgentActivity {
+  workspace_id: string;
+  kind: "chat" | "agent";
+  id: string;
+  title: string;
+}
+
 /** A phone paired for remote control (Rust `remote::RemoteDevice`). */
 export interface RemoteDevice {
   device_id: string;
@@ -637,6 +645,7 @@ export const api = {
   /** Open that page in the system browser (fixed URL). */
   remoteOpenMobileDownload: () => invoke<void>("remote_open_mobile_download"),
   remoteApplySettings: () => invoke<RemoteStatus>("remote_apply_settings"),
+  remoteSetActivity: (items: RemoteAgentActivity[]) => invoke<void>("remote_set_activity", { items }),
   remoteStartPairing: () => invoke<RemotePairingStarted>("remote_start_pairing"),
   remoteConfirmPairing: (pairingId: string, accept: boolean) =>
     invoke<RemoteStatus>("remote_confirm_pairing", { pairingId, accept }),

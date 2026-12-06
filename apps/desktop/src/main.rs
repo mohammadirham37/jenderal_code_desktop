@@ -216,6 +216,7 @@ fn main() {
             remote::remote_mobile_download,
             remote::remote_open_mobile_download,
             remote::remote_apply_settings,
+            remote::remote_set_activity,
             remote::remote_start_pairing,
             remote::remote_confirm_pairing,
             remote::remote_cancel_pairing,

@@ -152,6 +152,19 @@ pub struct RemoteController {
     deltas: DeltaCoalescer,
     /// Serializes connect/disconnect so settings changes cannot race.
     reconnect_lock: tokio::sync::Mutex<()>,
+    /// Agents working right now, as the desktop's project list shows them
+    /// (reported by the webview, `remote_set_activity`; §6.3 `activity`).
+    activity: Mutex<Vec<AgentActivity>>,
+}
+
+/// One agent at work: a built-in chat session or an agent-CLI terminal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentActivity {
+    pub workspace_id: String,
+    /// "chat" (id = session id) or "agent" (id = terminal id).
+    pub kind: String,
+    pub id: String,
+    pub title: String,
 }
 
 fn now_ms() -> i64 {
@@ -213,6 +226,7 @@ impl RemoteController {
                 runtime: OnceLock::new(),
                 terminals: OnceLock::new(),
                 term_out: Mutex::new(HashMap::new()),
+                activity: Mutex::new(Vec::new()),
                 http: crate::remote_http::HttpProxy::new(),
                 inner: Mutex::new(Inner {
                     state: "off",
@@ -780,8 +794,9 @@ impl RemoteController {
             }
             "workspaces.list" => {
                 let ws = self.db_call(|db| db.list_workspaces()).await?;
-                Ok(json!({ "workspaces": ws }))
+                Ok(json!({ "workspaces": ws, "activity": self.activity() }))
             }
+            "activity.get" => Ok(json!({ "activity": self.activity() })),
             "sessions.list" => {
                 let wid = Self::str_param(&params, "workspace_id")?.to_string();
                 let sessions = self.db_call(move |db| db.list_sessions(Some(&wid))).await?;
@@ -1360,6 +1375,28 @@ impl RemoteController {
     // Events to phones (§6.3)
     // ------------------------------------------------------------------
 
+    fn activity(&self) -> Vec<AgentActivity> {
+        self.activity.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// The webview's list of working agents changed: keep it and tell every
+    /// online phone.
+    pub fn set_activity(&self, mut items: Vec<AgentActivity>) {
+        items.truncate(200);
+        for a in &mut items {
+            a.title = a.title.chars().take(120).collect();
+        }
+        {
+            let mut cur = self.activity.lock().unwrap_or_else(|e| e.into_inner());
+            if *cur == items {
+                return;
+            }
+            *cur = items.clone();
+        }
+        let peers: Vec<String> = self.lock().online.iter().cloned().collect();
+        self.send_event_to(&peers, "activity", json!({ "activity": items }));
+    }
+
     /// Send an event to specific online phones (not tied to a session).
     fn send_event_to(&self, peers: &[String], name: &str, data: Value) {
         if peers.is_empty() {
@@ -1540,6 +1577,12 @@ pub fn remote_status(state: State<'_, AppState>) -> RemoteStatus {
 }
 
 /// Re-read the settings (enabled flag, relay URL) and reconnect.
+/// The webview reports which agents are working (see `stores/agentActivity.ts`).
+#[tauri::command]
+pub fn remote_set_activity(state: State<'_, AppState>, items: Vec<AgentActivity>) {
+    state.remote.set_activity(items);
+}
+
 #[tauri::command]
 pub async fn remote_apply_settings(state: State<'_, AppState>) -> Result<RemoteStatus, String> {
     state.remote.apply_settings().await;
