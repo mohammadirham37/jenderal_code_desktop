@@ -194,13 +194,22 @@ pub async fn fs_create(
 ) -> CmdResult<()> {
     with_workspace(&state, move |ws| {
         let abs = ws.resolve(&path).map_err(err)?;
+        // Never touch an existing entry: a new file with a taken name used
+        // to truncate the old one.
+        if abs.symlink_metadata().is_ok() {
+            return Err(format!("{path} already exists"));
+        }
         if is_dir {
             std::fs::create_dir_all(&abs).map_err(err)?;
         } else {
             if let Some(parent) = abs.parent() {
                 std::fs::create_dir_all(parent).map_err(err)?;
             }
-            std::fs::write(&abs, "").map_err(err)?;
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&abs)
+                .map_err(err)?;
         }
         Ok(())
     })

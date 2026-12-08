@@ -46,6 +46,7 @@ import { TodoDock, ToolRunCard } from "./ToolRunCard";
 import { ApprovalCard } from "./ApprovalCard";
 import { ContextMeter } from "./ContextMeter";
 import { confirmAction } from "@/lib/confirm";
+import { ADD_TO_CHAT_EVENT, usePathDrop, type DraggedPath } from "@/lib/pathDrag";
 
 export type ChatVariant = "side" | "full";
 
@@ -341,6 +342,38 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
     };
   }, [workspace]);
 
+  /** A project path from the explorer (drag or "Add to chat"): `@path` at
+   *  the caret; files are attached too (their content goes with the message). */
+  const addProjectPath = ({ path, isDir }: DraggedPath) => {
+    const token = `@${isDir ? `${path}/` : path}`;
+    const el = textareaRef.current;
+    const cur = input;
+    const at = el && document.activeElement === el ? el.selectionStart : cur.length;
+    const before = cur.slice(0, at);
+    const after = cur.slice(at);
+    const lead = before && !/\s$/.test(before) ? " " : "";
+    const text = `${before}${lead}${token} ${after.replace(/^ /, "")}`;
+    setInput(text);
+    if (!isDir) addAttachments([path]);
+    const pos = before.length + lead.length + token.length + 1;
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(pos, pos);
+    });
+  };
+  usePathDrop(composerRef, addProjectPath);
+  const addPathRef = useRef(addProjectPath);
+  addPathRef.current = addProjectPath;
+  useEffect(() => {
+    const onAdd = (e: Event) => {
+      // Only the composer on screen (both layouts may be mounted).
+      if (composerRef.current?.offsetParent == null) return;
+      addPathRef.current((e as CustomEvent<DraggedPath>).detail);
+    };
+    window.addEventListener(ADD_TO_CHAT_EVENT, onAdd);
+    return () => window.removeEventListener(ADD_TO_CHAT_EVENT, onAdd);
+  }, []);
+
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     const dropped = [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/"));
@@ -517,6 +550,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           />
           <div
             ref={composerRef}
+            data-path-drop=""
             className={`relative rounded-md border bg-white transition-colors focus-within:border-accent-500 dark:bg-neutral-925 ${
               dragOver ? "ticks border-accent-500" : "border-neutral-300 dark:border-neutral-700"
             } ${full ? "shadow-[0_18px_40px_-28px_rgba(0,0,0,0.55)]" : ""}`}

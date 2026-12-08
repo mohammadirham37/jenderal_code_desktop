@@ -2,7 +2,9 @@
  *  visible, and focuses it when it becomes the active tab. */
 import { useEffect, useRef } from "react";
 import { useApp } from "@/stores/app";
-import { attachXterm, fitXterm, focusXterm } from "./xtermRegistry";
+import { useCenterTabs } from "@/stores/centerTabs";
+import { shellQuote, usePathDrop } from "@/lib/pathDrag";
+import { attachXterm, fitXterm, focusXterm, pasteXterm } from "./xtermRegistry";
 
 export function XtermView({ terminalId, active }: { terminalId: string; active: boolean }) {
   const fontSize = useApp((s) => s.settings.terminal_font_size);
@@ -17,6 +19,20 @@ export function XtermView({ terminalId, active }: { terminalId: string; active: 
     return () => ro.disconnect();
   }, [terminalId, fontSize]);
 
+  // A path dragged from the explorer is typed in: relative for agent CLIs
+  // (they run in the project root), absolute for shells, which may cd away.
+  usePathDrop(hostRef, ({ path, isDir }) => {
+    const agent = useCenterTabs.getState().tabs.some((t) => t.id === terminalId && t.command);
+    const root = useApp.getState().workspace?.root_path ?? "";
+    const windows = root.includes("\\") && !root.includes("/");
+    let text = agent || !root ? path : `${root.replace(/[\\/]+$/, "")}/${path}`;
+    if (windows && !agent) text = text.replace(/\//g, "\\");
+    if (isDir) text += windows && !agent ? "\\" : "/";
+    const typed = windows ? (/\s/.test(text) ? `"${text}"` : text) : shellQuote(text);
+    pasteXterm(terminalId, `${typed} `);
+    focusXterm(terminalId);
+  });
+
   useEffect(() => {
     if (!active) return;
     fitXterm(terminalId);
@@ -26,6 +42,7 @@ export function XtermView({ terminalId, active }: { terminalId: string; active: 
   return (
     <div
       ref={hostRef}
+      data-path-drop=""
       className="terminal-host absolute inset-0"
       style={{ display: active ? "block" : "none" }}
     />

@@ -218,6 +218,12 @@ export function focusXterm(id: string) {
   entries.get(id)?.term.focus();
 }
 
+/** Type `text` into the terminal's program as a paste (bracketed when the
+ *  program asked for it), like the user pasting it. */
+export function pasteXterm(id: string, text: string) {
+  entries.get(id)?.term.paste(text);
+}
+
 export function writeXterm(id: string, text: string) {
   entries.get(id)?.term.write(text);
 }
