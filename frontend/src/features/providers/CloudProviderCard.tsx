@@ -6,6 +6,7 @@ import { Cloud, LogOut, Settings2 } from "lucide-react";
 import { api, type CloudAccount } from "@/lib/ipc";
 import { CLOUD_DEFAULT_MODEL, openCloudSettings, signInToCloud } from "@/lib/cloud";
 import { useProviders } from "@/stores/providers";
+import { useCloud } from "@/stores/cloud";
 import { Badge, Button, Spinner } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { GoogleMark } from "@/components/GoogleMark";
@@ -18,7 +19,9 @@ export function CloudProviderCard() {
 
   const refresh = useCallback(async () => {
     try {
-      setAccount(await api.cloudAccount());
+      const acc = await api.cloudAccount();
+      setAccount(acc);
+      useCloud.getState().set(acc);
       setError(null);
     } catch (e) {
       if (String(e).startsWith("unauthorized")) setAccount(null);
@@ -36,7 +39,9 @@ export function CloudProviderCard() {
     setSigningIn(true);
     setError(null);
     try {
-      setAccount(await signInToCloud());
+      const acc = await signInToCloud();
+      setAccount(acc);
+      useCloud.getState().set(acc);
     } catch (e) {
       if (String(e) !== "cancelled") setError(String(e));
     } finally {
@@ -48,6 +53,7 @@ export function CloudProviderCard() {
     if (!(await confirmAction("Sign out of JenderalCode Cloud on this computer?"))) return;
     await api.cloudSignOut().catch(() => {});
     setAccount(null);
+    useCloud.getState().set(null);
     void useProviders.getState().load();
   };
 

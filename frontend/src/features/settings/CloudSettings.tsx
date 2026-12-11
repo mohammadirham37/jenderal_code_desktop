@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ExternalLink, LogOut, QrCode, RefreshCw, X } from "lucide-react";
 import { api, type CloudAccount, type CloudOrder, type CloudPlan } from "@/lib/ipc";
 import { useProviders } from "@/stores/providers";
+import { useCloud } from "@/stores/cloud";
 import { Button, Spinner } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { GoogleMark } from "@/components/GoogleMark";
@@ -34,6 +35,7 @@ export function CloudSettings() {
     try {
       const acc = await api.cloudAccount();
       setAccount(acc);
+      useCloud.getState().set(acc);
       if (acc) {
         const [p, o] = await Promise.all([api.cloudPlans(), api.cloudOrders().catch(() => [])]);
         setPlans(p);
@@ -58,7 +60,9 @@ export function CloudSettings() {
     try {
       // Adds (or re-enables) the provider and picks its model for an open
       // chat that has none.
-      setAccount(await signInToCloud());
+      const acc = await signInToCloud();
+      setAccount(acc);
+      useCloud.getState().set(acc);
       await refresh();
     } catch (e) {
       if (String(e) !== "cancelled") setError(String(e));
@@ -71,6 +75,7 @@ export function CloudSettings() {
     if (!(await confirmAction("Sign out of JenderalCode Cloud on this computer?"))) return;
     await api.cloudSignOut().catch(() => {});
     setAccount(null);
+    useCloud.getState().set(null);
     setOrders([]);
     void useProviders.getState().load();
   };

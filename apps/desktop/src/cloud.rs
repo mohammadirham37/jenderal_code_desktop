@@ -459,16 +459,22 @@ pub async fn cloud_sign_out(state: State<'_, AppState>) -> CmdResult<()> {
 /// forgotten (signed out elsewhere or revoked by an admin).
 #[tauri::command]
 pub async fn cloud_account(state: State<'_, AppState>) -> CmdResult<Option<CloudAccount>> {
-    if token(&state).await.is_err() {
+    account(&state).await
+}
+
+/// The signed-in account (`None` when not signed in); also answers the
+/// phone's `cloud.account` (docs/REMOTE_PROTOCOL.md §6.11).
+pub(crate) async fn account(state: &AppState) -> CmdResult<Option<CloudAccount>> {
+    if token(state).await.is_err() {
         return Ok(None);
     }
-    match get::<CloudAccount>(&state, "/api/desktop/account").await {
+    match get::<CloudAccount>(state, "/api/desktop/account").await {
         Ok(a) => {
-            set_signed_in_email(&state, Some(&a.user.email)).await;
+            set_signed_in_email(state, Some(&a.user.email)).await;
             Ok(Some(a))
         }
         Err(e) if e.starts_with("unauthorized") => {
-            forget_local(&state).await?;
+            forget_local(state).await?;
             Ok(None)
         }
         Err(e) => Err(e),

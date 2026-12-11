@@ -45,6 +45,7 @@ import { Badge, IconButton, Spinner } from "@/components/ui";
 import { TodoDock, ToolRunCard } from "./ToolRunCard";
 import { ApprovalCard } from "./ApprovalCard";
 import { ContextMeter } from "./ContextMeter";
+import { CloudChip } from "./CloudChip";
 import { confirmAction } from "@/lib/confirm";
 import {
   CLOUD_DEFAULT_MODEL,
@@ -680,6 +681,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               </IconButton>
               <ComposerControls compact={!full} />
               <div className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+                <CloudChip />
                 <ContextMeter />
                 {busy ? (
                   <>

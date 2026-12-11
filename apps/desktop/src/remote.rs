@@ -828,6 +828,22 @@ impl RemoteController {
                 Ok(json!({ "workspaces": ws, "activity": self.activity() }))
             }
             "activity.get" => Ok(json!({ "activity": self.activity() })),
+            // JenderalCode Cloud account of this desktop (§6.11); read-only.
+            "cloud.account" => {
+                use tauri::Manager;
+                let Some(state) = self.app.try_state::<AppState>() else {
+                    return Ok(json!({ "signed_in": false, "account": null, "error": "not ready" }));
+                };
+                Ok(match crate::cloud::account(&state).await {
+                    Ok(Some(a)) => json!({ "signed_in": true, "account": a, "error": null }),
+                    Ok(None) => json!({ "signed_in": false, "account": null, "error": null }),
+                    Err(e) => json!({
+                        "signed_in": crate::cloud::signed_in_email(self.creds.as_ref()).await.is_some(),
+                        "account": null,
+                        "error": e,
+                    }),
+                })
+            }
             "sessions.list" => {
                 let wid = Self::str_param(&params, "workspace_id")?.to_string();
                 let sessions = self.db_call(move |db| db.list_sessions(Some(&wid))).await?;

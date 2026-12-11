@@ -415,6 +415,25 @@ Desktop meminta body tanpa kompresi (`Accept-Encoding: identity`) dan membuang
 header per-hop (`connection`, `transfer-encoding`, `content-length`, `host`, …).
 WebSocket (HMR) belum diteruskan: halaman dimuat ulang secara manual.
 
+### 6.11 JenderalCode Cloud
+
+Akun JenderalCode Cloud desktop (provider bawaan `jenderalcode-cloud`, model
+`irham-model-flash`; spesifikasi `docs/CLOUD_API.md`). Hanya baca; tidak butuh
+capability. Desktop lama menjawab galat method tidak dikenal: ponsel
+menyembunyikan bagian ini.
+
+| Method | Params | Result |
+|---|---|---|
+| `cloud.account` | `{}` | `{signed_in:bool, account:CloudAccount\|null, error:string\|null}`. `error` bila Cloud tidak terjangkau (akun lalu `null`). |
+
+```
+CloudAccount = {user:{id, email, name, billing:"prepaid"|"standard"},
+                requests_left:int, expires_at:string|null,
+                passes:[{id, plan_code, plan_name, requests_total, requests_used,
+                         models:[string], starts_at, expires_at, exhausted:bool}]}
+```
+`plan_code:"free-daily"` = jatah gratis hari ini (reset tengah malam WIB).
+
 ## 7. QR pairing
 
 ```
