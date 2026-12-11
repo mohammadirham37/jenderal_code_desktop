@@ -97,8 +97,9 @@ export function CloudSettings() {
     return (
       <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
         <p className="mb-3 text-[13px] text-neutral-600 dark:text-neutral-400">
-          Use JenderalCode's own model without your own API key: sign in with your Google account, buy a plan with
-          QRIS, and pick <span className="font-mono">JenderalCode Cloud</span> in the model menu.
+          Use JenderalCode's own model without your own API key: sign in with your Google account, get free requests
+          every day, buy a plan with QRIS when you need more, and pick{" "}
+          <span className="font-mono">JenderalCode Cloud</span> in the model menu.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="primary" onClick={() => void signIn()} disabled={signingIn}>
@@ -152,7 +153,7 @@ export function CloudSettings() {
             {active.map((p) => (
               <div key={p.id} className="text-[12px]">
                 <div className="mb-0.5 flex justify-between text-neutral-500">
-                  <span>{p.plan_name}</span>
+                  <span>{p.plan_code === "free-daily" ? "Free today · resets at midnight" : p.plan_name}</span>
                   <span className="font-mono tabular-nums">
                     {p.requests_total - p.requests_used} / {p.requests_total} · until {when(p.expires_at)}
                   </span>

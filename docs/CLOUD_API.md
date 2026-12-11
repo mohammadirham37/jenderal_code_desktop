@@ -26,6 +26,12 @@ Both repositories are public: no secrets, hosts or keys in either.
 
   Plans live in a `plans` table (admin-editable); the cost cap is never sent
   to clients.
+- **Free tier**: every prepaid account gets a pass with `plan_code =
+  "free-daily"` for the current day (00:00–24:00 in the router's time zone,
+  WIB), created when first needed (account, `/v1/models`, inference). Default
+  100 requests of `irham-model-flash` (router setting
+  `cloud_free_daily_requests`, `0` turns it off), with a hidden cost cap in the
+  same ratio as the paid plan. It is listed in `passes` like any other pass.
 - **Order**: one payment attempt for a plan (SumoPod QRIS). Paying it creates a pass.
 - **Pass**: `requests_total`, `requests_used`, `cost_cap_usd`, `cost_used_usd`,
   `models`, `starts_at`, `expires_at`. Passes stack: a request draws from the
