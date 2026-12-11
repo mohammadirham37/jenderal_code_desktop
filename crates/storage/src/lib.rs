@@ -31,6 +31,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("018_agent_install_commands", include_str!("../migrations/018_agent_install_commands.sql")),
     ("019_npm_install_sudo", include_str!("../migrations/019_npm_install_sudo.sql")),
     ("020_npm_install_node", include_str!("../migrations/020_npm_install_node.sql")),
+    ("021_profile_more_tools", include_str!("../migrations/021_profile_more_tools.sql")),
 ];
 
 /// A migration's SQL with the platform-dependent placeholders filled in:
@@ -1604,6 +1605,7 @@ mod tests {
                 include_str!("../migrations/009_profile_new_tools.sql"),
                 include_str!("../migrations/010_profile_task_tool.sql"),
                 include_str!("../migrations/011_profile_skill_tool.sql"),
+                include_str!("../migrations/021_profile_more_tools.sql"),
             ] {
                 c.execute_batch(sql)?;
                 c.execute_batch(sql)?;
@@ -1616,7 +1618,7 @@ mod tests {
                 .unwrap()
         };
         let plan: Vec<String> = serde_json::from_str(&tools("plan")).unwrap();
-        assert_eq!(plan, ["fs_read", "todo_write", "web_fetch", "task", "skill"]);
+        assert_eq!(plan, ["fs_read", "todo_write", "web_fetch", "task", "skill", "todo_read", "lsp", "question"]);
         assert_eq!(tools("custom"), "[\"fs_read\"]", "user profiles untouched");
     }
 

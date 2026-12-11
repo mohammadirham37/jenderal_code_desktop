@@ -132,17 +132,11 @@ impl LspClient {
         self.notify("initialized", json!({})).await
     }
 
-    /// Send the document's current text and wait (at most `wait`) for the
-    /// server's diagnostics for it.
-    pub async fn diagnostics(&self, path: &Path, language_id: &str, text: &str, wait: Duration) -> Result<Vec<Diagnostic>> {
-        if !self.is_alive() {
-            bail!("language server is not running");
-        }
-        let uri = file_uri(path);
-        let seq_before = lock(&self.diagnostics).get(&uri).map_or(0, |d| d.seq);
+    /// Open the document, or send its current text if it is open already.
+    async fn sync(&self, uri: &str, language_id: &str, text: &str) -> Result<()> {
         let version = {
             let mut versions = lock(&self.versions);
-            let v = versions.entry(uri.clone()).or_insert(0);
+            let v = versions.entry(uri.to_string()).or_insert(0);
             *v += 1;
             *v
         };
@@ -159,6 +153,18 @@ impl LspClient {
             )
             .await?;
         }
+        Ok(())
+    }
+
+    /// Send the document's current text and wait (at most `wait`) for the
+    /// server's diagnostics for it.
+    pub async fn diagnostics(&self, path: &Path, language_id: &str, text: &str, wait: Duration) -> Result<Vec<Diagnostic>> {
+        if !self.is_alive() {
+            bail!("language server is not running");
+        }
+        let uri = file_uri(path);
+        let seq_before = lock(&self.diagnostics).get(&uri).map_or(0, |d| d.seq);
+        self.sync(&uri, language_id, text).await?;
         self.notify("textDocument/didSave", json!({"textDocument": {"uri": uri}})).await?;
 
         // Wait for a fresh publish, then let follow-up publishes (servers
@@ -185,6 +191,94 @@ impl LspClient {
             bail!("no diagnostics within {}s", wait.as_secs());
         }
         Ok(lock(&self.diagnostics).get(&uri).map(|d| d.items.clone()).unwrap_or_default())
+    }
+
+    /// `textDocument/definition` or `textDocument/references` at a 0-based
+    /// LSP position (UTF-16 `character`).
+    pub async fn locations(
+        &self,
+        method: &str,
+        path: &Path,
+        language_id: &str,
+        text: &str,
+        position: (u32, u32),
+        timeout: Duration,
+    ) -> Result<Vec<Location>> {
+        let result = self.position_request(method, path, language_id, text, position, timeout).await?;
+        Ok(parse_locations(&result))
+    }
+
+    /// `textDocument/hover` at a 0-based LSP position, as plain text.
+    pub async fn hover(&self, path: &Path, language_id: &str, text: &str, position: (u32, u32), timeout: Duration) -> Result<Option<String>> {
+        let result = self.position_request("textDocument/hover", path, language_id, text, position, timeout).await?;
+        Ok(hover_text(result.get("contents").unwrap_or(&Value::Null)).filter(|t| !t.trim().is_empty()))
+    }
+
+    async fn position_request(
+        &self,
+        method: &str,
+        path: &Path,
+        language_id: &str,
+        text: &str,
+        (line, character): (u32, u32),
+        timeout: Duration,
+    ) -> Result<Value> {
+        if !self.is_alive() {
+            bail!("language server is not running");
+        }
+        let uri = file_uri(path);
+        self.sync(&uri, language_id, text).await?;
+        let mut params = json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": character}});
+        if method == "textDocument/references" {
+            params["context"] = json!({"includeDeclaration": true});
+        }
+        self.request(method, params, timeout).await
+    }
+}
+
+/// A source location with 1-based line/column.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Location {
+    pub path: std::path::PathBuf,
+    pub line: u32,
+    pub column: u32,
+}
+
+/// `Location | Location[] | LocationLink[] | null`.
+fn parse_locations(v: &Value) -> Vec<Location> {
+    let one = |l: &Value| -> Option<Location> {
+        let uri = l.get("uri").or_else(|| l.get("targetUri"))?.as_str()?;
+        let range = l.get("range").or_else(|| l.get("targetSelectionRange")).or_else(|| l.get("targetRange"))?;
+        let path = uri.strip_prefix("file://").map(percent_decode)?;
+        Some(Location {
+            path: path.into(),
+            line: range.pointer("/start/line")?.as_u64()? as u32 + 1,
+            column: range.pointer("/start/character")?.as_u64()? as u32 + 1,
+        })
+    };
+    match v {
+        Value::Array(items) => items.iter().filter_map(one).collect(),
+        Value::Object(_) => one(v).into_iter().collect(),
+        _ => vec![],
+    }
+}
+
+/// `MarkupContent | MarkedString | MarkedString[]` as text.
+fn hover_text(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Array(items) => {
+            let parts: Vec<String> = items.iter().filter_map(hover_text).filter(|s| !s.trim().is_empty()).collect();
+            (!parts.is_empty()).then(|| parts.join("\n\n"))
+        }
+        Value::Object(o) => {
+            let value = o.get("value")?.as_str()?;
+            match o.get("language").and_then(Value::as_str) {
+                Some(lang) => Some(format!("```{lang}\n{value}\n```")),
+                None => Some(value.to_string()),
+            }
+        }
+        _ => None,
     }
 }
 
@@ -341,6 +435,23 @@ mod tests {
                         .await
                         .unwrap();
                 }
+                Some("textDocument/definition") => {
+                    let line = msg.pointer("/params/position/line").unwrap().as_u64().unwrap();
+                    let result = json!({"uri": "file:///tmp/proj%20dir/src/b.ts", "range": {"start": {"line": line + 10, "character": 2}, "end": {"line": line + 10, "character": 5}}});
+                    write_message(&writer, &json!({"jsonrpc":"2.0","id":msg["id"],"result":result})).await.unwrap();
+                }
+                Some("textDocument/references") => {
+                    assert_eq!(msg.pointer("/params/context/includeDeclaration"), Some(&json!(true)));
+                    let result = json!([
+                        {"uri": "file:///tmp/a.ts", "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}}},
+                        {"targetUri": "file:///tmp/c.ts", "targetSelectionRange": {"start": {"line": 4, "character": 7}, "end": {"line": 4, "character": 9}}, "targetRange": {}}
+                    ]);
+                    write_message(&writer, &json!({"jsonrpc":"2.0","id":msg["id"],"result":result})).await.unwrap();
+                }
+                Some("textDocument/hover") => {
+                    let result = json!({"contents": [{"language": "typescript", "value": "const x: number"}, "A number."]});
+                    write_message(&writer, &json!({"jsonrpc":"2.0","id":msg["id"],"result":result})).await.unwrap();
+                }
                 Some(m @ ("textDocument/didOpen" | "textDocument/didChange")) => {
                     let uri = msg.pointer("/params/textDocument/uri").unwrap().clone();
                     let text = if m.ends_with("Open") {
@@ -375,6 +486,33 @@ mod tests {
         assert_eq!(d, vec![Diagnostic { line: 3, column: 5, severity: 1, message: "Cannot find name 'bad'.".into() }]);
         let d = client.diagnostics(file, "typescript", "fixed\n", Duration::from_secs(5)).await.unwrap();
         assert!(d.is_empty());
+    }
+
+    #[tokio::test]
+    async fn answers_definition_references_and_hover() {
+        let (client_io, server_io) = duplex(64 * 1024);
+        tokio::spawn(fake_server(server_io));
+        let (r, w) = tokio::io::split(client_io);
+        let client = LspClient::start(r, w);
+        client.initialize(Path::new("/tmp/proj dir"), Duration::from_secs(5)).await.unwrap();
+        let file = Path::new("/tmp/proj dir/src/a.ts");
+        let t = Duration::from_secs(5);
+
+        let defs = client.locations("textDocument/definition", file, "typescript", "x\n", (2, 4), t).await.unwrap();
+        assert_eq!(defs, vec![Location { path: "/tmp/proj dir/src/b.ts".into(), line: 13, column: 3 }]);
+        let refs = client.locations("textDocument/references", file, "typescript", "x\n", (0, 0), t).await.unwrap();
+        assert_eq!(refs.len(), 2);
+        assert_eq!(refs[1], Location { path: "/tmp/c.ts".into(), line: 5, column: 8 });
+        let hover = client.hover(file, "typescript", "x\n", (0, 0), t).await.unwrap().unwrap();
+        assert_eq!(hover, "```typescript\nconst x: number\n```\n\nA number.");
+    }
+
+    #[test]
+    fn hover_contents_in_every_shape() {
+        assert_eq!(hover_text(&json!({"kind": "markdown", "value": "**x**"})).as_deref(), Some("**x**"));
+        assert_eq!(hover_text(&json!("plain")).as_deref(), Some("plain"));
+        assert_eq!(hover_text(&json!([])), None);
+        assert!(parse_locations(&Value::Null).is_empty());
     }
 
     #[test]

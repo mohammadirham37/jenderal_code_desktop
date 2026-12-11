@@ -36,6 +36,8 @@ pub struct ToolContext {
     pub skills: Arc<Vec<crate::skills::Skill>>,
     /// MCP servers whose tools the agent may call (`mcp__server__tool`).
     pub mcp: Option<Arc<jcode_tool_mcp::McpManager>>,
+    /// Session history, for `todo_read`.
+    pub db: Option<Arc<jcode_storage::Db>>,
 }
 
 /// Size and modification time of a file when the agent last saw it.
@@ -66,7 +68,13 @@ impl ToolContext {
             lsp: None,
             skills: Arc::default(),
             mcp: None,
+            db: None,
         }
+    }
+
+    pub fn with_db(mut self, db: Arc<jcode_storage::Db>) -> Self {
+        self.db = Some(db);
+        self
     }
 
     pub fn with_mcp(mut self, mcp: Arc<jcode_tool_mcp::McpManager>) -> Self {
@@ -225,6 +233,17 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
             &["url"],
         ),
         spec(
+            "web_search",
+            "Search the web and return a numbered list of results (title, URL, snippet). Needs user approval \
+             unless full access is on. Use it to find documentation, error explanations or current information, \
+             then read a result with web_fetch.",
+            json!({
+                "query": {"type": "string", "description": "Search terms"},
+                "max_results": {"type": "integer", "description": "Number of results (default 8, max 20)"}
+            }),
+            &["query"],
+        ),
+        spec(
             "skill",
             "Load a skill: packaged instructions for a kind of task (listed under Skills in the system prompt). \
              Call it before starting work that matches a skill's description, then follow what it says. Use \
@@ -267,6 +286,60 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
                 }
             }),
             &["todos"],
+        ),
+        spec(
+            "todo_read",
+            "Return your current todo list for this session (the latest todo_write). Use it to check what is \
+             left after a long stretch of work.",
+            json!({}),
+            &[],
+        ),
+        spec(
+            "question",
+            "Ask the user one or more questions and wait for the answers. Use it only when you cannot proceed \
+             without a decision from the user (ambiguous requirements, a choice between approaches with real \
+             trade-offs, a risky step); do not ask about things you can find out yourself. Offer concrete \
+             options; the user can also type their own answer.",
+            json!({
+                "questions": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "question": {"type": "string", "description": "The complete question"},
+                            "header": {"type": "string", "description": "Very short label, max 3 words"},
+                            "options": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "label": {"type": "string", "description": "Answer text, 1-5 words"},
+                                        "description": {"type": "string", "description": "What this option means"}
+                                    },
+                                    "required": ["label"]
+                                }
+                            },
+                            "multiple": {"type": "boolean", "description": "Allow picking several options"}
+                        },
+                        "required": ["question", "options"]
+                    }
+                }
+            }),
+            &["questions"],
+        ),
+        spec(
+            "lsp",
+            "Ask the project's language server about code: `diagnostics` (errors and warnings of a file), \
+             `definition` (where the symbol at a position is defined), `references` (where it is used) or \
+             `hover` (its type and documentation). line and character are 1-based, as shown by fs_read; \
+             they are required except for diagnostics. Supports TypeScript/JavaScript, PHP, Python, Rust and Go.",
+            json!({
+                "operation": {"type": "string", "enum": ["diagnostics", "definition", "references", "hover"]},
+                "path": {"type": "string", "description": "File path relative to the workspace root"},
+                "line": {"type": "integer", "description": "1-based line of the symbol"},
+                "character": {"type": "integer", "description": "1-based column of the symbol (any character inside its name)"}
+            }),
+            &["operation", "path"],
         ),
         spec("git_status", "Show the working tree status (staged + modified + untracked files).", json!({}), &[]),
         spec(
@@ -329,6 +402,26 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
             &["path", "edits"],
         ));
         specs.push(spec(
+            "apply_patch",
+            "Apply a patch that adds, updates, moves or deletes several files in one step. All changes succeed \
+             or none is applied. Format:\n\
+             *** Begin Patch\n\
+             *** Add File: path/new.ts\n\
+             +every line of the new file, prefixed with +\n\
+             *** Update File: path/existing.ts\n\
+             *** Move to: path/renamed.ts   (optional)\n\
+             @@ a line just above the change, e.g. a function signature (optional)\n\
+             \x20context line (starts with a space)\n\
+             -removed line\n\
+             +added line\n\
+             *** Delete File: path/old.ts\n\
+             *** End Patch\n\
+             Give about 3 lines of context around each change, copied exactly from the current file (fs_read it \
+             first). Use one @@ section per separate change. Prefer fs_edit for a single small change.",
+            json!({"patch": {"type": "string", "description": "The full patch text, from *** Begin Patch to *** End Patch"}}),
+            &["patch"],
+        ));
+        specs.push(spec(
             "fs_delete",
             "Delete a file or directory inside the workspace.",
             json!({"path": {"type": "string"}}),
@@ -341,12 +434,68 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
     specs
 }
 
+/// A built-in tool as listed in the UI (agent editor).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AgentToolInfo {
+    pub name: String,
+    /// "Files", "Search", "Shell", "Git", "Web", "Planning", "Agents",
+    /// "Code intelligence" or "Other".
+    pub group: String,
+    /// First sentence of the tool's description.
+    pub description: String,
+    /// Never changes files or runs commands.
+    pub read_only: bool,
+}
+
+/// Every built-in tool, in [`tool_specs`] order.
+pub fn tool_catalog() -> Vec<AgentToolInfo> {
+    tool_specs(false, None)
+        .into_iter()
+        .map(|t| {
+            let group = match t.name.as_str() {
+                "fs_read" | "fs_list" | "fs_write" | "fs_edit" | "fs_multi_edit" | "fs_delete" | "apply_patch" => "Files",
+                "fs_search" | "glob_files" => "Search",
+                "terminal_run" => "Shell",
+                "git_status" | "git_diff" | "git_log" => "Git",
+                "web_fetch" | "web_search" => "Web",
+                "todo_write" | "todo_read" | "question" => "Planning",
+                "task" | "skill" => "Agents",
+                "lsp" => "Code intelligence",
+                _ => "Other",
+            };
+            AgentToolInfo {
+                read_only: is_read_only_tool(&t.name) && t.name != "terminal_run",
+                description: first_sentence(&t.description),
+                group: group.into(),
+                name: t.name,
+            }
+        })
+        .collect()
+}
+
+/// Text up to the first sentence end (". " not after "e.g"/"i.e"), or the
+/// first line.
+fn first_sentence(text: &str) -> String {
+    let line = text.lines().next().unwrap_or_default().trim();
+    let mut from = 0;
+    while let Some(i) = line[from..].find(". ") {
+        let end = from + i;
+        let before = &line[..end];
+        if before.ends_with("e.g") || before.ends_with("i.e") {
+            from = end + 2;
+            continue;
+        }
+        return line[..=end].to_string();
+    }
+    line.to_string()
+}
+
 /// Is this tool read-only (allowed in Plan/Review modes)? Note that
 /// `terminal_run` is allowed in Review (running tests is part of reviewing)
 /// and kept out of Plan via that profile's tool allowlist; the permission
 /// engine still gates every command.
 pub fn is_read_only_tool(name: &str) -> bool {
-    !matches!(name, "fs_write" | "fs_edit" | "fs_multi_edit" | "fs_delete") && !jcode_tool_mcp::is_mcp_tool(name)
+    !matches!(name, "fs_write" | "fs_edit" | "fs_multi_edit" | "fs_delete" | "apply_patch") && !jcode_tool_mcp::is_mcp_tool(name)
 }
 
 /// Tools that only read and never wait on the user in the common case, so a
@@ -354,7 +503,18 @@ pub fn is_read_only_tool(name: &str) -> bool {
 pub fn is_parallel_safe(name: &str) -> bool {
     matches!(
         name,
-        "fs_read" | "fs_list" | "fs_search" | "glob_files" | "git_status" | "git_diff" | "git_log" | "todo_write" | "task" | "skill"
+        "fs_read"
+            | "fs_list"
+            | "fs_search"
+            | "glob_files"
+            | "git_status"
+            | "git_diff"
+            | "git_log"
+            | "todo_write"
+            | "todo_read"
+            | "task"
+            | "skill"
+            | "lsp"
     )
 }
 
@@ -450,7 +610,8 @@ fn classify_path(ws: &Workspace, input: &str) -> ClassifiedPath {
 /// Map a tool invocation to a permission action.
 pub fn classify(name: &str, args: &Value, ctx: &ToolContext) -> Result<Action> {
     match name {
-        "fs_read" => {
+        // `lsp` sends the file's text to a local language server: like a read.
+        "fs_read" | "lsp" => {
             let path = get_str(args, "path")?;
             let c = classify_path(&ctx.workspace, &path);
             if c.inside {
@@ -459,8 +620,10 @@ pub fn classify(name: &str, args: &Value, ctx: &ToolContext) -> Result<Action> {
                 Ok(Action::ReadOutsideWorkspace { path: c.path })
             }
         }
-        // `todo_write` only echoes its arguments: classify it as a plain read.
-        "fs_list" | "glob_files" | "fs_search" | "git_status" | "git_diff" | "git_log" | "todo_write" | "task" | "skill" => {
+        // `todo_write` only echoes its arguments and `question` only talks to
+        // the user: classify them as plain reads.
+        "fs_list" | "glob_files" | "fs_search" | "git_status" | "git_diff" | "git_log" | "todo_write" | "todo_read"
+        | "task" | "skill" | "question" => {
             // Read-only tools: reads stay inside the workspace (enforced at
             // execution by Workspace::resolve).
             Ok(Action::ReadFile {
@@ -469,6 +632,34 @@ pub fn classify(name: &str, args: &Value, ctx: &ToolContext) -> Result<Action> {
             })
         }
         "web_fetch" => Ok(Action::FetchUrl { url: get_str(args, "url")?.trim().to_string() }),
+        "web_search" => {
+            let query = get_str(args, "query")?.trim().to_string();
+            if query.is_empty() {
+                bail!("`query` is empty");
+            }
+            Ok(Action::WebSearch { query })
+        }
+        "apply_patch" => {
+            let ops = jcode_tool_filesystem::parse_patch(&get_str(args, "patch")?)?;
+            let (mut writes, mut deletes) = (Vec::new(), Vec::new());
+            for op in &ops {
+                let (write, delete) = match op {
+                    jcode_tool_filesystem::PatchOp::Add { path, .. } => (Some(path), None),
+                    jcode_tool_filesystem::PatchOp::Delete { path } => (None, Some(path)),
+                    jcode_tool_filesystem::PatchOp::Update { path, move_to: None, .. } => (Some(path), None),
+                    jcode_tool_filesystem::PatchOp::Update { path, move_to: Some(dest), .. } => (Some(dest), Some(path)),
+                };
+                for (input, list) in [(write, &mut writes), (delete, &mut deletes)] {
+                    let Some(input) = input else { continue };
+                    let c = classify_path(&ctx.workspace, input);
+                    if !c.inside {
+                        return Ok(Action::WriteOutsideWorkspace { path: c.path });
+                    }
+                    list.push(c.path);
+                }
+            }
+            Ok(Action::ApplyPatch { writes, deletes })
+        }
         mcp if jcode_tool_mcp::is_mcp_tool(mcp) => Ok(Action::McpTool {
             server: jcode_tool_mcp::server_of(mcp).unwrap_or_default().to_string(),
             tool: mcp.to_string(),
@@ -554,6 +745,14 @@ pub fn preview(name: &str, args: &Value, ctx: &ToolContext) -> Option<String> {
             Some(format!("Delete {path}"))
         }
         "web_fetch" => get_str(args, "url").ok(),
+        "web_search" => get_str(args, "query").ok(),
+        "apply_patch" => {
+            let patch = get_str(args, "patch").ok()?;
+            Some(match plan_patch(ctx, &patch, false) {
+                Ok(changes) => patch_report(&changes, true),
+                Err(e) => format!("(this patch will fail: {})", e.to_string().lines().next().unwrap_or_default()),
+            })
+        }
         "terminal_run" => get_str(args, "command").ok(),
         _ => None,
     }
@@ -618,6 +817,15 @@ pub async fn execute(
     if name == "web_fetch" {
         return run_web_fetch(args, cancel).await;
     }
+    if name == "web_search" {
+        return run_web_search(args, cancel).await;
+    }
+    if name == "lsp" {
+        return run_lsp(args, ctx, cancel).await;
+    }
+    if name == "question" {
+        bail!("`question` is answered by the user through the runtime, not executed directly");
+    }
     if jcode_tool_mcp::is_mcp_tool(name) {
         return run_mcp(name, args, ctx, cancel).await;
     }
@@ -639,19 +847,36 @@ pub async fn execute(
 /// for the file so the model notices broken code right away.
 async fn with_diagnostics(mut outcome: ToolOutcome, name: &str, args: &Value, ctx: &ToolContext) -> ToolOutcome {
     let Some((lsp, allow_download)) = &ctx.lsp else { return outcome };
-    if !matches!(name, "fs_write" | "fs_edit" | "fs_multi_edit") {
-        return outcome;
-    }
-    let Ok(path) = get_str(args, "path") else { return outcome };
-    let (Ok(abs), Ok(text)) = (ctx.workspace.resolve(&path), ctx.workspace.read_file(&path)) else {
-        return outcome;
+    let paths: Vec<String> = match name {
+        "fs_write" | "fs_edit" | "fs_multi_edit" => get_str(args, "path").into_iter().collect(),
+        // Files the patch created or changed (moved files at their new path).
+        "apply_patch" => get_str(args, "patch")
+            .ok()
+            .and_then(|p| jcode_tool_filesystem::parse_patch(&p).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|op| match op {
+                jcode_tool_filesystem::PatchOp::Add { path, .. } => Some(path),
+                jcode_tool_filesystem::PatchOp::Update { path, move_to, .. } => Some(move_to.unwrap_or(path)),
+                jcode_tool_filesystem::PatchOp::Delete { .. } => None,
+            })
+            .collect(),
+        _ => return outcome,
     };
-    if let Some(diags) = lsp.diagnostics(ctx.workspace.root(), &abs, &text, *allow_download).await {
-        let errors = diags.iter().filter(|d| d.severity == 1).count();
-        if let Some(report) = jcode_tool_lsp::format_errors(&path, &diags) {
-            outcome.result_for_model.push_str(&report);
-            outcome.summary.push_str(&format!(" · {errors} error(s)"));
+    let mut errors = 0;
+    for path in paths {
+        let (Ok(abs), Ok(text)) = (ctx.workspace.resolve(&path), ctx.workspace.read_file(&path)) else {
+            continue;
+        };
+        if let Some(diags) = lsp.diagnostics(ctx.workspace.root(), &abs, &text, *allow_download).await {
+            if let Some(report) = jcode_tool_lsp::format_errors(&path, &diags) {
+                errors += diags.iter().filter(|d| d.severity == 1).count();
+                outcome.result_for_model.push_str(&report);
+            }
         }
+    }
+    if errors > 0 {
+        outcome.summary.push_str(&format!(" · {errors} error(s)"));
     }
     outcome
 }
@@ -730,6 +955,299 @@ async fn run_web_fetch(args: &Value, cancel: &CancelToken) -> Result<ToolOutcome
         summary: format!("Fetched {} ({:.1} KB)", truncate(&url, 60), fetched.bytes as f64 / 1024.0),
         result_for_model: truncate_for_model(&format!("{header}\n{}", fetched.text)),
         diff: None,
+    })
+}
+
+async fn run_web_search(args: &Value, cancel: &CancelToken) -> Result<ToolOutcome> {
+    let query = get_str(args, "query")?.trim().to_string();
+    let max = args
+        .get("max_results")
+        .and_then(|v| v.as_u64())
+        .map_or(crate::web::SEARCH_DEFAULT_RESULTS, |n| n as usize)
+        .clamp(1, crate::web::SEARCH_MAX_RESULTS);
+    let results = tokio::select! {
+        r = crate::web::search(&query, max) => r?,
+        _ = cancel.cancelled() => bail!("cancelled"),
+    };
+    Ok(ToolOutcome {
+        summary: format!("Searched {:?} — {} result(s)", truncate(&query, 60), results.len()),
+        result_for_model: truncate_for_model(&crate::web::format_results(&query, &results)),
+        diff: None,
+    })
+}
+
+/// `lsp`: on-demand diagnostics, definition, references or hover.
+async fn run_lsp(args: &Value, ctx: &ToolContext, cancel: &CancelToken) -> Result<ToolOutcome> {
+    let (lsp, allow_download) = ctx
+        .lsp
+        .as_ref()
+        .ok_or_else(|| anyhow!("language servers are turned off (Settings → Agent → LSP diagnostics)"))?;
+    let op = get_str(args, "operation")?;
+    let path = get_str(args, "path")?;
+    let ws = &ctx.workspace;
+    let abs = ws.resolve(&path)?;
+    let text = ws.read_file(&path)?;
+    let rel = ws.rel_string(&abs);
+    let position = || -> Result<(u32, u32)> {
+        let n = |k: &str| args.get(k).and_then(|v| v.as_u64()).map(|n| n as u32);
+        match (n("line"), n("character")) {
+            (Some(l), Some(c)) => Ok((l, c)),
+            _ => bail!("`{op}` needs `line` and `character` (1-based, as shown by fs_read)"),
+        }
+    };
+    let query = match op.as_str() {
+        "diagnostics" => None,
+        "definition" => Some(jcode_tool_lsp::Query::Definition),
+        "references" => Some(jcode_tool_lsp::Query::References),
+        "hover" => Some(jcode_tool_lsp::Query::Hover),
+        other => bail!("unknown operation `{other}` (use diagnostics, definition, references or hover)"),
+    };
+    let root = ws.root();
+    let Some(query) = query else {
+        let diags = tokio::select! {
+            r = lsp.query_diagnostics(root, &abs, &text, *allow_download) => r?,
+            _ = cancel.cancelled() => bail!("cancelled"),
+        };
+        let errors = diags.iter().filter(|d| d.severity == 1).count();
+        return Ok(ToolOutcome {
+            summary: format!("Diagnostics {rel}: {errors} error(s), {} other", diags.len() - errors),
+            result_for_model: jcode_tool_lsp::format_all(&rel, &diags),
+            diff: None,
+        });
+    };
+    let (line, character) = position()?;
+    let result = tokio::select! {
+        r = lsp.query(root, &abs, &text, *allow_download, query, (line, character)) => r?,
+        _ = cancel.cancelled() => bail!("cancelled"),
+    };
+    let at = format!("{rel}:{line}:{character}");
+    let (summary, body) = match result {
+        jcode_tool_lsp::QueryResult::Hover(None) => (format!("Hover {at}: nothing"), format!("No hover information at {at}.")),
+        jcode_tool_lsp::QueryResult::Hover(Some(text)) => (format!("Hover {at}"), text),
+        jcode_tool_lsp::QueryResult::Locations(locs) => {
+            let what = if query == jcode_tool_lsp::Query::Definition { "Definition" } else { "References" };
+            if locs.is_empty() {
+                (
+                    format!("{what} {at}: none"),
+                    format!(
+                        "No {} found at {at}. Check that the position is on the symbol's name; a server that is still \
+                         indexing may also answer empty, so try again shortly.",
+                        what.to_lowercase()
+                    ),
+                )
+            } else {
+                let mut cache: std::collections::HashMap<String, Vec<String>> = Default::default();
+                let mut out = format!("{what} of the symbol at {at} ({}):\n", locs.len());
+                for loc in locs.iter().take(200) {
+                    // Inside the workspace: relative path plus the line's text.
+                    if loc.path.starts_with(root) {
+                        let r = ws.rel_string(&loc.path);
+                        let lines = cache
+                            .entry(r.clone())
+                            .or_insert_with(|| ws.read_file(&r).map(|t| t.lines().map(String::from).collect()).unwrap_or_default());
+                        let code = lines.get(loc.line as usize - 1).map(|l| l.trim()).unwrap_or_default();
+                        let code: String = code.chars().take(200).collect();
+                        out.push_str(&format!("{r}:{}:{}: {code}\n", loc.line, loc.column));
+                    } else {
+                        out.push_str(&format!("{}:{}:{}\n", loc.path.display(), loc.line, loc.column));
+                    }
+                }
+                if locs.len() > 200 {
+                    out.push_str(&format!("... and {} more\n", locs.len() - 200));
+                }
+                (format!("{what} {at}: {}", locs.len()), out)
+            }
+        }
+    };
+    Ok(ToolOutcome { summary, result_for_model: truncate_for_model(&body), diff: None })
+}
+
+/// One file change of a planned `apply_patch`.
+#[derive(Debug, Clone)]
+struct PlannedChange {
+    /// `A`dd, `M`odify, `R`ename (move) or `D`elete.
+    kind: char,
+    /// Workspace-relative path (the source, for a move).
+    path: String,
+    /// New path of a moved file.
+    dest: Option<String>,
+    /// Content before (`None` for a new file or an unreadable deleted one).
+    before: Option<String>,
+    /// Content after (`None` for a delete).
+    after: Option<String>,
+}
+
+/// Parse and check a whole patch without touching the disk: every path is
+/// resolved inside the workspace, every hunk must match, and (with
+/// `check_fresh`) changed files must have been read in this session.
+fn plan_patch(ctx: &ToolContext, patch: &str, check_fresh: bool) -> Result<Vec<PlannedChange>> {
+    use jcode_tool_filesystem::PatchOp;
+    let ws = &ctx.workspace;
+    let ops = jcode_tool_filesystem::parse_patch(patch)?;
+    let mut seen = std::collections::HashSet::new();
+    let mut claim = |input: &str| -> Result<(PathBuf, String)> {
+        let abs = ws.resolve(input)?;
+        let rel = ws.rel_string(&abs);
+        if rel.is_empty() {
+            bail!("the patch cannot change the workspace root itself");
+        }
+        if !seen.insert(rel.clone()) {
+            bail!("{rel} appears more than once in the patch; combine its changes into one section");
+        }
+        Ok((abs, rel))
+    };
+    let mut changes = Vec::new();
+    for op in ops {
+        match op {
+            PatchOp::Add { path, contents } => {
+                let (abs, rel) = claim(&path)?;
+                if std::fs::symlink_metadata(&abs).is_ok() {
+                    bail!("Add File: {rel} already exists; use `*** Update File: {rel}` to change it");
+                }
+                changes.push(PlannedChange { kind: 'A', path: rel, dest: None, before: None, after: Some(contents) });
+            }
+            PatchOp::Delete { path } => {
+                let (abs, rel) = claim(&path)?;
+                if !abs.is_file() {
+                    bail!("Delete File: {rel} {}", if abs.is_dir() { "is a directory" } else { "does not exist" });
+                }
+                let before = ws.read_file(&rel).ok();
+                changes.push(PlannedChange { kind: 'D', path: rel, dest: None, before, after: None });
+            }
+            PatchOp::Update { path, move_to, chunks } => {
+                let (abs, rel) = claim(&path)?;
+                if !abs.is_file() {
+                    bail!("Update File: {rel} does not exist (use `*** Add File:` for new files)");
+                }
+                if check_fresh {
+                    ctx.ensure_fresh(&rel)?;
+                }
+                let before = ws.read_file(&rel)?;
+                let after = if chunks.is_empty() {
+                    before.clone()
+                } else {
+                    jcode_tool_filesystem::apply_chunks(&before, &chunks, &rel)?
+                };
+                let dest = match move_to {
+                    Some(m) => {
+                        let (dabs, drel) = claim(&m)?;
+                        if std::fs::symlink_metadata(&dabs).is_ok() {
+                            bail!("Move to: {drel} already exists");
+                        }
+                        Some(drel)
+                    }
+                    None => None,
+                };
+                let kind = if dest.is_some() { 'R' } else { 'M' };
+                changes.push(PlannedChange { kind, path: rel, dest, before: Some(before), after: Some(after) });
+            }
+        }
+    }
+    Ok(changes)
+}
+
+/// File list plus the diff of every change.
+fn patch_report(changes: &[PlannedChange], with_diffs: bool) -> String {
+    let mut out = String::new();
+    for c in changes {
+        match &c.dest {
+            Some(d) => out.push_str(&format!("R {} -> {d}\n", c.path)),
+            None => out.push_str(&format!("{} {}\n", c.kind, c.path)),
+        }
+    }
+    if with_diffs {
+        out.push('\n');
+        out.push_str(&patch_diff(changes));
+    }
+    out
+}
+
+fn patch_diff(changes: &[PlannedChange]) -> String {
+    changes
+        .iter()
+        .map(|c| {
+            let before = c.before.as_deref().unwrap_or_default();
+            let after = c.after.as_deref().unwrap_or_default();
+            let path = c.dest.as_deref().unwrap_or(&c.path);
+            if c.kind == 'D' && c.before.is_none() {
+                format!("(deleted {}, not a text file)\n", c.path)
+            } else {
+                jcode_tool_filesystem::unified_diff(before, after, path)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Plan the patch, snapshot every touched path, then write. A write that
+/// still fails restores the files already changed.
+fn execute_patch(ctx: &ToolContext, patch: &str) -> Result<ToolOutcome> {
+    let ws = &ctx.workspace;
+    let changes = plan_patch(ctx, patch, true).map_err(|e| anyhow!("{e:#}\nNo file was changed."))?;
+    let touched: Vec<&str> =
+        changes.iter().flat_map(|c| std::iter::once(c.path.as_str()).chain(c.dest.as_deref())).collect();
+    for p in &touched {
+        ctx.checkpoint(p)?;
+    }
+    // Before-state of every touched path, for the rollback.
+    let originals: Vec<(String, Option<Vec<u8>>)> = touched
+        .iter()
+        .map(|p| (p.to_string(), ws.resolve(p).ok().and_then(|a| std::fs::read(a).ok())))
+        .collect();
+    let apply = || -> Result<()> {
+        for c in &changes {
+            match (c.kind, &c.dest, &c.after) {
+                ('D', _, _) => {
+                    ws.delete_path(&c.path)?;
+                }
+                (_, Some(dest), Some(after)) => {
+                    ws.write_file(dest, after)?;
+                    ws.delete_path(&c.path)?;
+                }
+                (_, None, Some(after)) => {
+                    ws.write_file(&c.path, after)?;
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    };
+    if let Err(e) = apply() {
+        for (p, original) in &originals {
+            let Ok(abs) = ws.resolve(p) else { continue };
+            match original {
+                Some(bytes) => {
+                    let _ = std::fs::create_dir_all(abs.parent().unwrap_or(ws.root()));
+                    let _ = std::fs::remove_file(&abs);
+                    let _ = jcode_tool_filesystem::write_no_follow(&abs, bytes);
+                }
+                None => {
+                    let _ = std::fs::remove_file(&abs);
+                }
+            }
+        }
+        return Err(e.context("applying the patch failed; the files already changed were restored"));
+    }
+    for c in &changes {
+        if c.kind != 'D' {
+            ctx.record_seen(c.dest.as_deref().unwrap_or(&c.path));
+        }
+    }
+    let count = |k: char| changes.iter().filter(|c| c.kind == k).count();
+    let mut parts = Vec::new();
+    for (k, label) in [('A', "added"), ('M', "modified"), ('R', "moved"), ('D', "deleted")] {
+        if count(k) > 0 {
+            parts.push(format!("{} {label}", count(k)));
+        }
+    }
+    let diff = patch_diff(&changes);
+    Ok(ToolOutcome {
+        summary: format!("Patched {} file(s): {}", changes.len(), parts.join(", ")),
+        result_for_model: truncate_for_model(&format!(
+            "Successfully applied the patch:\n{}\nResulting diff:\n{diff}",
+            patch_report(&changes, false)
+        )),
+        diff: Some(diff),
     })
 }
 
@@ -911,6 +1429,15 @@ fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolO
             let (summary, result_for_model) = crate::todo::apply(args)?;
             Ok(ToolOutcome { summary, result_for_model, diff: None })
         }
+        "todo_read" => {
+            let messages = match &ctx.db {
+                Some(db) => db.list_messages(&ctx.session_id)?,
+                None => Vec::new(),
+            };
+            let (summary, result_for_model) = crate::todo::read(&messages);
+            Ok(ToolOutcome { summary, result_for_model, diff: None })
+        }
+        "apply_patch" => execute_patch(ctx, &get_str(args, "patch")?),
         "fs_delete" => {
             let path = get_str(args, "path")?;
             ctx.checkpoint(&path)?;
@@ -1571,6 +2098,185 @@ for line in sys.stdin:
         }
         assert!(!names.iter().any(|n| n == "fs_multi_edit"));
         assert!(tool_rejection(&profile(AgentMode::Plan, None), "fs_multi_edit").is_some());
+    }
+
+    fn patch(body: &str) -> Value {
+        json!({"patch": format!("*** Begin Patch\n{body}*** End Patch")})
+    }
+
+    async fn run(c: &ToolContext, name: &str, args: Value) -> Result<ToolOutcome> {
+        execute(name, &args, c, &CancelToken::new()).await
+    }
+
+    #[tokio::test]
+    async fn apply_patch_adds_updates_moves_and_deletes() {
+        let (_t, c) = ctx();
+        let store = tempfile::tempdir().unwrap();
+        let c = ToolContext { checkpoints: Some(Arc::new(CheckpointStore::new(store.path()).unwrap())), ..c };
+        c.workspace.write_file("src/lib.rs", "fn a() {\n    1\n}\n\nfn b() {\n    2\n}\n").unwrap();
+        c.workspace.write_file("old.txt", "bye\n").unwrap();
+        c.workspace.write_file("mv.txt", "keep\nme\n").unwrap();
+        for p in ["src/lib.rs", "mv.txt"] {
+            run(&c, "fs_read", json!({"path": p})).await.unwrap();
+        }
+        let args = patch(
+            "*** Add File: src/new.rs\n+pub fn n() {}\n\
+             *** Update File: src/lib.rs\n@@ fn b() {\n-    2\n+    20\n\
+             *** Update File: mv.txt\n*** Move to: moved/mv.txt\n-me\n+you\n\
+             *** Delete File: old.txt\n",
+        );
+        let preview = preview("apply_patch", &args, &c).unwrap();
+        assert!(preview.starts_with("A src/new.rs\nM src/lib.rs\nR mv.txt -> moved/mv.txt\nD old.txt\n"), "{preview}");
+        assert!(preview.contains("+    20") && preview.contains("\n@@"), "{preview}");
+
+        let out = run(&c, "apply_patch", args).await.unwrap();
+        assert_eq!(out.summary, "Patched 4 file(s): 1 added, 1 modified, 1 moved, 1 deleted");
+        assert!(out.diff.as_deref().unwrap().contains("+pub fn n() {}"));
+        let ws = &c.workspace;
+        assert_eq!(ws.read_file("src/new.rs").unwrap(), "pub fn n() {}\n");
+        assert_eq!(ws.read_file("src/lib.rs").unwrap(), "fn a() {\n    1\n}\n\nfn b() {\n    20\n}\n");
+        assert_eq!(ws.read_file("moved/mv.txt").unwrap(), "keep\nyou\n");
+        assert!(!ws.root().join("mv.txt").exists() && !ws.root().join("old.txt").exists());
+        // Every touched path was checkpointed before the change.
+        let mut keys: Vec<String> = c.checkpoints.as_ref().unwrap().list("sess").into_iter().map(|e| e.rel_path).collect();
+        keys.sort();
+        assert_eq!(keys, ["moved/mv.txt", "mv.txt", "old.txt", "src/lib.rs", "src/new.rs"]);
+        // The agent's own writes count as reads for follow-up patches.
+        run(&c, "apply_patch", patch("*** Update File: src/new.rs\n-pub fn n() {}\n+pub fn m() {}\n")).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn apply_patch_is_all_or_nothing() {
+        let (_t, c) = ctx();
+        c.workspace.write_file("a.txt", "one\ntwo\n").unwrap();
+        c.workspace.write_file("b.txt", "three\n").unwrap();
+        run(&c, "fs_read", json!({"path": "a.txt"})).await.unwrap();
+        run(&c, "fs_read", json!({"path": "b.txt"})).await.unwrap();
+        let err = run(
+            &c,
+            "apply_patch",
+            patch("*** Update File: a.txt\n-one\n+ONE\n*** Add File: c.txt\n+new\n*** Update File: b.txt\n-missing\n+x\n"),
+        )
+        .await
+        .err()
+        .unwrap();
+        let msg = format!("{err:#}");
+        assert!(msg.contains("hunk 1 of 1 in b.txt did not match") && msg.contains("No file was changed"), "{msg}");
+        assert_eq!(c.workspace.read_file("a.txt").unwrap(), "one\ntwo\n");
+        assert!(!c.workspace.root().join("c.txt").exists());
+        assert!(preview("apply_patch", &patch("*** Update File: b.txt\n-missing\n+x\n"), &c)
+            .unwrap()
+            .starts_with("(this patch will fail"));
+    }
+
+    #[tokio::test]
+    async fn apply_patch_checks_reads_and_targets() {
+        let (_t, c) = ctx();
+        c.workspace.write_file("f.txt", "x\n").unwrap();
+        let err = run(&c, "apply_patch", patch("*** Update File: f.txt\n-x\n+y\n")).await.err().unwrap();
+        assert!(format!("{err:#}").contains("has not been read"), "{err:#}");
+        let err = run(&c, "apply_patch", patch("*** Add File: f.txt\n+y\n")).await.err().unwrap();
+        assert!(format!("{err:#}").contains("already exists"));
+        let err = run(&c, "apply_patch", patch("*** Delete File: nope.txt\n")).await.err().unwrap();
+        assert!(format!("{err:#}").contains("does not exist"));
+        let err = run(&c, "apply_patch", patch("*** Delete File: f.txt\n*** Delete File: ./f.txt\n")).await.err().unwrap();
+        assert!(format!("{err:#}").contains("more than once"));
+        assert!(run(&c, "apply_patch", json!({"patch": "garbage"})).await.is_err());
+
+        // Classification: one action for the whole patch, outside paths deny.
+        let a = classify("apply_patch", &patch("*** Add File: n.txt\n+1\n*** Delete File: f.txt\n"), &c).unwrap();
+        match a {
+            Action::ApplyPatch { writes, deletes } => {
+                assert!(writes[0].ends_with("n.txt") && deletes[0].ends_with("f.txt"));
+            }
+            other => panic!("{other:?}"),
+        }
+        let a = classify("apply_patch", &patch("*** Add File: ../escape.txt\n+1\n"), &c).unwrap();
+        assert!(matches!(a, Action::WriteOutsideWorkspace { .. }), "{a:?}");
+        assert!(classify("apply_patch", &json!({"patch": "nope"}), &c).is_err());
+    }
+
+    #[tokio::test]
+    async fn new_read_only_tools_are_offered_and_classified() {
+        let (_t, c) = ctx();
+        let ro: Vec<String> = tool_specs(true, None).into_iter().map(|t| t.name).collect();
+        for t in ["todo_read", "question", "lsp", "web_search"] {
+            assert!(ro.contains(&t.to_string()), "{t} offered in read-only modes");
+        }
+        assert!(!ro.contains(&"apply_patch".to_string()));
+        assert!(tool_rejection(&profile(AgentMode::Plan, None), "apply_patch").is_some());
+        assert!(tool_rejection(&profile(AgentMode::Plan, None), "question").is_none());
+        assert!(is_parallel_safe("todo_read") && is_parallel_safe("lsp") && !is_parallel_safe("question"));
+        assert!(!crate::subagent::SUBAGENT_TOOLS.contains(&"question"), "sub-agents cannot ask the user");
+
+        let a = classify("web_search", &json!({"query": " rust async "}), &c).unwrap();
+        assert!(matches!(a, Action::WebSearch { ref query } if query == "rust async"));
+        assert!(classify("web_search", &json!({"query": "  "}), &c).is_err());
+        assert!(matches!(classify("question", &json!({}), &c).unwrap(), Action::ReadFile { sensitive: false, .. }));
+        assert!(matches!(classify("lsp", &json!({"operation": "hover", "path": ".env"}), &c).unwrap(), Action::ReadFile { sensitive: true, .. }));
+        assert!(matches!(classify("lsp", &json!({"operation": "hover", "path": "/etc/hosts"}), &c).unwrap(), Action::ReadOutsideWorkspace { .. }));
+
+        c.workspace.write_file("a.ts", "x").unwrap();
+        let err = run(&c, "lsp", json!({"operation": "hover", "path": "a.ts", "line": 1, "character": 1})).await.err().unwrap();
+        assert!(err.to_string().contains("turned off"), "{err}");
+        assert!(run(&c, "question", json!({})).await.is_err(), "answered through the runtime only");
+    }
+
+    #[tokio::test]
+    async fn lsp_tool_validates_its_arguments() {
+        let (_t, c) = ctx();
+        let c = c.with_lsp(Arc::new(jcode_tool_lsp::LspManager::new()), false);
+        c.workspace.write_file("a.txt", "x\n").unwrap();
+        let err = run(&c, "lsp", json!({"operation": "rename", "path": "a.txt"})).await.err().unwrap();
+        assert!(err.to_string().contains("unknown operation"), "{err}");
+        let err = run(&c, "lsp", json!({"operation": "definition", "path": "a.txt"})).await.err().unwrap();
+        assert!(err.to_string().contains("needs `line` and `character`"), "{err}");
+        let err = run(&c, "lsp", json!({"operation": "diagnostics", "path": "a.txt"})).await.err().unwrap();
+        assert!(err.to_string().contains("no language server for .txt"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn todo_read_returns_the_sessions_latest_list() {
+        let (_t, c) = ctx();
+        let db = Arc::new(jcode_storage::Db::open_memory().unwrap());
+        let ws = db.upsert_workspace(c.workspace.root().to_str().unwrap(), "w").unwrap();
+        let session = db.create_session(&ws.id, "s", None, None, None).unwrap();
+        let c = ToolContext { session_id: session.id.clone(), ..c }.with_db(db.clone());
+        assert_eq!(run(&c, "todo_read", json!({})).await.unwrap().summary, "No todos");
+        db.append_message(&jcode_common::MessageRecord {
+            images: vec![],
+            id: "m1".into(),
+            session_id: session.id.clone(),
+            role: jcode_common::Role::Assistant,
+            content: String::new(),
+            tool_calls: vec![jcode_common::ToolCall {
+                id: "c1".into(),
+                name: "todo_write".into(),
+                arguments: r#"{"todos":[{"content":"Ship it","status":"in_progress"}]}"#.into(),
+            }],
+            tool_call_id: None,
+            tool_name: None,
+            reasoning: None,
+            created_at: 1,
+        })
+        .unwrap();
+        let out = run(&c, "todo_read", json!({})).await.unwrap();
+        assert_eq!(out.summary, "Todos: 0/1 done");
+        assert!(out.result_for_model.contains("[>] Ship it"));
+    }
+
+    #[test]
+    fn tool_catalog_groups_every_tool() {
+        let catalog = tool_catalog();
+        assert_eq!(catalog.len(), tool_specs(false, None).len());
+        assert!(catalog.iter().all(|t| t.group != "Other"), "{catalog:#?}");
+        let get = |n: &str| catalog.iter().find(|t| t.name == n).unwrap().clone();
+        assert_eq!(get("apply_patch").group, "Files");
+        assert!(!get("apply_patch").read_only && !get("terminal_run").read_only && get("fs_read").read_only);
+        assert_eq!(get("lsp").group, "Code intelligence");
+        assert_eq!(get("glob_files").description, "List workspace files matching a glob pattern (e.g. **/*.ts).");
+        assert_eq!(get("fs_read").description, "Read a text file from the workspace.");
+        assert_eq!(first_sentence("No period here"), "No period here");
     }
 
     #[test]

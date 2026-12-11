@@ -711,6 +711,25 @@ pub async fn decide_approval(
         .map_err(err)
 }
 
+/// Answer the agent's `question` tool call (`question_id` = its tool-run
+/// id). `answers[i]`: picked option labels plus typed text for question
+/// `i`; `None` dismisses the questions.
+#[tauri::command]
+pub fn answer_question(
+    state: State<'_, AppState>,
+    session_id: String,
+    question_id: String,
+    answers: Option<Vec<Vec<String>>>,
+) -> CmdResult<()> {
+    state.runtime.answer_question(&session_id, &question_id, answers).map_err(err)
+}
+
+/// The built-in agent tools, grouped for the agent editor.
+#[tauri::command]
+pub fn agent_tool_catalog() -> Vec<jcode_agent_runtime::executor::AgentToolInfo> {
+    jcode_agent_runtime::executor::tool_catalog()
+}
+
 #[tauri::command]
 pub fn set_session_model(
     state: State<'_, AppState>,

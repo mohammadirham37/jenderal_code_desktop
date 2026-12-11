@@ -64,6 +64,13 @@ pub enum Action {
     RunCommand { command: String, cwd: PathBuf },
     /// Fetch a web page (its content is sent to the model).
     FetchUrl { url: String },
+    /// Send a search query to a web search engine (the query leaves the
+    /// machine). Shares the `fetch_urls` grant with [`Action::FetchUrl`].
+    WebSearch { query: String },
+    /// Apply a multi-file patch: create/overwrite `writes`, remove
+    /// `deletes` (a moved file's source counts as a delete). Each part
+    /// follows the rules of [`Action::EditFile`] / [`Action::DeleteFile`].
+    ApplyPatch { writes: Vec<PathBuf>, deletes: Vec<PathBuf> },
     /// Call a tool of a configured MCP server. What it does is up to the
     /// server (browser automation, database queries, ...).
     McpTool { server: String, tool: String },
@@ -87,6 +94,8 @@ impl Action {
             Action::DeleteFile { .. } => "delete_file",
             Action::RunCommand { .. } => "run_command",
             Action::FetchUrl { .. } => "fetch_url",
+            Action::WebSearch { .. } => "web_search",
+            Action::ApplyPatch { .. } => "apply_patch",
             Action::McpTool { .. } => "mcp_tool",
         }
     }
@@ -1197,6 +1206,51 @@ impl PolicyEngine {
                     })
                 }
             }
+            Action::WebSearch { query } => {
+                if self.grants.contains(&Grant::FetchUrls) || self.mode == PolicyMode::Yolo {
+                    Allowed
+                } else {
+                    NeedsApproval(ApprovalRequest {
+                        kind: action.kind().into(),
+                        description: format!("Search the web for \"{query}\""),
+                        preview: Some(
+                            "The query is sent to DuckDuckGo and the result titles, links and snippets go to \
+                             the AI provider. A query can carry data out, so check it."
+                                .into(),
+                        ),
+                    })
+                }
+            }
+            Action::ApplyPatch { writes, deletes } => {
+                if let Some(p) = writes.iter().chain(deletes).find(|p| !p.starts_with(&self.workspace_root)) {
+                    return Denied(format!("Writing outside the workspace is not allowed: {}", p.display()));
+                }
+                let writes_ok = writes.is_empty()
+                    || self.grants.contains(&Grant::WriteFiles)
+                    || matches!(self.mode, PolicyMode::Balanced | PolicyMode::Yolo);
+                let deletes_ok =
+                    deletes.is_empty() || self.grants.contains(&Grant::DeleteFiles) || self.mode == PolicyMode::Yolo;
+                if writes_ok && deletes_ok {
+                    return Allowed;
+                }
+                let rel = |p: &PathBuf| {
+                    p.strip_prefix(&self.workspace_root).unwrap_or(p).display().to_string()
+                };
+                let mut parts = Vec::new();
+                if !writes.is_empty() {
+                    parts.push(format!("change {}", writes.iter().map(rel).collect::<Vec<_>>().join(", ")));
+                }
+                if !deletes.is_empty() {
+                    parts.push(format!("delete {}", deletes.iter().map(rel).collect::<Vec<_>>().join(", ")));
+                }
+                NeedsApproval(ApprovalRequest {
+                    // The kind decides which session grant the approval
+                    // card offers: the part that still needs asking.
+                    kind: if deletes_ok { "edit_file" } else { "delete_file" }.into(),
+                    description: format!("Apply patch: {}", parts.join("; ")),
+                    preview: None, // filled by the caller with the diffs
+                })
+            }
             Action::McpTool { server, tool } => {
                 if self.grants.contains(&Grant::McpTools) || self.mode == PolicyMode::Yolo {
                     Allowed
@@ -1291,6 +1345,58 @@ mod tests {
         let file = Action::FetchUrl { url: "file:///etc/passwd".into() };
         assert!(matches!(engine(PolicyMode::Yolo).check(&file), CheckOutcome::Denied(_)));
         assert_eq!(Grant::parse("fetch_urls"), Some(Grant::FetchUrls));
+    }
+
+    #[test]
+    fn web_search_shares_the_fetch_grant() {
+        let search = Action::WebSearch { query: "rust tokio select".into() };
+        for mode in [PolicyMode::Safe, PolicyMode::Balanced] {
+            match engine(mode).check(&search) {
+                CheckOutcome::NeedsApproval(r) => {
+                    assert_eq!(r.kind, "web_search");
+                    assert!(r.description.contains("rust tokio select"));
+                }
+                other => panic!("{mode:?}: {other:?}"),
+            }
+        }
+        assert!(matches!(engine(PolicyMode::Yolo).check(&search), CheckOutcome::Allowed));
+        let mut e = engine(PolicyMode::Safe);
+        e.grant(Grant::FetchUrls);
+        assert!(matches!(e.check(&search), CheckOutcome::Allowed));
+    }
+
+    #[test]
+    fn apply_patch_follows_write_and_delete_rules() {
+        let p = |s: &str| PathBuf::from(format!("/tmp/ws/{s}"));
+        let writes_only = Action::ApplyPatch { writes: vec![p("a.rs"), p("b.rs")], deletes: vec![] };
+        let with_delete = Action::ApplyPatch { writes: vec![p("a.rs")], deletes: vec![p("old.rs")] };
+        // Safe asks for writes; Balanced allows writes but asks for deletes.
+        match engine(PolicyMode::Safe).check(&writes_only) {
+            CheckOutcome::NeedsApproval(r) => {
+                assert_eq!(r.kind, "edit_file");
+                assert!(r.description.contains("a.rs, b.rs"), "{}", r.description);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(engine(PolicyMode::Balanced).check(&writes_only), CheckOutcome::Allowed));
+        match engine(PolicyMode::Balanced).check(&with_delete) {
+            CheckOutcome::NeedsApproval(r) => {
+                assert_eq!(r.kind, "delete_file");
+                assert!(r.description.contains("delete old.rs"), "{}", r.description);
+            }
+            other => panic!("{other:?}"),
+        }
+        let mut e = engine(PolicyMode::Balanced);
+        e.grant(Grant::DeleteFiles);
+        assert!(matches!(e.check(&with_delete), CheckOutcome::Allowed));
+        let mut e = engine(PolicyMode::Safe);
+        e.grant(Grant::WriteFiles);
+        assert!(matches!(e.check(&writes_only), CheckOutcome::Allowed));
+        assert!(matches!(e.check(&with_delete), CheckOutcome::NeedsApproval(_)));
+        assert!(matches!(engine(PolicyMode::Yolo).check(&with_delete), CheckOutcome::Allowed));
+        // Anything outside the workspace denies the whole patch, even in Yolo.
+        let outside = Action::ApplyPatch { writes: vec![p("a.rs"), PathBuf::from("/etc/hosts")], deletes: vec![] };
+        assert!(matches!(engine(PolicyMode::Yolo).check(&outside), CheckOutcome::Denied(_)));
     }
 
     #[test]

@@ -458,6 +458,32 @@ export interface ApprovalEvent {
   approval: ApprovalRecord;
 }
 
+/** One question of the agent's `question` tool call. */
+export interface AgentQuestion {
+  question: string;
+  header?: string;
+  options: { label: string; description?: string }[];
+  multiple?: boolean;
+}
+
+/** `chat://question`: the agent waits for `answerQuestion`. The id is the
+ *  `question` tool run's id. */
+export interface QuestionEvent {
+  session_id: string;
+  question_id: string;
+  questions: AgentQuestion[];
+}
+
+/** A built-in agent tool (`agent_tool_catalog`). */
+export interface AgentToolInfo {
+  name: string;
+  group: "Files" | "Search" | "Shell" | "Git" | "Web" | "Planning" | "Agents" | "Code intelligence" | "Other";
+  /** First sentence of the tool's description. */
+  description: string;
+  /** Never changes files or runs commands. */
+  read_only: boolean;
+}
+
 export interface UsageEvent {
   session_id: string;
   usage: { input_tokens: number; output_tokens: number };
@@ -603,6 +629,12 @@ export const api = {
   cancelGeneration: (sessionId: string) => invoke<void>("cancel_generation", { sessionId }),
   decideApproval: (approvalId: string, approved: boolean, grant?: string) =>
     invoke<void>("decide_approval", { approvalId, approved, grant: grant ?? null }),
+  /** Answer the agent's `question` call (`questionId` = its tool-run id):
+   *  per question the picked labels plus any typed text; `null` dismisses. */
+  answerQuestion: (sessionId: string, questionId: string, answers: string[][] | null) =>
+    invoke<void>("answer_question", { sessionId, questionId, answers }),
+  /** Built-in agent tools with group, one-line description and read-only flag. */
+  agentToolCatalog: () => invoke<AgentToolInfo[]>("agent_tool_catalog"),
   setSessionModel: (sessionId: string, providerId?: string, modelName?: string) =>
     invoke<void>("set_session_model", {
       sessionId,
@@ -743,6 +775,8 @@ export const events = {
     listen<ToolRunEvent>("chat://tool", (ev) => cb(ev.payload)),
   chatApproval: (cb: (e: ApprovalEvent) => void): Promise<UnlistenFn> =>
     listen<ApprovalEvent>("chat://approval", (ev) => cb(ev.payload)),
+  chatQuestion: (cb: (e: QuestionEvent) => void): Promise<UnlistenFn> =>
+    listen<QuestionEvent>("chat://question", (ev) => cb(ev.payload)),
   chatUsage: (cb: (e: UsageEvent) => void): Promise<UnlistenFn> =>
     listen<UsageEvent>("chat://usage", (ev) => cb(ev.payload)),
   browserState: (cb: (e: BrowserStateEvent) => void): Promise<UnlistenFn> =>

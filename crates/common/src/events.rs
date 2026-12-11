@@ -12,6 +12,7 @@ pub const EVENT_CHAT_DELTA: &str = "chat://delta";
 pub const EVENT_CHAT_MESSAGE: &str = "chat://message";
 pub const EVENT_CHAT_TOOL: &str = "chat://tool";
 pub const EVENT_CHAT_APPROVAL: &str = "chat://approval";
+pub const EVENT_CHAT_QUESTION: &str = "chat://question";
 pub const EVENT_CHAT_USAGE: &str = "chat://usage";
 pub const EVENT_CHAT_ERROR: &str = "chat://error";
 pub const EVENT_TERMINAL_DATA: &str = "terminal://data";
@@ -69,6 +70,16 @@ impl ToolRunEvent {
 pub struct ApprovalEvent {
     pub session_id: String,
     pub approval: ApprovalRecord,
+}
+
+/// The agent asked the user (`question` tool) and waits for
+/// `answer_question(session_id, question_id, answers)`. `question_id` is
+/// the tool run's id; `questions` are the tool's validated arguments.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuestionEvent {
+    pub session_id: String,
+    pub question_id: String,
+    pub questions: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

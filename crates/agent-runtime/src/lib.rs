@@ -5,6 +5,7 @@ pub mod context;
 pub mod enhance;
 pub mod executor;
 pub mod mcp;
+pub mod question;
 pub mod retry;
 pub mod skills;
 pub mod subagent;
@@ -48,6 +49,9 @@ pub trait EventSink: Send + Sync {
     async fn message(&self, session_id: &str, message: &MessageRecord);
     async fn tool_run(&self, session_id: &str, run: &ToolRunRecord);
     async fn approval(&self, session_id: &str, approval: &ApprovalRecord);
+    /// The agent asked the user a question (`question` tool); the tool run
+    /// (same id) carries it too, so sinks without a UI can ignore this.
+    async fn question(&self, _session_id: &str, _question: &QuestionEvent) {}
     async fn usage(&self, session_id: &str, usage: TokenUsage, cost_estimate: Option<f64>);
     async fn error(&self, session_id: &str, error: &str);
 }
@@ -116,7 +120,7 @@ Do not attempt to modify anything — write access is disabled."
             allowed_tools: Some(vec![
                 "fs_read".into(), "fs_list".into(), "fs_search".into(), "glob_files".into(),
                 "git_status".into(), "git_diff".into(), "git_log".into(), "todo_write".into(), "web_fetch".into(),
-                "task".into(), "skill".into(),
+                "task".into(), "skill".into(), "todo_read".into(), "lsp".into(), "question".into(),
             ]),
             policy_mode: PolicyMode::Safe,
             provider_id: None,
@@ -152,7 +156,8 @@ Write access is disabled — investigate only. Report findings as a prioritized 
             allowed_tools: Some(vec![
                 "fs_read".into(), "fs_list".into(), "fs_search".into(), "glob_files".into(),
                 "terminal_run".into(), "git_status".into(), "git_diff".into(), "git_log".into(),
-                "todo_write".into(), "web_fetch".into(), "task".into(), "skill".into(),
+                "todo_write".into(), "web_fetch".into(), "task".into(), "skill".into(), "todo_read".into(),
+                "lsp".into(), "question".into(),
             ]),
             policy_mode: PolicyMode::Safe,
             provider_id: None,
@@ -224,6 +229,13 @@ struct PendingApproval {
     tx: oneshot::Sender<Decision>,
 }
 
+/// A `question` tool call waiting for the user's answers (`None` =
+/// dismissed).
+struct PendingQuestion {
+    session_id: String,
+    tx: oneshot::Sender<Option<Vec<Vec<String>>>>,
+}
+
 /// Clears the session's `busy` flag when dropped — including when the turn
 /// task panics — so a crashed turn never wedges the session.
 struct BusyGuard {
@@ -254,6 +266,8 @@ pub struct AgentRuntime {
     checkpoint_base: PathBuf,
     sessions: Mutex<HashMap<String, SessionHandle>>,
     pending: Mutex<HashMap<String, PendingApproval>>,
+    /// Open `question` tool calls by tool-run id.
+    questions: Mutex<HashMap<String, PendingQuestion>>,
     /// Language servers shared by all sessions (one per root + language).
     lsp: Arc<jcode_tool_lsp::LspManager>,
     /// MCP servers shared by all sessions (one per root + server).
@@ -274,6 +288,7 @@ impl AgentRuntime {
             checkpoint_base: checkpoint_base.into(),
             sessions: Mutex::new(HashMap::new()),
             pending: Mutex::new(HashMap::new()),
+            questions: Mutex::new(HashMap::new()),
             lsp: Arc::new(jcode_tool_lsp::LspManager::new()),
             mcp: Arc::new(jcode_tool_mcp::McpManager::new()),
         }
@@ -402,6 +417,21 @@ impl AgentRuntime {
                 Ok(())
             }
             None => bail!("no pending approval with id {approval_id}"),
+        }
+    }
+
+    /// Answer a `question` tool call (`question_id` is its tool-run id).
+    /// `answers[i]` lists the picked option labels and any typed text for
+    /// question `i`; `None` dismisses the questions.
+    pub fn answer_question(&self, session_id: &str, question_id: &str, answers: Option<Vec<Vec<String>>>) -> Result<()> {
+        let mut questions = self.questions.lock().unwrap();
+        match questions.get(question_id) {
+            Some(q) if q.session_id == session_id => {
+                let q = questions.remove(question_id).expect("present");
+                let _ = q.tx.send(answers);
+                Ok(())
+            }
+            _ => bail!("no open question with id {question_id} in this session (it was answered, cancelled, or the app restarted)"),
         }
     }
 
@@ -709,6 +739,10 @@ impl AgentRuntime {
         let read_only = matches!(profile.mode, AgentMode::Plan | AgentMode::Review);
         let mut tools = executor::tool_specs(read_only, profile.allowed_tools.as_deref());
         tools.retain(|t| executor::tool_rejection(profile, &t.name).is_none());
+        // The `lsp` tool needs the language servers, which can be turned off.
+        if !settings.lsp_diagnostics {
+            tools.retain(|t| t.name != "lsp");
+        }
         let mut system = {
             let profile = profile.clone();
             let ws = ws.clone();
@@ -750,8 +784,10 @@ impl AgentRuntime {
             }
         }
         let checkpoints = CheckpointStore::new(&self.checkpoint_base).ok();
-        let mut tool_ctx =
-            executor::ToolContext::new(session_id, ws.clone(), checkpoints).with_files(files).with_skills(skills.clone());
+        let mut tool_ctx = executor::ToolContext::new(session_id, ws.clone(), checkpoints)
+            .with_files(files)
+            .with_skills(skills.clone())
+            .with_db(db.clone());
         if settings.lsp_diagnostics {
             tool_ctx = tool_ctx.with_lsp(self.lsp.clone(), settings.lsp_auto_download);
         }
@@ -1286,6 +1322,9 @@ impl AgentRuntime {
         if call.name == "task" {
             return self.run_task(session_id, &args, &run.id, env, tool_ctx, policy, cancel, sink, db).await;
         }
+        if call.name == "question" {
+            return self.run_question(session_id, &args, &run.id, cancel, sink, db).await;
+        }
 
         let action = match executor::classify(&call.name, &args, tool_ctx) {
             Ok(a) => a,
@@ -1368,6 +1407,70 @@ impl AgentRuntime {
                 }
             }
         }
+    }
+
+    /// `question`: show the questions to the user and wait for the answers
+    /// (or a dismissal, or the turn's cancellation). The tool run, whose id
+    /// is the question id, stays `running` while waiting.
+    async fn run_question(
+        &self,
+        session_id: &str,
+        args: &Value,
+        run_id: &str,
+        cancel: &CancelToken,
+        sink: &Arc<dyn EventSink>,
+        db: &Arc<Db>,
+    ) -> Result<String> {
+        let questions = match question::parse(args) {
+            Ok(q) => q,
+            Err(e) => {
+                let msg = format!("Error: {e:#}");
+                db.update_tool_run(run_id, ToolRunStatus::Error, None, Some(&msg))?;
+                emit_tool_update(sink, session_id, run_id, ToolRunStatus::Error, db).await;
+                return Ok(msg);
+            }
+        };
+        let (tx, rx) = oneshot::channel();
+        // Register before announcing, so a fast answer finds the entry.
+        self.questions
+            .lock()
+            .unwrap()
+            .insert(run_id.to_string(), PendingQuestion { session_id: session_id.to_string(), tx });
+        db.update_tool_run(run_id, ToolRunStatus::Running, None, None)?;
+        emit_tool_update(sink, session_id, run_id, ToolRunStatus::Running, db).await;
+        sink.question(
+            session_id,
+            &QuestionEvent {
+                session_id: session_id.into(),
+                question_id: run_id.into(),
+                questions: serde_json::to_value(&questions).unwrap_or_default(),
+            },
+        )
+        .await;
+        // Phones cannot answer yet: the status detail tells them where to.
+        let first: String = questions[0].question.chars().take(120).collect();
+        sink.status(
+            session_id,
+            ChatStatus::WaitingApproval,
+            Some(format!("Question for you (answer it in the desktop app): {first}")),
+        )
+        .await;
+        let answer = tokio::select! {
+            a = rx => a.ok(),
+            _ = cancel.cancelled() => None,
+        };
+        self.questions.lock().unwrap().remove(run_id);
+        let Some(answers) = answer else {
+            // Cancelled (or the runtime dropped the question).
+            db.update_tool_run(run_id, ToolRunStatus::Cancelled, None, Some("cancelled while waiting for an answer"))?;
+            emit_tool_update(sink, session_id, run_id, ToolRunStatus::Cancelled, db).await;
+            return Ok("Cancelled by the user while waiting for an answer.".into());
+        };
+        let (summary, text) = question::format_answers(&questions, answers.as_deref());
+        db.update_tool_run(run_id, ToolRunStatus::Success, Some(&summary), None)?;
+        emit_tool_update(sink, session_id, run_id, ToolRunStatus::Success, db).await;
+        sink.status(session_id, ChatStatus::RunningTool, None).await;
+        Ok(text)
     }
 
     /// Execute an approved/allowed tool call and persist its outcome.
@@ -1846,6 +1949,82 @@ mod tests {
             .unwrap();
         wait_idle(&sink).await;
         assert!(dir.path().join("mock-demo.txt").exists());
+    }
+
+    /// Start a `question` call and return its task plus the tool-run id.
+    async fn ask(
+        rt: &Arc<AgentRuntime>,
+        session_id: &str,
+        cancel: CancelToken,
+    ) -> (tokio::task::JoinHandle<String>, String) {
+        let run_id = new_id();
+        let args = json!({"questions": [
+            {"question": "Which database?", "header": "DB", "options": [{"label": "Postgres"}, {"label": "SQLite"}]},
+            {"question": "Extras?", "options": [{"label": "Auth"}], "multiple": true}
+        ]});
+        rt.db
+            .insert_tool_run(&ToolRunRecord {
+                id: run_id.clone(),
+                session_id: session_id.into(),
+                message_id: None,
+                tool_name: "question".into(),
+                status: ToolRunStatus::Pending,
+                args: args.clone(),
+                result_summary: None,
+                error: None,
+                approval_id: None,
+                created_at: now_ms(),
+                finished_at: None,
+            })
+            .unwrap();
+        let task = {
+            let (rt, sid, rid) = (rt.clone(), session_id.to_string(), run_id.clone());
+            tokio::spawn(async move {
+                let sink: Arc<dyn EventSink> = Arc::new(NoopSink);
+                let db = rt.db.clone();
+                rt.run_question(&sid, &args, &rid, &cancel, &sink, &db).await.unwrap()
+            })
+        };
+        for _ in 0..200 {
+            if rt.questions.lock().unwrap().contains_key(&run_id) {
+                return (task, run_id);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("question was never registered");
+    }
+
+    #[tokio::test]
+    async fn question_waits_for_the_users_answers() {
+        let (rt, _sink, _dir, session_id) = setup().await;
+        let (task, run_id) = ask(&rt, &session_id, CancelToken::new()).await;
+        let run = rt.db.list_tool_runs(&session_id).unwrap().pop().unwrap();
+        assert_eq!(run.status, ToolRunStatus::Running, "waiting shows as running");
+        assert!(rt.answer_question("other-session", &run_id, None).is_err(), "bound to its session");
+        rt.answer_question(&session_id, &run_id, Some(vec![vec!["SQLite".into()], vec!["Auth".into(), "SSO too".into()]]))
+            .unwrap();
+        let text = task.await.unwrap();
+        assert!(text.contains("Answer: SQLite") && text.contains("Answer: Auth, SSO too"), "{text}");
+        let run = rt.db.list_tool_runs(&session_id).unwrap().pop().unwrap();
+        assert_eq!(run.status, ToolRunStatus::Success);
+        assert_eq!(run.result_summary.as_deref(), Some("DB: SQLite\nExtras?: Auth, SSO too"));
+        assert!(rt.answer_question(&session_id, &run_id, None).is_err(), "answered once");
+    }
+
+    #[tokio::test]
+    async fn question_can_be_dismissed_or_cancelled() {
+        let (rt, _sink, _dir, session_id) = setup().await;
+        let (task, run_id) = ask(&rt, &session_id, CancelToken::new()).await;
+        rt.answer_question(&session_id, &run_id, None).unwrap();
+        assert!(task.await.unwrap().contains("dismissed"));
+
+        let cancel = CancelToken::new();
+        let (task, run_id) = ask(&rt, &session_id, cancel.clone()).await;
+        cancel.cancel();
+        assert!(task.await.unwrap().contains("Cancelled"));
+        assert!(!rt.questions.lock().unwrap().contains_key(&run_id));
+        let runs = rt.db.list_tool_runs(&session_id).unwrap();
+        assert_eq!(runs.iter().find(|r| r.id == run_id).unwrap().status, ToolRunStatus::Cancelled);
     }
 
     #[tokio::test]

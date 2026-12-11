@@ -15,8 +15,10 @@
 //! used to read or write outside files.
 
 mod edit;
+mod patch;
 
 pub use edit::{plan_edit, MatchStrategy, PlannedEdit};
+pub use patch::{apply_chunks, parse_patch, HunkLine, PatchChunk, PatchOp};
 
 use anyhow::{anyhow, bail, Context, Result};
 use glob::Pattern;

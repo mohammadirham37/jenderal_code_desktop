@@ -209,6 +209,10 @@ impl EventSink for TauriEventSink {
         );
     }
 
+    async fn question(&self, session_id: &str, question: &QuestionEvent) {
+        self.emit_ordered(session_id, EVENT_CHAT_QUESTION, question.clone());
+    }
+
     async fn usage(&self, session_id: &str, usage: TokenUsage, cost_estimate: Option<f64>) {
         self.emit_ordered(
             session_id,
@@ -269,6 +273,12 @@ impl EventSink for FanoutSink {
     async fn approval(&self, session_id: &str, approval: &ApprovalRecord) {
         self.remote.approval(session_id, approval).await;
         self.tauri.approval(session_id, approval).await;
+    }
+
+    /// Phones cannot answer questions yet; they see the tool run and a
+    /// `waiting_approval` status that points to the desktop.
+    async fn question(&self, session_id: &str, question: &QuestionEvent) {
+        self.tauri.question(session_id, question).await;
     }
 
     async fn usage(&self, session_id: &str, usage: TokenUsage, cost_estimate: Option<f64>) {

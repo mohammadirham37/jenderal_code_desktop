@@ -8,7 +8,7 @@
 
 mod client;
 
-pub use client::{Diagnostic, LspClient};
+pub use client::{Diagnostic, Location, LspClient};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -27,6 +27,25 @@ const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(180);
 const RETRY_FAILED_AFTER: Duration = Duration::from_secs(300);
 /// Errors reported to the model per file.
 const MAX_REPORTED: usize = 20;
+/// On-demand queries (`lsp` tool) wait longer for a server that is
+/// starting (npx may download it first).
+const QUERY_START_WAIT: Duration = Duration::from_secs(45);
+/// Definition/references/hover answer time (servers index on first use).
+const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// An on-demand language-server request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Query {
+    Definition,
+    References,
+    Hover,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum QueryResult {
+    Locations(Vec<Location>),
+    Hover(Option<String>),
+}
 
 struct ServerSpec {
     id: &'static str,
@@ -111,7 +130,80 @@ impl LspManager {
         client.diagnostics(file, language_id(&ext), text, DIAGNOSTICS_WAIT).await.ok()
     }
 
+    /// The server that handles `file` and its language id, or why there is
+    /// none.
+    fn spec_for(file: &Path) -> anyhow::Result<(&'static ServerSpec, &'static str)> {
+        let ext = file.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
+        match SERVERS.iter().find(|s| s.extensions.contains(&ext.as_str())) {
+            Some(spec) => Ok((spec, language_id(&ext))),
+            None => anyhow::bail!(
+                "no language server for {} files (supported: TypeScript/JavaScript, PHP, Python, Rust, Go)",
+                if ext.is_empty() { "these".to_string() } else { format!(".{ext}") }
+            ),
+        }
+    }
+
+    /// A ready client for an on-demand query, with a clear error when the
+    /// server is missing or did not start in time.
+    async fn query_client(&self, root: &Path, file: &Path, allow_download: bool) -> anyhow::Result<(Arc<LspClient>, &'static str)> {
+        let (spec, lang) = Self::spec_for(file)?;
+        match self.client_with_wait(root, spec, allow_download, QUERY_START_WAIT).await {
+            Some(c) => Ok((c, lang)),
+            None if resolve_command(spec, allow_download).is_none() => anyhow::bail!(
+                "the {} language server (`{}`) is not installed{}",
+                spec.id,
+                spec.command[0],
+                if spec.npx.is_some() && !allow_download {
+                    "; install it or enable automatic language-server downloads in Settings"
+                } else {
+                    ""
+                }
+            ),
+            None => anyhow::bail!("the {} language server did not start (or is still starting); try again shortly", spec.id),
+        }
+    }
+
+    /// On-demand diagnostics (every severity) for `file`.
+    pub async fn query_diagnostics(&self, root: &Path, file: &Path, text: &str, allow_download: bool) -> anyhow::Result<Vec<Diagnostic>> {
+        let (client, lang) = self.query_client(root, file, allow_download).await?;
+        client.diagnostics(file, lang, text, DIAGNOSTICS_WAIT).await
+    }
+
+    /// Definition, references or hover at a 1-based `(line, column)`
+    /// (column counted in characters; converted to LSP's UTF-16 offsets).
+    pub async fn query(
+        &self,
+        root: &Path,
+        file: &Path,
+        text: &str,
+        allow_download: bool,
+        query: Query,
+        (line, column): (u32, u32),
+    ) -> anyhow::Result<QueryResult> {
+        let position = lsp_position(text, line, column)?;
+        let (client, lang) = self.query_client(root, file, allow_download).await?;
+        Ok(match query {
+            Query::Definition => QueryResult::Locations(
+                client.locations("textDocument/definition", file, lang, text, position, QUERY_TIMEOUT).await?,
+            ),
+            Query::References => QueryResult::Locations(
+                client.locations("textDocument/references", file, lang, text, position, QUERY_TIMEOUT).await?,
+            ),
+            Query::Hover => QueryResult::Hover(client.hover(file, lang, text, position, QUERY_TIMEOUT).await?),
+        })
+    }
+
     async fn client(&self, root: &Path, spec: &'static ServerSpec, allow_download: bool) -> Option<Arc<LspClient>> {
+        self.client_with_wait(root, spec, allow_download, FIRST_START_WAIT).await
+    }
+
+    async fn client_with_wait(
+        &self,
+        root: &Path,
+        spec: &'static ServerSpec,
+        allow_download: bool,
+        wait: Duration,
+    ) -> Option<Arc<LspClient>> {
         let key = (root.to_path_buf(), spec.id);
         let mut ready = {
             let mut servers = lock(&self.servers);
@@ -145,7 +237,7 @@ impl LspManager {
         };
         // Give a server that is starting a little time; later edits will
         // find it ready.
-        let _ = tokio::time::timeout(FIRST_START_WAIT, ready.wait_for(|done| *done)).await;
+        let _ = tokio::time::timeout(wait, ready.wait_for(|done| *done)).await;
         match lock(&self.servers).get(&(root.to_path_buf(), spec.id)).map(|s| &s.slot) {
             Some(Slot::Ready(c)) if c.is_alive() => Some(c.clone()),
             _ => None,
@@ -214,6 +306,43 @@ async fn start_server(argv: &[String], root: &Path) -> Option<(Arc<LspClient>, C
     Some((client, child))
 }
 
+/// 0-based LSP position (UTF-16 character offset) for a 1-based line and
+/// character column.
+pub fn lsp_position(text: &str, line: u32, column: u32) -> anyhow::Result<(u32, u32)> {
+    if line == 0 || column == 0 {
+        anyhow::bail!("line and character are 1-based");
+    }
+    let total = text.lines().count().max(1);
+    let Some(content) = text.lines().nth(line as usize - 1).or((text.is_empty() && line == 1).then_some("")) else {
+        anyhow::bail!("line {line} is past the end of the file ({total} lines)");
+    };
+    let utf16: usize = content.chars().take(column as usize - 1).map(char::len_utf16).sum();
+    Ok((line - 1, utf16 as u32))
+}
+
+/// Every diagnostic of a file, for the `lsp` tool.
+pub fn format_all(path: &str, diagnostics: &[Diagnostic]) -> String {
+    if diagnostics.is_empty() {
+        return format!("No diagnostics for {path}.");
+    }
+    let label = |s: u8| match s {
+        1 => "ERROR",
+        2 => "WARN",
+        3 => "INFO",
+        _ => "HINT",
+    };
+    let mut sorted: Vec<&Diagnostic> = diagnostics.iter().collect();
+    sorted.sort_by_key(|d| (d.severity, d.line, d.column));
+    let mut out = format!("{} diagnostic(s) in {path}:\n", diagnostics.len());
+    for d in sorted.iter().take(100) {
+        out.push_str(&format!("{} [{}:{}] {}\n", label(d.severity), d.line, d.column, d.message.lines().next().unwrap_or_default()));
+    }
+    if sorted.len() > 100 {
+        out.push_str(&format!("... and {} more\n", sorted.len() - 100));
+    }
+    out
+}
+
 /// Text appended to a tool result: the file's errors, if any.
 pub fn format_errors(path: &str, diagnostics: &[Diagnostic]) -> Option<String> {
     let errors: Vec<&Diagnostic> = diagnostics.iter().filter(|d| d.severity == 1).collect();
@@ -244,6 +373,32 @@ mod tests {
         assert!(out.contains("1 error(s) in a.ts"));
         assert!(out.contains("ERROR [3:5] Cannot find name 'x'."));
         assert!(!out.contains("unused") && !out.contains("more"));
+    }
+
+    #[test]
+    fn positions_are_converted_to_utf16() {
+        let text = "fn a() {}\nlet é😀x = 1;\n";
+        assert_eq!(lsp_position(text, 1, 4).unwrap(), (0, 3));
+        // `é` is one UTF-16 unit, the emoji two.
+        assert_eq!(lsp_position(text, 2, 7).unwrap(), (1, 7));
+        assert!(lsp_position(text, 9, 1).unwrap_err().to_string().contains("past the end"));
+        assert!(lsp_position(text, 0, 1).is_err());
+        assert_eq!(lsp_position("", 1, 1).unwrap(), (0, 0));
+    }
+
+    #[test]
+    fn all_diagnostics_are_listed_by_severity() {
+        let d = |severity, line, message: &str| Diagnostic { line, column: 1, severity, message: message.into() };
+        let out = format_all("a.ts", &[d(2, 1, "unused"), d(1, 9, "bad type")]);
+        assert!(out.starts_with("2 diagnostic(s) in a.ts:\nERROR [9:1] bad type\nWARN [1:1] unused"), "{out}");
+        assert_eq!(format_all("a.ts", &[]), "No diagnostics for a.ts.");
+    }
+
+    #[tokio::test]
+    async fn queries_explain_missing_servers() {
+        let m = LspManager::new();
+        let e = m.query(Path::new("/tmp"), Path::new("/tmp/a.txt"), "x", false, Query::Hover, (1, 1)).await.unwrap_err();
+        assert!(e.to_string().contains("no language server for .txt files"), "{e}");
     }
 
     #[tokio::test]
