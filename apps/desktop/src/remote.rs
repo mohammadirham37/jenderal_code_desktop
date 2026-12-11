@@ -1636,6 +1636,7 @@ pub(crate) async fn open_in_browser(url: &str) -> Result<(), String> {
             c
         } else if cfg!(windows) {
             let mut c = std::process::Command::new("rundll32");
+            jcode_tool_terminal::hide_console(&mut c);
             c.args(["url.dll,FileProtocolHandler", &url]);
             c
         } else {

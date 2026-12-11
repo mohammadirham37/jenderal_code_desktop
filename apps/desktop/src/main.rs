@@ -1,5 +1,10 @@
 //! JenderalCode Desktop — Tauri application entry point.
 
+// Release builds on Windows are GUI programs: without this the app opens a
+// blank console window next to its own. Child processes started by the app
+// use `jcode_tool_terminal::hide_console` for the same reason.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod agent_detect;
 mod agent_usage;
 mod browser;

@@ -229,7 +229,7 @@ fn git_safe(root: &Path, args: &[&str]) -> Option<String> {
     if !root.is_dir() {
         return None;
     }
-    let out = Command::new("git")
+    let out = jcode_tool_terminal::hide_console(&mut Command::new("git"))
         .args([
             "-c",
             "core.fsmonitor=false",

@@ -150,10 +150,33 @@ pub fn scrubbed_env_keys() -> Vec<String> {
 const PUMP_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Run a command to completion under the given limits.
+/// Windows `CREATE_NO_WINDOW` process flag.
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Starts a console program without a console window on Windows. The app is
+/// a GUI program, so every console child (git, shells, language servers…)
+/// would otherwise pop up its own blank `cmd` window. No-op elsewhere.
+pub fn hide_console(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
+/// [`hide_console`] for tokio commands.
+pub fn hide_console_async(cmd: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
 pub async fn run_exec(spec: &ExecSpec, cancel: &CancelToken) -> Result<ExecResult> {
     let started = Instant::now();
     let (prog, args) = shell_invocation(&spec.command);
     let mut cmd = Command::new(prog);
+    hide_console_async(&mut cmd);
     cmd.args(&args)
         .current_dir(&spec.cwd)
         .stdin(Stdio::null())
@@ -337,7 +360,7 @@ pub fn kill_tree_now(pid: u32) {
     }
     #[cfg(not(unix))]
     {
-        let _ = std::process::Command::new("taskkill")
+        let _ = hide_console(&mut std::process::Command::new("taskkill"))
             .args(["/PID", &pid.to_string(), "/T", "/F"])
             .status();
     }
@@ -357,7 +380,7 @@ async fn kill_process_tree(pid: Option<u32>) {
     }
     #[cfg(not(unix))]
     {
-        let _ = tokio::process::Command::new("taskkill")
+        let _ = hide_console_async(&mut tokio::process::Command::new("taskkill"))
             .args(["/PID", &pid.to_string(), "/T", "/F"])
             .status()
             .await;

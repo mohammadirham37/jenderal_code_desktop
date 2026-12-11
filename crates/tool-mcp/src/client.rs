@@ -272,6 +272,7 @@ fn spawn_stdio(
         None => root.to_path_buf(),
     };
     let mut cmd = Command::new(&program);
+    jcode_tool_terminal::hide_console_async(&mut cmd);
     cmd.args(&config.args)
         .current_dir(&cwd)
         .stdin(Stdio::piped())

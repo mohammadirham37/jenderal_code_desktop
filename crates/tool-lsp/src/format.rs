@@ -112,6 +112,7 @@ pub async fn run(argv: &[String], root: &Path, path_env: &str, text: &str) -> Re
         .unwrap_or_else(|| name.clone());
     let timeout = if label == "npx" { NPX_TIMEOUT } else { TIMEOUT };
     let mut cmd = Command::new(program);
+    jcode_tool_terminal::hide_console_async(&mut cmd);
     cmd.args(&argv[1..])
         .current_dir(root)
         .env("PATH", path_env)

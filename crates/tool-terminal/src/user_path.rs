@@ -53,7 +53,7 @@ pub fn init_from_login_shell() {
 fn login_shell_path() -> Option<String> {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let script = format!("printf '{START}%s{END}' \"$PATH\"");
-    let mut child = Command::new(&shell)
+    let mut child = crate::hide_console(&mut Command::new(&shell))
         .args(interactive_shell_args(&shell))
         .args(["-c", &script])
         .stdin(Stdio::null())

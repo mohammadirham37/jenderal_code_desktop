@@ -46,7 +46,7 @@ pub fn report(home: &Path) -> AgentUsageReport {
 /// `~/.local/bin`), without letting it self-update.
 fn run_agy(home: &Path, command: &str) -> Option<String> {
     let shell = crate::terminal::user_shell();
-    let mut child = Command::new(&shell)
+    let mut child = jcode_tool_terminal::hide_console(&mut Command::new(&shell))
         .args(jcode_tool_terminal::user_path::interactive_shell_args(&shell))
         .args(["-c", command])
         .current_dir(home)

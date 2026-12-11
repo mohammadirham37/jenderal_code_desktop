@@ -74,6 +74,7 @@ pub fn detect(commands: &[String]) -> Vec<bool> {
 /// `~/.zshrc` / `~/.bashrc`, which a non-interactive shell does not read.
 fn shell_command(shell: &str, script: &str) -> Command {
     let mut cmd = Command::new(shell);
+    jcode_tool_terminal::hide_console(&mut cmd);
     cmd.args(jcode_tool_terminal::user_path::interactive_shell_args(shell));
     cmd.args(["-c", script]);
     cmd

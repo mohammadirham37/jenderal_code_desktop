@@ -74,7 +74,7 @@ fn pkce_challenge(verifier: &str) -> String {
 }
 
 fn device_name() -> String {
-    let name = std::process::Command::new("hostname")
+    let name = jcode_tool_terminal::hide_console(&mut std::process::Command::new("hostname"))
         .output()
         .ok()
         .and_then(|o| String::from_utf8(o.stdout).ok())

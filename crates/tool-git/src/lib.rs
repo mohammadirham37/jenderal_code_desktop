@@ -386,7 +386,15 @@ fn parse_status_code(c: char) -> StatusKind {
 // Wrapper named to avoid clashing with std::process::Command in this module.
 #[allow(non_snake_case)]
 fn Stdcommand(program: &str) -> StdCommand {
-    StdCommand::new(program)
+    #[allow(unused_mut)]
+    let mut cmd = StdCommand::new(program);
+    // Windows: no console window per git call (the app is a GUI program).
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    cmd
 }
 
 #[cfg(test)]

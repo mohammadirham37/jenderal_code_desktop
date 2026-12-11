@@ -291,6 +291,7 @@ async fn start_server(argv: &[String], root: &Path) -> Option<(Arc<LspClient>, C
     let path = search_path();
     let program = find_program(&argv[0], &path)?;
     let mut cmd = Command::new(program);
+    jcode_tool_terminal::hide_console_async(&mut cmd);
     cmd.args(&argv[1..])
         .current_dir(root)
         .env("PATH", &path)
