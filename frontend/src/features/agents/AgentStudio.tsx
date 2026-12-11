@@ -1,31 +1,50 @@
-/** Agent Studio: create and edit agent profiles (prompt, tools, policy). */
-import { useEffect, useState } from "react";
-import { Bot, Lock, Pencil, Plus, ShieldCheck, Trash2, Wrench } from "lucide-react";
+/** Agent Studio: create and edit agent profiles (prompt, tools, policy,
+ *  default model). The tool list comes from the backend's catalog
+ *  (`agent_tool_catalog`), so new tools show up here without a UI change. */
+import { useEffect, useMemo, useState } from "react";
+import {
+  Bot,
+  Copy,
+  Cpu,
+  Lock,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Wrench,
+  Zap,
+} from "lucide-react";
 import { useChat } from "@/stores/chat";
+import { useApp } from "@/stores/app";
+import { useProviders } from "@/stores/providers";
 import { Badge, Button, EmptyState, Field, Modal, inputClass } from "@/components/ui";
-import type { AgentProfile, PolicyMode } from "@/lib/ipc";
+import { api, type AgentProfile, type AgentToolInfo, type PolicyMode } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
-
-const ALL_TOOLS = [
-  "fs_read",
-  "fs_list",
-  "fs_search",
-  "glob_files",
-  "fs_write",
-  "fs_edit",
-  "fs_delete",
-  "terminal_run",
-  "git_status",
-  "git_diff",
-  "git_log",
-  "mcp",
-];
 
 const POLICY_HINT: Record<PolicyMode, string> = {
   safe: "Ask before every file write, deletion, and command (recommended).",
   balanced: "File edits inside the workspace apply immediately; commands and deletions still ask.",
   yolo: "Always allow: no prompts at all (including git push and sensitive files). Catastrophic commands and writes outside the workspace remain blocked.",
 };
+
+const MODE_INFO: Record<AgentProfile["mode"], { label: string; hint: string; tone: "accent" | "blue" | "amber" | "neutral" }> = {
+  build: { label: "Build", hint: "Implements changes: every tool the profile allows.", tone: "accent" },
+  plan: { label: "Plan", hint: "Read-only: write tools and commands are blocked whatever the list says.", tone: "blue" },
+  review: { label: "Review", hint: "Read-only inspection: write tools and commands are blocked.", tone: "amber" },
+  custom: { label: "Custom", hint: "Exactly the tools you pick below.", tone: "neutral" },
+};
+
+/** Pseudo-entry for MCP servers' tools (allowlist value `mcp`). */
+const MCP_TOOL: AgentToolInfo = {
+  name: "mcp",
+  group: "Other",
+  description: "Tools from connected MCP servers (Settings → MCP).",
+  read_only: false,
+};
+
+const GROUP_ORDER = ["Files", "Search", "Shell", "Git", "Web", "Code intelligence", "Planning", "Agents", "Other"];
 
 const emptyProfile = (): AgentProfile => ({
   id: crypto.randomUUID(),
@@ -45,11 +64,24 @@ export function AgentStudio() {
   const { loadProfiles, saveAgentProfile, deleteAgentProfile } = useChat.getState();
   const [editing, setEditing] = useState<AgentProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<AgentToolInfo[]>([]);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     void loadProfiles();
+    void api
+      .agentToolCatalog()
+      .then((tools) => setCatalog([...tools, MCP_TOOL]))
+      .catch(() => setCatalog([MCP_TOOL]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const toolNames = useMemo(() => catalog.map((t) => t.name), [catalog]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? profiles.filter((p) => `${p.name} ${p.mode} ${p.system_prompt}`.toLowerCase().includes(q)) : profiles;
+  }, [profiles, query]);
 
   const save = async () => {
     if (!editing) return;
@@ -57,167 +89,396 @@ export function AgentStudio() {
       setError("Name is required.");
       return;
     }
-    await saveAgentProfile(editing);
+    if (editing.allowed_tools && editing.allowed_tools.length === 0) {
+      setError("Pick at least one tool, or allow all of them.");
+      return;
+    }
+    await saveAgentProfile({ ...editing, name: editing.name.trim() });
     setEditing(null);
     setError(null);
   };
 
+  const duplicate = (p: AgentProfile) => {
+    setEditing({ ...p, id: crypto.randomUUID(), name: `${p.name} copy`, built_in: false, mode: p.mode, created_at: 0 });
+    setError(null);
+  };
+
+  const useInChat = async (p: AgentProfile) => {
+    useApp.getState().setView("workspace");
+    await useChat.getState().setAgent(p.id);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 px-4 dark:border-neutral-800">
+      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 px-4 dark:border-neutral-800">
         <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
           <Bot size={16} className="text-accent-500" /> Agent Studio
         </h1>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => {
-            setEditing(emptyProfile());
-            setError(null);
-          }}
-        >
-          <Plus size={12} /> New profile
-        </Button>
+        <span className="font-mono text-[11px] text-neutral-500">
+          {profiles.length} profiles · {Math.max(0, catalog.length - 1)} tools
+        </span>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative hidden sm:block">
+            <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500" />
+            <input
+              className={`${inputClass} h-7 w-52 pl-7`}
+              placeholder="Search profiles…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setEditing(emptyProfile());
+              setError(null);
+            }}
+          >
+            <Plus size={12} /> New profile
+          </Button>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {profiles.length === 0 && (
-          <EmptyState icon={<Bot size={30} />} title="No agent profiles" />
-        )}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {profiles.map((p) => (
-            <div key={p.id} className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-              <div className="mb-1.5 flex items-center gap-2">
-                <span className="text-sm font-medium">{p.name}</span>
-                <Badge tone={p.mode === "build" ? "accent" : p.mode === "plan" ? "blue" : p.mode === "review" ? "amber" : "neutral"}>
-                  {p.mode}
-                </Badge>
-                {p.built_in && (
-                  <Badge tone="neutral">
-                    <Lock size={8} /> built-in
-                  </Badge>
-                )}
-              </div>
-              <p className="mb-2 line-clamp-3 text-[12px] leading-relaxed text-neutral-500">
-                {p.system_prompt}
-              </p>
-              <div className="mb-3 flex flex-wrap items-center gap-1 text-[11px] text-neutral-500">
-                <ShieldCheck size={10} /> {p.policy_mode}
-                <span>·</span>
-                <Wrench size={10} />
-                {p.allowed_tools ? `${p.allowed_tools.length} tools` : "all tools"}
-              </div>
-              <div className="flex gap-1.5">
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setEditing({ ...p });
-                    setError(null);
-                  }}
-                >
-                  <Pencil size={11} /> Edit
-                </Button>
-                {!p.built_in && (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={async () => {
-                      if (await confirmAction(`Delete profile ${p.name}?`)) await deleteAgentProfile(p.id);
-                    }}
-                  >
-                    <Trash2 size={11} />
-                  </Button>
-                )}
-              </div>
-            </div>
+        {profiles.length === 0 && <EmptyState icon={<Bot size={30} />} title="No agent profiles" />}
+        <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((p, i) => (
+            <ProfileCard
+              key={p.id}
+              profile={p}
+              index={i}
+              catalog={catalog}
+              onEdit={() => {
+                setEditing({ ...p });
+                setError(null);
+              }}
+              onDuplicate={() => duplicate(p)}
+              onUse={() => void useInChat(p)}
+              onDelete={async () => {
+                if (await confirmAction(`Delete profile ${p.name}?`)) await deleteAgentProfile(p.id);
+              }}
+            />
           ))}
         </div>
       </div>
 
-      <Modal open={editing !== null} title={editing?.built_in ? `Edit ${editing.name}` : "Agent profile"} onClose={() => setEditing(null)} wide>
+      <Modal
+        open={editing !== null}
+        title={editing?.built_in ? `Edit ${editing.name}` : editing?.created_at ? "Edit profile" : "New agent profile"}
+        onClose={() => setEditing(null)}
+        wide
+      >
         {editing && (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Name">
-                <input
-                  className={inputClass}
-                  value={editing.name}
-                  onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                />
-              </Field>
-              <Field label="Mode">
-                <select
-                  className={inputClass}
-                  value={editing.mode}
-                  onChange={(e) => setEditing({ ...editing, mode: e.target.value as AgentProfile["mode"] })}
-                >
-                  <option value="build">Build — implement features</option>
-                  <option value="plan">Plan — read-only planning</option>
-                  <option value="review">Review — read-only inspection</option>
-                  <option value="custom">Custom</option>
-                </select>
-              </Field>
-            </div>
-            <Field label="System prompt" hint="Appended with workspace context (file tree, git status, project instructions).">
-              <textarea
-                className={`${inputClass} h-40 resize-y font-mono`}
-                value={editing.system_prompt}
-                onChange={(e) => setEditing({ ...editing, system_prompt: e.target.value })}
-              />
-            </Field>
-            <Field label="Permission policy" hint={POLICY_HINT[editing.policy_mode]}>
-              <select
-                className={inputClass}
-                value={editing.policy_mode}
-                onChange={(e) => setEditing({ ...editing, policy_mode: e.target.value as PolicyMode })}
-              >
-                <option value="safe">Safe — ask for everything</option>
-                <option value="balanced">Balanced — auto-apply file edits</option>
-                <option value="yolo">Yolo — auto-approve in workspace</option>
-              </select>
-            </Field>
-            <Field label="Tools" hint="Uncheck all to allow every tool.">
-              <div className="flex flex-wrap gap-1">
-                {ALL_TOOLS.map((t) => {
-                  const all = !editing.allowed_tools;
-                  const checked = all || editing.allowed_tools!.includes(t);
-                  return (
-                    <button
-                      key={t}
-                      onClick={() => {
-                        let next: string[] | null;
-                        if (all) {
-                          next = ALL_TOOLS.filter((x) => x !== t);
-                        } else {
-                          next = checked
-                            ? editing.allowed_tools!.filter((x) => x !== t)
-                            : [...editing.allowed_tools!, t];
-                          if (next.length === ALL_TOOLS.length) next = null;
-                        }
-                        setEditing({ ...editing, allowed_tools: next });
-                      }}
-                      className={`rounded-md border px-2 py-1 font-mono text-[11px] ${
-                        checked
-                          ? "border-accent-500 bg-accent-500/10 text-accent-600 dark:text-accent-400"
-                          : "border-neutral-300 text-neutral-500 dark:border-neutral-700"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  );
-                })}
-              </div>
-            </Field>
-            {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
-            <div className="mt-2 flex justify-end gap-2">
-              <Button onClick={() => setEditing(null)}>Cancel</Button>
-              <Button variant="primary" onClick={() => void save()}>
-                Save profile
-              </Button>
-            </div>
-          </>
+          <ProfileEditor
+            profile={editing}
+            catalog={catalog}
+            toolNames={toolNames}
+            onChange={setEditing}
+            error={error}
+            onCancel={() => setEditing(null)}
+            onSave={() => void save()}
+          />
         )}
       </Modal>
     </div>
+  );
+}
+
+function ProfileCard({
+  profile: p,
+  index,
+  catalog,
+  onEdit,
+  onDuplicate,
+  onUse,
+  onDelete,
+}: {
+  profile: AgentProfile;
+  index: number;
+  catalog: AgentToolInfo[];
+  onEdit: () => void;
+  onDuplicate: () => void;
+  onUse: () => void;
+  onDelete: () => void;
+}) {
+  const mode = MODE_INFO[p.mode];
+  const tools = p.allowed_tools;
+  const groups = useMemo(() => {
+    const names = new Set(tools ?? catalog.map((t) => t.name));
+    const out = new Map<string, number>();
+    for (const t of catalog) if (names.has(t.name)) out.set(t.group, (out.get(t.group) ?? 0) + 1);
+    return [...out.entries()].sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
+  }, [tools, catalog]);
+
+  return (
+    <div
+      className="flex flex-col rounded-md border border-neutral-200 p-4 transition-colors hover:border-neutral-300 dark:border-neutral-800 dark:hover:border-neutral-700"
+      style={{ ["--i" as string]: index }}
+    >
+      <div className="mb-1.5 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{p.name}</span>
+        <Badge tone={mode.tone}>{p.mode}</Badge>
+        {p.built_in && (
+          <Badge tone="neutral">
+            <Lock size={8} /> built-in
+          </Badge>
+        )}
+      </div>
+      <p className="mb-3 line-clamp-3 text-[12px] leading-relaxed text-neutral-500">
+        {p.system_prompt || <span className="italic">No system prompt</span>}
+      </p>
+
+      <div className="mb-3 space-y-1.5 text-[11px] text-neutral-500">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className={`flex items-center gap-1 ${p.policy_mode === "yolo" ? "text-amber-500" : ""}`}>
+            {p.policy_mode === "yolo" ? <Zap size={10} /> : <ShieldCheck size={10} />} {p.policy_mode}
+          </span>
+          <span className="flex items-center gap-1">
+            <Cpu size={10} /> {p.model_id ?? "session's model"}
+          </span>
+          <span className="flex items-center gap-1">
+            <Wrench size={10} /> {tools ? `${tools.length} tools` : "all tools"}
+          </span>
+        </div>
+        {groups.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {groups.map(([g, n]) => (
+              <span
+                key={g}
+                className="rounded-[3px] border border-neutral-200 px-1.5 py-px font-mono text-[10px] dark:border-neutral-800"
+              >
+                {g} {n}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-auto flex flex-wrap gap-1.5">
+        <Button size="sm" variant="primary" onClick={onUse} title="Use this profile in the open chat">
+          <MessageSquarePlus size={11} /> Use in chat
+        </Button>
+        <Button size="sm" onClick={onEdit}>
+          <Pencil size={11} /> Edit
+        </Button>
+        <Button size="sm" onClick={onDuplicate} title="Duplicate as a new profile">
+          <Copy size={11} />
+        </Button>
+        {!p.built_in && (
+          <Button variant="danger" size="sm" onClick={onDelete} title="Delete profile">
+            <Trash2 size={11} />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProfileEditor({
+  profile: editing,
+  catalog,
+  toolNames,
+  onChange,
+  error,
+  onCancel,
+  onSave,
+}: {
+  profile: AgentProfile;
+  catalog: AgentToolInfo[];
+  toolNames: string[];
+  onChange: (p: AgentProfile) => void;
+  error: string | null;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const providers = useProviders();
+  const all = !editing.allowed_tools;
+  const selected = new Set(editing.allowed_tools ?? toolNames);
+  const readOnlyMode = editing.mode === "plan" || editing.mode === "review";
+
+  const grouped = useMemo(() => {
+    const m = new Map<string, AgentToolInfo[]>();
+    for (const t of catalog) m.set(t.group, [...(m.get(t.group) ?? []), t]);
+    return [...m.entries()].sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]));
+  }, [catalog]);
+
+  const setTools = (names: Set<string>) => {
+    const list = toolNames.filter((n) => names.has(n));
+    onChange({ ...editing, allowed_tools: list.length === toolNames.length ? null : list });
+  };
+  const toggle = (name: string) => {
+    const next = new Set(selected);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    setTools(next);
+  };
+
+  const modelValue = editing.provider_id && editing.model_id ? `${editing.provider_id}\u0000${editing.model_id}` : "";
+  const enabled = providers.providers.filter((p) => p.enabled);
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Name">
+          <input
+            className={inputClass}
+            value={editing.name}
+            autoFocus
+            onChange={(e) => onChange({ ...editing, name: e.target.value })}
+          />
+        </Field>
+        <Field label="Mode" hint={MODE_INFO[editing.mode].hint}>
+          <select
+            className={inputClass}
+            value={editing.mode}
+            disabled={editing.built_in}
+            onChange={(e) => onChange({ ...editing, mode: e.target.value as AgentProfile["mode"] })}
+          >
+            <option value="build">Build — implement features</option>
+            <option value="plan">Plan — read-only planning</option>
+            <option value="review">Review — read-only inspection</option>
+            <option value="custom">Custom</option>
+          </select>
+        </Field>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Permission policy" hint={POLICY_HINT[editing.policy_mode]}>
+          <select
+            className={inputClass}
+            value={editing.policy_mode}
+            onChange={(e) => onChange({ ...editing, policy_mode: e.target.value as PolicyMode })}
+          >
+            <option value="safe">Safe — ask for everything</option>
+            <option value="balanced">Balanced — auto-apply file edits</option>
+            <option value="yolo">Full access — never ask</option>
+          </select>
+        </Field>
+        <Field label="Default model" hint="Picking this profile in chat switches the chat to this model.">
+          <select
+            className={inputClass}
+            value={modelValue}
+            onChange={(e) => {
+              const [provider, model] = e.target.value ? e.target.value.split("\u0000") : [null, null];
+              onChange({ ...editing, provider_id: provider, model_id: model });
+            }}
+          >
+            <option value="">Keep the chat's model</option>
+            {enabled.map((p) => (
+              <optgroup key={p.id} label={p.name}>
+                {providers.modelsOf(p.id).map((m) => (
+                  <option key={m.id} value={`${p.id}\u0000${m.name}`}>
+                    {m.display_name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            {modelValue && !enabled.some((p) => p.id === editing.provider_id) && (
+              <option value={modelValue}>{editing.model_id} (provider disabled)</option>
+            )}
+          </select>
+        </Field>
+      </div>
+      <Field
+        label="System prompt"
+        hint={`Appended with workspace context (file tree, git status, project instructions). ${editing.system_prompt.length} characters.`}
+      >
+        <textarea
+          className={`${inputClass} h-40 resize-y font-mono`}
+          value={editing.system_prompt}
+          onChange={(e) => onChange({ ...editing, system_prompt: e.target.value })}
+        />
+      </Field>
+
+      <div className="mb-3">
+        <div className="mb-1.5 flex items-center gap-2">
+          <span className="text-[12px] font-medium">Tools</span>
+          <span className="font-mono text-[11px] text-neutral-500">
+            {all ? "all" : `${selected.size}/${toolNames.length}`}
+          </span>
+          <div className="ml-auto flex gap-1">
+            <Button size="sm" onClick={() => onChange({ ...editing, allowed_tools: null })} disabled={all}>
+              Allow all
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setTools(new Set(catalog.filter((t) => t.read_only).map((t) => t.name)))}
+              title="Only tools that never change anything"
+            >
+              Read-only
+            </Button>
+          </div>
+        </div>
+        {readOnlyMode && (
+          <p className="mb-2 text-[11px] text-sky-500">
+            {MODE_INFO[editing.mode].label} mode blocks write tools and commands even if they are ticked here.
+          </p>
+        )}
+        <div className="max-h-72 space-y-2 overflow-y-auto rounded-md border border-neutral-200 p-2 dark:border-neutral-800">
+          {grouped.map(([group, tools]) => {
+            const on = tools.filter((t) => selected.has(t.name)).length;
+            return (
+              <div key={group}>
+                <button
+                  className="eyebrow mb-1 flex w-full items-center gap-2 text-left hover:text-neutral-800 dark:hover:text-neutral-200"
+                  title="Toggle the whole group"
+                  onClick={() => {
+                    const next = new Set(selected);
+                    for (const t of tools) {
+                      if (on === tools.length) next.delete(t.name);
+                      else next.add(t.name);
+                    }
+                    setTools(next);
+                  }}
+                >
+                  {group}
+                  <span className="font-mono normal-case tracking-normal">
+                    {on}/{tools.length}
+                  </span>
+                </button>
+                <div className="grid gap-1 sm:grid-cols-2">
+                  {tools.map((t) => {
+                    const checked = selected.has(t.name);
+                    const blocked = readOnlyMode && !t.read_only;
+                    return (
+                      <label
+                        key={t.name}
+                        className={`flex cursor-pointer items-start gap-2 rounded-[4px] border px-2 py-1.5 ${
+                          checked
+                            ? "border-accent-500/50 bg-accent-500/5"
+                            : "border-neutral-200 dark:border-neutral-800"
+                        } ${blocked ? "opacity-50" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-[var(--color-accent-500)]"
+                          checked={checked}
+                          onChange={() => toggle(t.name)}
+                        />
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 font-mono text-[11.5px]">
+                            {t.name}
+                            {t.read_only && <span className="text-[10px] text-neutral-500">read-only</span>}
+                          </span>
+                          <span className="block text-[11px] leading-snug text-neutral-500">{t.description}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
+      <div className="mt-2 flex justify-end gap-2">
+        <Button onClick={onCancel}>Cancel</Button>
+        <Button variant="primary" onClick={onSave}>
+          Save profile
+        </Button>
+      </div>
+    </>
   );
 }
