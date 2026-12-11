@@ -2151,6 +2151,7 @@ version = "0.1.32"
 dependencies = [
  "anyhow",
  "jcode-tool-terminal",
+ "serde",
  "serde_json",
  "tokio",
 ]
@@ -2201,6 +2202,7 @@ dependencies = [
  "jcode-storage",
  "jcode-tool-filesystem",
  "jcode-tool-git",
+ "jcode-tool-lsp",
  "jcode-tool-mcp",
  "jcode-tool-terminal",
  "log",

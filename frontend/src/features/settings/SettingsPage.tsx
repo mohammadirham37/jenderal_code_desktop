@@ -213,6 +213,32 @@ export function SettingsPage() {
                   <option value="nowrap">No wrap — horizontal scroll</option>
                 </select>
               </Field>
+              <Field
+                label="Editor code intelligence"
+                hint="Completions, hover docs, error squiggles and go to definition (F12 or ⌘/Ctrl+click) from the same language servers the agent uses."
+              >
+                <select
+                  className={inputClass}
+                  value={settings.editor_lsp ? "on" : "off"}
+                  onChange={(e) => void updateSettings({ editor_lsp: e.target.value === "on" })}
+                >
+                  <option value="on">On (recommended)</option>
+                  <option value="off">Off</option>
+                </select>
+              </Field>
+              <Field
+                label="Format on save"
+                hint="Format the file (Shift+Alt+F) before saving: the project's Prettier, the language server, or gofmt / rustfmt / ruff / black."
+              >
+                <select
+                  className={inputClass}
+                  value={settings.editor_format_on_save ? "on" : "off"}
+                  onChange={(e) => void updateSettings({ editor_format_on_save: e.target.value === "on" })}
+                >
+                  <option value="off">Off</option>
+                  <option value="on">On</option>
+                </select>
+              </Field>
               <Field label="Editor font size">
                 <input
                   type="number"
@@ -342,7 +368,7 @@ export function SettingsPage() {
                 <option value="off">Off</option>
               </select>
             </Field>
-            {settings.lsp_diagnostics && (
+            {(settings.lsp_diagnostics || settings.editor_lsp) && (
               <Field
                 label="Missing language servers"
                 hint="Servers on your PATH are used first. Otherwise vtsls, intelephense or pyright can be downloaded and run with npx (needs Node.js); Rust and Go need rust-analyzer / gopls installed."

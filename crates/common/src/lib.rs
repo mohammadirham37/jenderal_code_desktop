@@ -723,6 +723,13 @@ pub struct AppSettings {
     /// horizontally. Default on.
     #[serde(default = "default_editor_word_wrap")]
     pub editor_word_wrap: bool,
+    /// Completion, hover, diagnostics, go to definition and formatting in
+    /// the code editor from language servers. Default on.
+    #[serde(default = "default_true")]
+    pub editor_lsp: bool,
+    /// Format the file when the editor saves it. Default off.
+    #[serde(default)]
+    pub editor_format_on_save: bool,
     /// Agent CLIs for the chat column's "+" menu.
     #[serde(default = "default_agent_clis")]
     pub agent_clis: Vec<AgentCli>,
@@ -799,6 +806,8 @@ impl Default for AppSettings {
             show_hidden_files: true,
             credential_storage: default_credential_storage(),
             editor_word_wrap: default_editor_word_wrap(),
+            editor_lsp: true,
+            editor_format_on_save: false,
             agent_clis: default_agent_clis(),
             lsp_diagnostics: true,
             lsp_auto_download: true,
@@ -869,6 +878,8 @@ mod tests {
         assert_eq!(claude.bypass_args.as_deref(), Some("--dangerously-skip-permissions"));
         assert!(s.agent_clis.iter().all(|a| a.install_command.is_some() || (cfg!(windows) && a.id == "goose")));
         assert_eq!(AppSettings::default().agent_clis, default_agent_clis());
+        // Editor intelligence is on, format-on-save off for older settings.
+        assert!(s.editor_lsp && !s.editor_format_on_save);
     }
 
     /// Every enum that crosses the IPC boundary must serialize to exactly

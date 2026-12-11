@@ -83,6 +83,8 @@ export const useApp = create<AppState>((set, get) => ({
     show_hidden_files: true,
     credential_storage: "file",
     editor_word_wrap: true,
+    editor_lsp: true,
+    editor_format_on_save: false,
     agent_clis: [],
     lsp_diagnostics: true,
     lsp_auto_download: true,

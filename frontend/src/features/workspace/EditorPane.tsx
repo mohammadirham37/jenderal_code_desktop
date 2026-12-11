@@ -1,5 +1,5 @@
 /** Center pane: editor tabs (CodeMirror) + diff tabs. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
@@ -25,13 +25,15 @@ import { swift as swiftMode } from "@codemirror/legacy-modes/mode/swift";
 import { lua as luaMode } from "@codemirror/legacy-modes/mode/lua";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
-import { ChevronDown, X, Circle } from "lucide-react";
+import { ChevronDown, X, Circle, AlignLeft, Loader2 } from "lucide-react";
 import { useEditor, type Tab } from "@/stores/editor";
 import { useApp } from "@/stores/app";
 import { languageOf } from "@/lib/format";
 import { DiffView } from "@/features/diff/DiffView";
 import { EmptyState } from "@/components/ui";
 import { snippetExtension } from "./snippets";
+import { lspExtension } from "./lspExtension";
+import { editorBridge, formatView } from "./editorBridge";
 
 function keyOf(t: Tab): string {
   return t.kind === "file" ? `file:${t.path}` : t.key;
@@ -111,16 +113,62 @@ function langExtension(lang: string): import("@codemirror/state").Extension[] {
   }
 }
 
+/** Tauri errors arrive as plain strings; keep the first line. */
+function cleanError(e: string): string {
+  return e.replace(/^Error:\s*/, "").split("\n")[0];
+}
+
 export function EditorPane() {
   const { tabs, activeKey, setActive, closeTab, update, langOverrides, setLanguage } = useEditor();
   const workspaceId = useApp((s) => s.workspace?.id ?? "");
   const fontSize = useApp((s) => s.settings.editor_font_size);
   const theme = useApp((s) => s.settings.theme);
   const wordWrap = useApp((s) => s.settings.editor_word_wrap);
+  const editorLsp = useApp((s) => s.settings.editor_lsp);
+  const openFileAt = useEditor((s) => s.openFileAt);
   const [langMenu, setLangMenu] = useState(false);
   const active = useMemo(() => tabs.find((t) => keyOf(t) === activeKey) ?? null, [tabs, activeKey]);
   const activeLang =
     active?.kind === "file" ? (langOverrides[active.path] ?? languageOf(active.path)) : null;
+  const activePath = active?.kind === "file" ? active.path : null;
+  const viewRef = useRef<EditorView | null>(null);
+  const [formatting, setFormatting] = useState(false);
+  const [formatNote, setFormatNote] = useState<{ text: string; error: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!formatNote) return;
+    const t = setTimeout(() => setFormatNote(null), formatNote.error ? 5000 : 2000);
+    return () => clearTimeout(t);
+  }, [formatNote]);
+
+  // Per-file extensions: language-server features and the format/reveal
+  // bridge. Kept apart from the others so a font or wrap change does not
+  // restart them.
+  const fileExtensions = useMemo(() => {
+    if (!activePath || !workspaceId) return [];
+    const bridge = editorBridge({
+      workspaceId,
+      path: activePath,
+      onFormatError: (text) => setFormatNote({ text: cleanError(text), error: true }),
+    });
+    if (!editorLsp) return [bridge];
+    return [bridge, lspExtension({ workspaceId, path: activePath, openAt: (p, pos) => void openFileAt(p, pos) })];
+  }, [workspaceId, activePath, editorLsp, openFileAt]);
+
+  const runFormat = async () => {
+    const view = viewRef.current;
+    if (!view || !activePath || formatting) return;
+    setFormatting(true);
+    try {
+      const by = await formatView(view, workspaceId, activePath);
+      if (by) setFormatNote({ text: `Formatted (${by})`, error: false });
+    } catch (e) {
+      setFormatNote({ text: cleanError(String(e)), error: true });
+    } finally {
+      setFormatting(false);
+      view.focus();
+    }
+  };
 
   // Height-constrained editor: the scroller MUST opt into overflow explicitly
   // (CodeMirror 6 default styles don't scroll a fixed-height editor).
@@ -142,8 +190,9 @@ export function EditorPane() {
       ...(activeLang ? [...langExtension(activeLang), snippetExtension(activeLang)] : []),
       viewTheme,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
+      ...fileExtensions,
     ],
-    [activeLang, viewTheme, wordWrap],
+    [activeLang, viewTheme, wordWrap, fileExtensions],
   );
 
   return (
@@ -185,7 +234,25 @@ export function EditorPane() {
           })}
         </div>
         {active?.kind === "file" && (
-          <div className="relative flex shrink-0 items-center border-l border-neutral-200 pl-1 pr-2 dark:border-neutral-800">
+          <div className="relative flex shrink-0 items-center gap-0.5 border-l border-neutral-200 pl-1 pr-2 dark:border-neutral-800">
+            {formatNote && (
+              <span
+                title={formatNote.text}
+                className={`max-w-56 truncate px-1 font-mono text-[11px] ${
+                  formatNote.error ? "text-red-500" : "text-neutral-500"
+                }`}
+              >
+                {formatNote.text}
+              </span>
+            )}
+            <button
+              title="Format document (Shift+Alt+F)"
+              onClick={() => void runFormat()}
+              disabled={formatting}
+              className="flex items-center rounded p-1 text-neutral-500 hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-neutral-800"
+            >
+              {formatting ? <Loader2 size={13} className="animate-spin" /> : <AlignLeft size={13} />}
+            </button>
             <button
               title="Editor language (auto-detected from file extension — override if needed)"
               onClick={() => setLangMenu(!langMenu)}
@@ -246,6 +313,9 @@ export function EditorPane() {
                 closeBrackets: true,
               }}
               onChange={(value) => update(active.path, value)}
+              onCreateEditor={(view) => {
+                viewRef.current = view;
+              }}
             />
           </div>
         )}

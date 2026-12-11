@@ -195,6 +195,11 @@ export interface AppSettings {
   credential_storage: string;
   /** Wrap long editor lines instead of horizontal scrolling. */
   editor_word_wrap: boolean;
+  /** Completion, hover, diagnostics, go to definition and formatting in
+   *  the editor from language servers. */
+  editor_lsp: boolean;
+  /** Format the file when the editor saves it. */
+  editor_format_on_save: boolean;
   /** Agent CLIs for the chat column's "+" menu. */
   agent_clis: AgentCli[];
   /** Report language-server errors to the agent after edits. */
@@ -539,6 +544,61 @@ const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
     throw new Error(typeof e === "string" ? e : (e as Error).message ?? String(e));
   });
 
+/** LSP position: 0-based line, 0-based UTF-16 character (CodeMirror
+ *  offset = `doc.line(line + 1).from + character`). */
+export interface LspPos {
+  line: number;
+  character: number;
+}
+
+export interface LspRange {
+  start: LspPos;
+  end: LspPos;
+}
+
+export interface LspSyncInfo {
+  /** A language server handles the file (it may still be starting). */
+  available: boolean;
+  /** The server is running and has the buffer. */
+  ready: boolean;
+  trigger_characters: string[];
+  can_format: boolean;
+}
+
+export interface LspDocumentation {
+  kind: "markdown" | "plaintext";
+  value: string;
+}
+
+export interface LspCompletionItem {
+  label: string;
+  /** LSP kind as a name ("method", "function", "enum-member", …). */
+  kind?: string;
+  detail?: string;
+  documentation?: LspDocumentation;
+  /** Plain text, or a CodeMirror snippet template when `is_snippet`. */
+  insert_text: string;
+  is_snippet: boolean;
+  filter_text?: string;
+  sort_text?: string;
+  replace_from?: LspPos;
+  replace_to?: LspPos;
+  additional_edits?: { range: LspRange; new_text: string }[];
+  preselect: boolean;
+  deprecated: boolean;
+  /** Opaque: sent back to `editorLspResolve`. */
+  resolve_data?: unknown;
+}
+
+export interface LspDiagnostic {
+  range: LspRange;
+  /** 1 error, 2 warning, 3 info, 4 hint. */
+  severity: number;
+  message: string;
+  source?: string;
+  code?: string;
+}
+
 export const api = {
   // Workspaces
   listWorkspaces: () => invoke<WorkspaceInfo[]>("list_workspaces"),
@@ -560,6 +620,47 @@ export const api = {
     }),
   fsRead: (path: string) => invoke<{ path: string; content: string }>("fs_read", { path }),
   fsWrite: (path: string, content: string) => invoke<void>("fs_write", { path, content }),
+
+  // Editor intelligence (language servers); positions are LspPos.
+  editorLspSync: (workspaceId: string, path: string, text: string, version: number) =>
+    invoke<LspSyncInfo>("editor_lsp_sync", { workspaceId, path, text, version }),
+  editorLspClose: (workspaceId: string, path: string) => invoke<void>("editor_lsp_close", { workspaceId, path }),
+  editorLspComplete: (workspaceId: string, path: string, version: number, pos: LspPos, trigger: string | null) =>
+    invoke<{ is_incomplete: boolean; items: LspCompletionItem[] } | null>("editor_lsp_complete", {
+      workspaceId,
+      path,
+      version,
+      line: pos.line,
+      character: pos.character,
+      trigger,
+    }),
+  editorLspResolve: (workspaceId: string, path: string, item: unknown) =>
+    invoke<LspCompletionItem | null>("editor_lsp_resolve", { workspaceId, path, item }),
+  editorLspHover: (workspaceId: string, path: string, version: number, pos: LspPos) =>
+    invoke<{ contents: string; range?: LspRange } | null>("editor_lsp_hover", {
+      workspaceId,
+      path,
+      version,
+      line: pos.line,
+      character: pos.character,
+    }),
+  editorLspDefinition: (workspaceId: string, path: string, version: number, pos: LspPos) =>
+    invoke<{ path: string; line: number; character: number }[]>("editor_lsp_definition", {
+      workspaceId,
+      path,
+      version,
+      line: pos.line,
+      character: pos.character,
+    }),
+  /** With `after` (the last seq seen) the backend waits up to 15 s for news. */
+  editorLspDiagnostics: (workspaceId: string, path: string, after: number | null) =>
+    invoke<{ available: boolean; seq: number; items: LspDiagnostic[] }>("editor_lsp_diagnostics", {
+      workspaceId,
+      path,
+      after,
+    }),
+  editorFormat: (workspaceId: string, path: string, text: string, tabSize: number, insertSpaces: boolean) =>
+    invoke<{ text: string; formatter: string }>("editor_format", { workspaceId, path, text, tabSize, insertSpaces }),
   fsCreate: (path: string, isDir: boolean) => invoke<void>("fs_create", { path, isDir }),
   fsDelete: (path: string) => invoke<void>("fs_delete", { path }),
   fsRename: (from: string, to: string) => invoke<void>("fs_rename", { from, to }),
