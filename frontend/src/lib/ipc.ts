@@ -697,6 +697,7 @@ export const api = {
   cloudCreateOrder: (planCode: string) => invoke<CloudOrder>("cloud_create_order", { planCode }),
   cloudOrder: (id: string) => invoke<CloudOrder>("cloud_order", { id }),
   cloudOrders: () => invoke<CloudOrder[]>("cloud_orders"),
+  cloudUsage: () => invoke<CloudUsage>("cloud_usage"),
   cloudOpenPayment: (id: string) => invoke<void>("cloud_open_payment", { id }),
   remoteApplySettings: () => invoke<RemoteStatus>("remote_apply_settings"),
   remoteSetActivity: (items: RemoteAgentActivity[]) => invoke<void>("remote_set_activity", { items }),
@@ -829,6 +830,25 @@ export interface CloudAccount {
   passes: CloudPass[];
   requests_left: number;
   expires_at: string | null;
+}
+
+/** One day of `cloud_usage` (or the month's totals, with an empty date). No cost. */
+export interface CloudUsageDay {
+  date: string;
+  requests: number;
+  errors: number;
+  tokens_in: number;
+  tokens_out: number;
+}
+
+/** This month's usage (days in WIB, every day from `from` to `to`). */
+export interface CloudUsage {
+  month: string;
+  from: string;
+  to: string;
+  days: CloudUsageDay[];
+  models: { model: string; requests: number; tokens_in: number; tokens_out: number }[];
+  totals: CloudUsageDay;
 }
 
 export interface CloudPlan {

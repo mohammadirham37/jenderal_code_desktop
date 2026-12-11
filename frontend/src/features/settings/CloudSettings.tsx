@@ -3,7 +3,8 @@
  *  `cloud_*` commands; the QR is rendered locally from the order's QRIS. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ExternalLink, LogOut, QrCode, RefreshCw, X } from "lucide-react";
-import { api, type CloudAccount, type CloudOrder, type CloudPlan } from "@/lib/ipc";
+import { api, type CloudAccount, type CloudOrder, type CloudPlan, type CloudUsage } from "@/lib/ipc";
+import { CloudUsagePanel } from "./CloudUsage";
 import { useProviders } from "@/stores/providers";
 import { useCloud } from "@/stores/cloud";
 import { Button, Spinner } from "@/components/ui";
@@ -25,6 +26,7 @@ export function CloudSettings() {
   const [account, setAccount] = useState<CloudAccount | null>(null);
   const [plans, setPlans] = useState<CloudPlan[]>([]);
   const [orders, setOrders] = useState<CloudOrder[]>([]);
+  const [usage, setUsage] = useState<CloudUsage | null>(null);
   const [loading, setLoading] = useState(true);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +39,14 @@ export function CloudSettings() {
       setAccount(acc);
       useCloud.getState().set(acc);
       if (acc) {
-        const [p, o] = await Promise.all([api.cloudPlans(), api.cloudOrders().catch(() => [])]);
+        const [p, o, u] = await Promise.all([
+          api.cloudPlans(),
+          api.cloudOrders().catch(() => []),
+          api.cloudUsage().catch(() => null),
+        ]);
         setPlans(p);
         setOrders(o);
+        setUsage(u);
       }
       setError(null);
     } catch (e) {
@@ -176,6 +183,8 @@ export function CloudSettings() {
           </div>
         )}
       </div>
+
+      {usage && <CloudUsagePanel usage={usage} />}
 
       <div>
         <div className="eyebrow mb-2">Plans</div>

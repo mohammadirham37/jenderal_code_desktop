@@ -135,6 +135,19 @@ payment gateway not configured or failing), `rate_limited` (429).
   "requests": 400, "duration_hours": 24, "models": ["irham-model-flash"] } ] }
 ```
 
+### `GET /api/desktop/usage`
+This month's usage of the account (month and days in the router's `JR_TZ`, WIB),
+all requests of the user (failed ones included, counted in `errors`). No cost.
+```json
+{ "month": "2026-12", "from": "2026-12-01", "to": "2026-12-11",
+  "days": [ { "date": "2026-12-01", "requests": 12, "errors": 0,
+              "tokens_in": 48210, "tokens_out": 3120 }, … ],   // every day from..to
+  "models": [ { "model": "irham-model-flash", "requests": 140,
+                "tokens_in": 512000, "tokens_out": 40100 } ],  // most used first
+  "totals": { "date": "", "requests": 140, "errors": 2,
+              "tokens_in": 512000, "tokens_out": 40100 } }
+```
+
 ### `POST /api/desktop/orders`
 ```json
 { "plan_code": "daily-400" }
@@ -192,6 +205,8 @@ Settings (super admin, secrets encrypted like provider credentials):
   account card (requests left, expiry), plans with a Buy button, the QR dialog
   (QR rendered locally from `qris`, amount, countdown, status polling, "open
   payment page" fallback), order history, sign out.
+- The account page also shows this month's usage (`cloud_usage`): totals,
+  a requests-per-day bar chart with a table view, and requests per model.
 - After sign-in the app adds or updates a provider **"JenderalCode Cloud"**
   (OpenAI-compatible, `<router>/v1`, the device token in the credential store,
   model `irham-model-flash`). Signing out deletes the credential and the

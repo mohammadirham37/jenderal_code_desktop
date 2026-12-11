@@ -224,6 +224,7 @@ fn main() {
             cloud::cloud_create_order,
             cloud::cloud_order,
             cloud::cloud_orders,
+            cloud::cloud_usage,
             cloud::cloud_open_payment,
             remote::remote_apply_settings,
             remote::remote_set_activity,

@@ -171,6 +171,46 @@ pub struct CloudOrder {
     pub qr_svg: Option<String>,
 }
 
+/// One day (or the month's totals) of `GET /api/desktop/usage`. No cost.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct CloudUsageDay {
+    #[serde(default)]
+    pub date: String,
+    #[serde(default)]
+    pub requests: i64,
+    #[serde(default)]
+    pub errors: i64,
+    #[serde(default)]
+    pub tokens_in: i64,
+    #[serde(default)]
+    pub tokens_out: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudUsageModel {
+    pub model: String,
+    #[serde(default)]
+    pub requests: i64,
+    #[serde(default)]
+    pub tokens_in: i64,
+    #[serde(default)]
+    pub tokens_out: i64,
+}
+
+/// This month's usage (router days in WIB), every day from `from` to `to`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudUsage {
+    pub month: String,
+    pub from: String,
+    pub to: String,
+    #[serde(default)]
+    pub days: Vec<CloudUsageDay>,
+    #[serde(default)]
+    pub models: Vec<CloudUsageModel>,
+    #[serde(default)]
+    pub totals: CloudUsageDay,
+}
+
 #[derive(Deserialize)]
 struct TokenResponse {
     token: String,
@@ -517,6 +557,12 @@ pub async fn cloud_order(state: State<'_, AppState>, id: String) -> CmdResult<Cl
         return Err("invalid_request: bad order id".into());
     }
     Ok(with_qr(get::<OrderResponse>(&state, &format!("/api/desktop/orders/{id}")).await?.order))
+}
+
+/// This month's usage history of the signed-in account.
+#[tauri::command]
+pub async fn cloud_usage(state: State<'_, AppState>) -> CmdResult<CloudUsage> {
+    get::<CloudUsage>(&state, "/api/desktop/usage").await
 }
 
 #[tauri::command]
