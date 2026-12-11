@@ -1,6 +1,6 @@
 [package]
 name = "jcode-tool-lsp"
-description = "Minimal LSP client that reports diagnostics after agent edits"
+description = "Minimal LSP client that reports diagnostics after agent edits and powers the code editor"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,4 +9,5 @@ license.workspace = true
 jcode-tool-terminal = { workspace = true }
 anyhow = { workspace = true }
 tokio = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }

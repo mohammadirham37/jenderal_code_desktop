@@ -20,6 +20,7 @@ jcode-provider-openai = { workspace = true }
 jcode-provider-anthropic = { workspace = true }
 jcode-provider-google = { workspace = true }
 jcode-tool-filesystem = { workspace = true }
+jcode-tool-lsp = { workspace = true }
 jcode-tool-terminal = { workspace = true }
 jcode-tool-git = { workspace = true }
 jcode-agent-runtime = { workspace = true }

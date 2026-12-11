@@ -28,6 +28,8 @@ struct DiagState {
     /// Bumped on every publish for the document.
     seq: u64,
     items: Vec<Diagnostic>,
+    /// The same diagnostics with full ranges, for the editor.
+    full: Vec<crate::editor::EditorDiagnostic>,
 }
 
 type Pending = Arc<Mutex<HashMap<i64, oneshot::Sender<Result<Value, String>>>>>;
@@ -40,6 +42,11 @@ pub struct LspClient {
     diagnostics: Arc<Mutex<HashMap<String, DiagState>>>,
     published: Arc<Notify>,
     versions: Mutex<HashMap<String, i32>>,
+    /// Hash of the text last sent per document, so the editor does not
+    /// resend an unchanged buffer.
+    sent: Mutex<HashMap<String, u64>>,
+    /// `capabilities` from the server's `initialize` answer.
+    capabilities: Mutex<Value>,
     alive: Arc<AtomicBool>,
 }
 
@@ -61,6 +68,8 @@ impl LspClient {
             diagnostics: Arc::default(),
             published: Arc::new(Notify::new()),
             versions: Mutex::default(),
+            sent: Mutex::default(),
+            capabilities: Mutex::new(Value::Null),
             alive: Arc::new(AtomicBool::new(true)),
         });
         let (writer, pending, diagnostics, published, alive) = (
@@ -110,7 +119,7 @@ impl LspClient {
     pub async fn initialize(&self, root: &Path, timeout: Duration) -> Result<()> {
         let root_uri = file_uri(root);
         let name = root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        self.request(
+        let result = self.request(
             "initialize",
             json!({
                 "processId": std::process::id(),
@@ -120,7 +129,23 @@ impl LspClient {
                 "capabilities": {
                     "textDocument": {
                         "synchronization": {"didSave": true, "dynamicRegistration": false},
-                        "publishDiagnostics": {"versionSupport": true, "relatedInformation": false}
+                        "publishDiagnostics": {"versionSupport": true, "relatedInformation": false},
+                        "completion": {
+                            "completionItem": {
+                                "snippetSupport": true,
+                                "documentationFormat": ["markdown", "plaintext"],
+                                "deprecatedSupport": true,
+                                "preselectSupport": true,
+                                "labelDetailsSupport": true,
+                                "insertReplaceSupport": false,
+                                "resolveSupport": {"properties": ["documentation", "detail", "additionalTextEdits"]}
+                            },
+                            "completionList": {"itemDefaults": ["editRange", "insertTextFormat", "data"]},
+                            "contextSupport": true
+                        },
+                        "hover": {"contentFormat": ["markdown", "plaintext"]},
+                        "definition": {"linkSupport": true},
+                        "formatting": {"dynamicRegistration": false}
                     },
                     "workspace": {"configuration": true, "workspaceFolders": true},
                     "window": {"workDoneProgress": false}
@@ -129,11 +154,18 @@ impl LspClient {
             timeout,
         )
         .await?;
+        *lock(&self.capabilities) = result.get("capabilities").cloned().unwrap_or(Value::Null);
         self.notify("initialized", json!({})).await
+    }
+
+    /// The server's capabilities (`Null` before `initialize`).
+    pub fn capabilities(&self) -> Value {
+        lock(&self.capabilities).clone()
     }
 
     /// Open the document, or send its current text if it is open already.
     async fn sync(&self, uri: &str, language_id: &str, text: &str) -> Result<()> {
+        lock(&self.sent).insert(uri.to_string(), text_hash(text));
         let version = {
             let mut versions = lock(&self.versions);
             let v = versions.entry(uri.to_string()).or_insert(0);
@@ -154,6 +186,56 @@ impl LspClient {
             .await?;
         }
         Ok(())
+    }
+
+    /// Send `text` unless it is what the server already has for the
+    /// document. Returns whether anything was sent.
+    pub async fn sync_if_changed(&self, path: &Path, language_id: &str, text: &str) -> Result<bool> {
+        if !self.is_alive() {
+            bail!("language server is not running");
+        }
+        let uri = file_uri(path);
+        if lock(&self.sent).get(&uri) == Some(&text_hash(text)) {
+            return Ok(false);
+        }
+        self.sync(&uri, language_id, text).await?;
+        Ok(true)
+    }
+
+    /// The document's latest published diagnostics and their sequence
+    /// number. When `after` is given and still current, wait (at most
+    /// `wait`) for the next publish first.
+    pub async fn editor_diagnostics(
+        &self,
+        path: &Path,
+        after: Option<u64>,
+        wait: Duration,
+    ) -> (u64, Vec<crate::editor::EditorDiagnostic>) {
+        let uri = file_uri(path);
+        let deadline = Instant::now() + wait;
+        loop {
+            let notified = self.published.notified();
+            {
+                let map = lock(&self.diagnostics);
+                let (seq, full) = map.get(&uri).map_or((0, Vec::new()), |d| (d.seq, d.full.clone()));
+                if after != Some(seq) || !self.is_alive() {
+                    return (seq, full);
+                }
+            }
+            if tokio::time::timeout_at(deadline, notified).await.is_err() {
+                let map = lock(&self.diagnostics);
+                return map.get(&uri).map_or((0, Vec::new()), |d| (d.seq, d.full.clone()));
+            }
+        }
+    }
+
+    /// A request about a document the caller has synced already.
+    pub async fn document_request(&self, method: &str, path: &Path, mut params: Value, timeout: Duration) -> Result<Value> {
+        if !self.is_alive() {
+            bail!("language server is not running");
+        }
+        params["textDocument"] = json!({"uri": file_uri(path)});
+        self.request(method, params, timeout).await
     }
 
     /// Send the document's current text and wait (at most `wait`) for the
@@ -236,6 +318,13 @@ impl LspClient {
     }
 }
 
+fn text_hash(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    h.finish()
+}
+
 /// A source location with 1-based line/column.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Location {
@@ -245,7 +334,7 @@ pub struct Location {
 }
 
 /// `Location | Location[] | LocationLink[] | null`.
-fn parse_locations(v: &Value) -> Vec<Location> {
+pub(crate) fn parse_locations(v: &Value) -> Vec<Location> {
     let one = |l: &Value| -> Option<Location> {
         let uri = l.get("uri").or_else(|| l.get("targetUri"))?.as_str()?;
         let range = l.get("range").or_else(|| l.get("targetSelectionRange")).or_else(|| l.get("targetRange"))?;
@@ -264,7 +353,7 @@ fn parse_locations(v: &Value) -> Vec<Location> {
 }
 
 /// `MarkupContent | MarkedString | MarkedString[]` as text.
-fn hover_text(v: &Value) -> Option<String> {
+pub(crate) fn hover_text(v: &Value) -> Option<String> {
     match v {
         Value::String(s) => Some(s.clone()),
         Value::Array(items) => {
@@ -315,16 +404,17 @@ async fn handle_message(
         }
         (Some("textDocument/publishDiagnostics"), None) => {
             let Some(uri) = msg.pointer("/params/uri").and_then(Value::as_str) else { return };
-            let items = msg
-                .pointer("/params/diagnostics")
-                .and_then(Value::as_array)
-                .map(|d| d.iter().filter_map(parse_diagnostic).collect())
+            let raw = msg.pointer("/params/diagnostics").and_then(Value::as_array);
+            let items = raw.map(|d| d.iter().filter_map(parse_diagnostic).collect()).unwrap_or_default();
+            let full = raw
+                .map(|d| d.iter().filter_map(crate::editor::parse_editor_diagnostic).collect())
                 .unwrap_or_default();
             {
                 let mut map = lock(diagnostics);
                 let state = map.entry(normalize_uri(uri)).or_default();
                 state.seq += 1;
                 state.items = items;
+                state.full = full;
             }
             published.notify_waiters();
         }
@@ -428,7 +518,7 @@ mod tests {
         while let Ok(Some(msg)) = read_message(&mut reader).await {
             match msg["method"].as_str() {
                 Some("initialize") => {
-                    write_message(&writer, &json!({"jsonrpc":"2.0","id":msg["id"],"result":{"capabilities":{}}}))
+                    write_message(&writer, &json!({"jsonrpc":"2.0","id":msg["id"],"result":{"capabilities":{"completionProvider":{"triggerCharacters":["."]}}}}))
                         .await
                         .unwrap();
                     write_message(&writer, &json!({"jsonrpc":"2.0","id":99,"method":"workspace/configuration","params":{"items":[{},{}]}}))
@@ -505,6 +595,30 @@ mod tests {
         assert_eq!(refs[1], Location { path: "/tmp/c.ts".into(), line: 5, column: 8 });
         let hover = client.hover(file, "typescript", "x\n", (0, 0), t).await.unwrap().unwrap();
         assert_eq!(hover, "```typescript\nconst x: number\n```\n\nA number.");
+    }
+
+    #[tokio::test]
+    async fn editor_sync_skips_unchanged_text_and_waits_for_diagnostics() {
+        let (client_io, server_io) = duplex(64 * 1024);
+        tokio::spawn(fake_server(server_io));
+        let (r, w) = tokio::io::split(client_io);
+        let client = LspClient::start(r, w);
+        client.initialize(Path::new("/tmp/proj"), Duration::from_secs(5)).await.unwrap();
+        assert_eq!(client.capabilities().pointer("/completionProvider/triggerCharacters/0"), Some(&json!(".")));
+
+        let file = Path::new("/tmp/proj/a.ts");
+        assert!(client.sync_if_changed(file, "typescript", "x\ny\n    bad\n").await.unwrap());
+        assert!(!client.sync_if_changed(file, "typescript", "x\ny\n    bad\n").await.unwrap());
+        // Wait for the publish that follows the didOpen.
+        let (seq, items) = client.editor_diagnostics(file, Some(0), Duration::from_secs(5)).await;
+        assert_eq!(seq, 1);
+        assert_eq!(items[0].range.start, crate::editor::Pos { line: 2, character: 4 });
+        // Nothing new: returns the same snapshot after the wait.
+        let (seq, _) = client.editor_diagnostics(file, Some(1), Duration::from_millis(100)).await;
+        assert_eq!(seq, 1);
+        assert!(client.sync_if_changed(file, "typescript", "fine\n").await.unwrap());
+        let (seq, items) = client.editor_diagnostics(file, Some(1), Duration::from_secs(5)).await;
+        assert_eq!((seq, items.len()), (2, 0));
     }
 
     #[test]

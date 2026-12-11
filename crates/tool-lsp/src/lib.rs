@@ -7,6 +7,8 @@
 //! `npx`. A server that fails to start is not retried for a while.
 
 mod client;
+pub mod editor;
+pub mod format;
 
 pub use client::{Diagnostic, Location, LspClient};
 
@@ -109,6 +111,8 @@ struct Server {
 #[derive(Default)]
 pub struct LspManager {
     servers: Arc<Mutex<HashMap<(PathBuf, &'static str), Server>>>,
+    /// The code editor's unsaved buffers by absolute path (see `editor`).
+    editor_docs: Mutex<HashMap<PathBuf, editor::EditorDoc>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

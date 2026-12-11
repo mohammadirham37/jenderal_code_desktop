@@ -300,6 +300,11 @@ impl AgentRuntime {
         self.mcp.shutdown();
     }
 
+    /// The language servers, shared with the code editor.
+    pub fn lsp(&self) -> &Arc<jcode_tool_lsp::LspManager> {
+        &self.lsp
+    }
+
     pub fn mcp(&self) -> &Arc<jcode_tool_mcp::McpManager> {
         &self.mcp
     }

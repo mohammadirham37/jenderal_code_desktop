@@ -2,7 +2,7 @@
  *  projects parks the open tabs (unsaved edits included), the expanded
  *  folders and language overrides, and brings back the other project's. */
 import { create } from "zustand";
-import { api } from "@/lib/ipc";
+import { api, type LspPos } from "@/lib/ipc";
 import { onWorkspaceRemoved, useApp } from "./app";
 
 export interface FileTab {
@@ -33,8 +33,13 @@ interface EditorState {
   /** Bumped by every openFile/openDiff, so layouts can reveal the editor
    *  even when the opened tab was already active. */
   revealTick: number;
+  /** Where to put the cursor once the file's editor is shown (go to
+   *  definition); taken by the editor. */
+  pendingReveal: ({ path: string } & LspPos) | null;
 
   openFile: (path: string) => Promise<void>;
+  /** Open a file with the cursor at an LSP position. */
+  openFileAt: (path: string, pos: LspPos) => Promise<void>;
   openDiff: (key: string, title: string, diff: string) => Promise<void>;
   closeTab: (key: string) => void;
   setActive: (key: string) => void;
@@ -55,6 +60,12 @@ export const useEditor = create<EditorState>((set, get) => ({
   expandedDirs: new Set<string>(),
   langOverrides: {},
   revealTick: 0,
+  pendingReveal: null,
+
+  openFileAt: async (path, pos) => {
+    set({ pendingReveal: { path, ...pos } });
+    await get().openFile(path);
+  },
 
   openFile: async (path) => {
     const key = fileKey(path);
@@ -95,6 +106,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   closeTab: (key) => {
+    const ws = currentWorkspace();
+    if (ws && key.startsWith("file:")) void api.editorLspClose(ws, key.slice(5)).catch(() => {});
     set((s) => {
       const tabs = s.tabs.filter((t) => (t.kind === "file" ? fileKey(t.path) : t.key) !== key);
       const activeKey = s.activeKey === key ? null : s.activeKey;
@@ -113,6 +126,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   save: async (path) => {
+    if (useApp.getState().settings.editor_format_on_save) await formatBeforeSave(path);
     const tab = get().tabs.find((t) => t.kind === "file" && t.path === path);
     if (!tab || tab.kind !== "file") return;
     const ws = currentWorkspace();
@@ -179,6 +193,32 @@ function keyOf(t: Tab): string {
   return t.kind === "file" ? fileKey(t.path) : t.key;
 }
 
+/** Formatters of the mounted editors by path: they format the live view
+ *  (keeping the cursor) and give up after `deadline` (ms timestamp). */
+export const editorFormatters = new Map<string, (deadline: number) => Promise<void>>();
+
+const FORMAT_ON_SAVE_WAIT = 4000;
+
+/** Format-on-save: through the open editor when there is one, else on the
+ *  stored text. Failures and slow formatters never block the save. */
+async function formatBeforeSave(path: string) {
+  const deadline = Date.now() + FORMAT_ON_SAVE_WAIT;
+  const timeout = new Promise<void>((r) => setTimeout(r, FORMAT_ON_SAVE_WAIT + 200));
+  const viewFormat = editorFormatters.get(path);
+  const work = (async () => {
+    if (viewFormat) return viewFormat(deadline);
+    const ws = currentWorkspace();
+    const tab = useEditor.getState().tabs.find((t) => t.kind === "file" && t.path === path);
+    if (!ws || !tab || tab.kind !== "file") return;
+    const res = await api.editorFormat(ws, path, tab.content, 2, true);
+    const now = useEditor.getState().tabs.find((t) => t.kind === "file" && t.path === path);
+    if (Date.now() <= deadline && now?.kind === "file" && now.content === tab.content && res.text !== tab.content) {
+      useEditor.getState().update(path, res.text);
+    }
+  })().catch(() => {});
+  await Promise.race([work, timeout]);
+}
+
 function currentWorkspace(): string | null {
   return useApp.getState().workspace?.id ?? null;
 }
@@ -213,6 +253,7 @@ useApp.subscribe((s, prev) => {
     activeKey: next?.activeKey ?? null,
     expandedDirs: next?.expandedDirs ?? new Set<string>(),
     langOverrides: next?.langOverrides ?? {},
+    pendingReveal: null,
   });
 });
 

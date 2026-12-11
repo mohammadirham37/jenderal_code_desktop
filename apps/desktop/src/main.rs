@@ -5,6 +5,7 @@ mod agent_usage;
 mod browser;
 mod cloud;
 mod commands;
+mod editor_lsp;
 mod quit;
 mod remote;
 mod remote_ops;
@@ -171,6 +172,15 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             // Workspaces
+            // Code editor intelligence
+            editor_lsp::editor_lsp_sync,
+            editor_lsp::editor_lsp_close,
+            editor_lsp::editor_lsp_complete,
+            editor_lsp::editor_lsp_resolve,
+            editor_lsp::editor_lsp_hover,
+            editor_lsp::editor_lsp_definition,
+            editor_lsp::editor_lsp_diagnostics,
+            editor_lsp::editor_format,
             commands::list_workspaces,
             commands::open_workspace,
             commands::get_active_workspace,
