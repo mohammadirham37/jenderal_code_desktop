@@ -229,9 +229,21 @@ export interface RemoteDevice {
   created_at: number;
   last_seen?: number | null;
   online: boolean;
+  /** False: the phone uses another Google account than JenderalCode Cloud here, so it is ignored. */
+  account_matches: boolean;
 }
 
-export type RemoteState = "off" | "no_relay" | "unpaired" | "connecting" | "online" | "offline" | "stopped";
+/** `signed_out`: not signed in to JenderalCode Cloud, which remote control requires
+ *  (the phone must use the same Google account). */
+export type RemoteState =
+  | "off"
+  | "no_relay"
+  | "signed_out"
+  | "unpaired"
+  | "connecting"
+  | "online"
+  | "offline"
+  | "stopped";
 
 export interface RemoteStatus {
   enabled: boolean;

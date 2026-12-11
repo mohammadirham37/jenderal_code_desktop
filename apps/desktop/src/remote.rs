@@ -54,6 +54,10 @@ pub const MOBILE_APK_URL: &str =
 
 const KEY_ACCOUNT: &str = "remote:key";
 const DEVICE_ACCOUNT: &str = "remote:device";
+const SIGN_IN_FIRST: &str = "Sign in to JenderalCode Cloud first (Settings → JenderalCode Cloud): \
+     the phone must use the same Google account.";
+const OTHER_ACCOUNT: &str = "The paired phones use another Google account than JenderalCode Cloud on this desktop. \
+     Sign in with the same account on both, or pair the phone again.";
 /// Phones get coarser deltas than the webview (mobile networks).
 const DELTA_INTERVAL: Duration = Duration::from_millis(100);
 const MAX_CONTENT_CHARS: usize = 100_000;
@@ -80,6 +84,9 @@ pub struct RemoteDevice {
     pub created_at: i64,
     pub last_seen: Option<i64>,
     pub online: bool,
+    /// False when the phone is signed in with another Google account than
+    /// JenderalCode Cloud on this desktop: it is ignored until that matches.
+    pub account_matches: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -135,6 +142,9 @@ struct Inner {
     term_attach: HashMap<String, HashSet<String>>,
     pairing_task: Option<tauri::async_runtime::JoinHandle<()>>,
     pending: Option<PendingPairing>,
+    /// Email of the JenderalCode Cloud sign-in, as of the last
+    /// (re)connect: only phones signed in with it are accepted.
+    cloud_email: Option<String>,
 }
 
 pub struct RemoteController {
@@ -324,6 +334,10 @@ impl RemoteController {
                 .into_iter()
                 .map(|p| RemoteDevice {
                     online: inner.online.contains(&p.device_id),
+                    account_matches: inner
+                        .cloud_email
+                        .as_deref()
+                        .is_some_and(|e| crate::cloud::same_email(e, &p.user_email)),
                     device_id: p.device_id,
                     name: p.name,
                     user_email: p.user_email,
@@ -374,12 +388,16 @@ impl RemoteController {
         let Some(url) = url else {
             return self.set_state("no_relay", Some("invalid relay URL".to_string()));
         };
+        let peers = self.accepted_peers().await;
+        if self.lock().cloud_email.is_none() {
+            return self.set_state("signed_out", Some(SIGN_IN_FIRST.to_string()));
+        }
         let Some(identity) = self.identity(&url).await else {
             return self.set_state("unpaired", None);
         };
-        let peers = self.db.list_remote_peers().unwrap_or_default();
         if peers.is_empty() {
-            return self.set_state("unpaired", None);
+            let others = !self.db.list_remote_peers().unwrap_or_default().is_empty();
+            return self.set_state("unpaired", others.then(|| OTHER_ACCOUNT.to_string()));
         }
         let kp = match self.keypair().await {
             Ok(k) => k,
@@ -424,15 +442,28 @@ impl RemoteController {
         inner.term_attach.clear();
     }
 
+    /// Paired phones signed in with the same Google account as JenderalCode
+    /// Cloud on this desktop (none when not signed in); also refreshes
+    /// `cloud_email` for the status.
+    async fn accepted_peers(&self) -> Vec<RemotePeer> {
+        let email = crate::cloud::signed_in_email(self.creds.as_ref()).await;
+        let peers = self.db.list_remote_peers().unwrap_or_default();
+        let accepted = match email.as_deref() {
+            Some(e) => peers.into_iter().filter(|p| crate::cloud::same_email(e, &p.user_email)).collect(),
+            None => Vec::new(),
+        };
+        self.lock().cloud_email = email;
+        accepted
+    }
+
     /// Rebuild the peer book from the DB (after adding or removing a phone)
     /// without dropping the connection.
     async fn reload_peers(&self) {
         let Ok(url) = jcode_remote::relay::normalize_relay_url(RELAY_URL) else { return };
         let (Some(identity), Ok(kp)) = (self.identity(&url).await, self.keypair().await) else { return };
         let pairs: Vec<(String, String)> = self
-            .db
-            .list_remote_peers()
-            .unwrap_or_default()
+            .accepted_peers()
+            .await
             .into_iter()
             .map(|p| (p.device_id, p.public_key))
             .collect();
@@ -946,6 +977,9 @@ impl RemoteController {
         if !s.remote_enabled {
             return Err("turn on remote control first".into());
         }
+        let Some(cloud_email) = crate::cloud::signed_in_email(self.creds.as_ref()).await else {
+            return Err(SIGN_IN_FIRST.into());
+        };
         let api = self.relay()?;
         self.cancel_pairing_inner();
         let kp = self.keypair().await.map_err(|e| format!("{e:#}"))?;
@@ -964,6 +998,33 @@ impl RemoteController {
         let task = tauri::async_runtime::spawn(async move {
             let outcome = api.wait_pairing(&created.pairing_id, &created.wait_secret).await;
             let ev = match outcome {
+                Ok(PairingOutcome::Approved {
+                    device_id,
+                    device_token,
+                    mobile_device_id,
+                    user_email,
+                    ..
+                }) if !crate::cloud::same_email(&cloud_email, &user_email) => {
+                    // Another Google account on the phone: undo on the relay
+                    // (a desktop registered by this pairing removes itself).
+                    let token = match &device_token {
+                        Some(t) => Some(t.clone()),
+                        None => me.identity(api.base()).await.map(|i| i.device_token),
+                    };
+                    if let Some(token) = token {
+                        let _ = api.delete_peer(&token, &mobile_device_id).await;
+                        if device_token.is_some() {
+                            let _ = api.delete_device(&token, &device_id).await;
+                        }
+                    }
+                    PairingEvent::error(
+                        &created.pairing_id,
+                        format!(
+                            "The phone is signed in as {user_email}, but JenderalCode is signed in as {cloud_email}. \
+                             Sign in with the same Google account on both."
+                        ),
+                    )
+                }
                 Ok(PairingOutcome::Approved {
                     device_id,
                     device_token,

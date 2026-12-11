@@ -8,10 +8,12 @@ import { useApp } from "@/stores/app";
 import { useRemote } from "@/stores/remote";
 import { Button, Spinner, Toggle, inputClass } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
+import { openCloudSettings } from "@/lib/cloud";
 
 const STATE_LABEL: Record<RemoteState, string> = {
   off: "Off",
   no_relay: "No relay set",
+  signed_out: "Sign in to JenderalCode Cloud",
   unpaired: "No phone paired",
   connecting: "Connecting…",
   online: "Connected to the relay",
@@ -123,7 +125,7 @@ export function RemoteSettings() {
     }
   };
 
-  const canPair = settings.remote_enabled && state !== "no_relay";
+  const canPair = settings.remote_enabled && state !== "no_relay" && state !== "signed_out";
 
   return (
     <div className="space-y-3 text-xs">
@@ -164,7 +166,15 @@ export function RemoteSettings() {
           {busy && !pairing ? <Spinner className="h-3 w-3" /> : <QrCode size={12} />} Pair a phone
         </Button>
         {!settings.remote_enabled && <span className="text-[12px] text-neutral-500">Turn remote control on to pair.</span>}
+        {settings.remote_enabled && state === "signed_out" && (
+          <Button size="sm" onClick={openCloudSettings}>
+            Sign in to JenderalCode Cloud
+          </Button>
+        )}
       </div>
+      <p className="text-[12px] text-neutral-500">
+        The phone must be signed in with the same Google account as JenderalCode Cloud on this desktop.
+      </p>
 
       {devices.length > 0 && (
         <ul className="divide-y divide-neutral-200 rounded-[5px] border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
@@ -179,6 +189,11 @@ export function RemoteSettings() {
                 <div className="truncate font-mono text-[11px] text-neutral-500">
                   {d.user_email} · {d.online ? "online" : `last seen ${formatWhen(d.last_seen)}`}
                 </div>
+                {!d.account_matches && state !== "signed_out" && (
+                  <div className="text-[11px] text-amber-600 dark:text-amber-500">
+                    Another Google account than JenderalCode Cloud: ignored
+                  </div>
+                )}
               </div>
               <Button size="sm" variant="ghost" title="Remove this phone" onClick={() => void revoke(d.device_id, d.name)}>
                 <Trash2 size={12} />

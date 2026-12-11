@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use base64::Engine;
 use jcode_common::{ProviderConfig, ProviderKind};
-use jcode_provider_core::CredentialStore as _;
+use jcode_provider_core::CredentialStore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::State;
@@ -24,6 +24,37 @@ pub const CLOUD_URL: &str = "https://chat.jenderalpanel.com";
 pub const CLOUD_PROVIDER_ID: &str = "jenderalcode-cloud";
 const CLOUD_PROVIDER_NAME: &str = "JenderalCode Cloud";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
+/// Credential-store entry holding the signed-in Google email. Remote control
+/// only accepts phones signed in with this same email.
+pub const CLOUD_EMAIL_ACCOUNT: &str = "cloud:email";
+
+/// The email of the signed-in JenderalCode Cloud account, if any.
+pub async fn signed_in_email<C: CredentialStore + ?Sized>(creds: &C) -> Option<String> {
+    creds.get(CLOUD_EMAIL_ACCOUNT).await.ok().flatten().filter(|e| !e.trim().is_empty())
+}
+
+/// Whether two Google emails are the same account (case-insensitive).
+pub fn same_email(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
+}
+
+/// Store (or clear) the signed-in email; when it changed, remote control
+/// re-checks which paired phones it accepts.
+async fn set_signed_in_email(state: &AppState, email: Option<&str>) {
+    let old = signed_in_email(state.creds.as_ref()).await;
+    if old.as_deref().map(str::to_lowercase) == email.map(str::to_lowercase) {
+        return;
+    }
+    match email {
+        Some(e) => {
+            let _ = state.creds.set(CLOUD_EMAIL_ACCOUNT, e.trim()).await;
+        }
+        None => {
+            let _ = state.creds.delete(CLOUD_EMAIL_ACCOUNT).await;
+        }
+    }
+    state.remote.apply_settings().await;
+}
 
 type CmdResult<T> = Result<T, String>;
 
@@ -345,6 +376,7 @@ pub async fn cloud_sign_in(state: State<'_, AppState>) -> CmdResult<CloudAccount
     .await;
 
     install_provider(&state, &tr.token).await?;
+    set_signed_in_email(&state, Some(&tr.account.user.email)).await;
     Ok(tr.account)
 }
 
@@ -396,6 +428,7 @@ async fn install_provider(state: &AppState, token: &str) -> CmdResult<()> {
 /// sessions that used it keep their model and work again after sign-in.
 async fn forget_local(state: &AppState) -> CmdResult<()> {
     let _ = state.creds.delete(&cred_ref()).await;
+    set_signed_in_email(state, None).await;
     if let Some(mut p) = state.db.get_provider(CLOUD_PROVIDER_ID).map_err(|e| e.to_string())? {
         p.credential_ref = None;
         p.enabled = false;
@@ -430,7 +463,10 @@ pub async fn cloud_account(state: State<'_, AppState>) -> CmdResult<Option<Cloud
         return Ok(None);
     }
     match get::<CloudAccount>(&state, "/api/desktop/account").await {
-        Ok(a) => Ok(Some(a)),
+        Ok(a) => {
+            set_signed_in_email(&state, Some(&a.user.email)).await;
+            Ok(Some(a))
+        }
         Err(e) if e.starts_with("unauthorized") => {
             forget_local(&state).await?;
             Ok(None)
@@ -498,6 +534,12 @@ pub async fn cloud_open_payment(state: State<'_, AppState>, id: String) -> CmdRe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn same_email_ignores_case_and_spaces() {
+        assert!(same_email("Mhs@Unsoed.ac.id", " mhs@unsoed.ac.id"));
+        assert!(!same_email("a@gmail.com", "b@gmail.com"));
+    }
 
     #[test]
     fn pkce_matches_rfc7636_example() {

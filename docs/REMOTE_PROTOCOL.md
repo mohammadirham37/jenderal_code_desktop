@@ -39,6 +39,13 @@ alamat ini secara tetap (tidak bisa diubah user).
   `SHA-256(token)`. Header: `Authorization: Bearer <device_token>`.
 - Satu desktop dimiliki satu akun user. Satu mobile = satu login Google di
   satu ponsel.
+- Desktop hanya menerima ponsel yang login dengan email Google yang sama
+  dengan login JenderalCode Cloud di desktop itu (`cloud:email` di
+  credential store). Tanpa login Cloud, remote control berstatus
+  `signed_out` dan pairing ditolak. Pairing dari ponsel dengan email lain
+  dibatalkan di relay (`DELETE /v1/peers/...`, dan `DELETE /v1/devices/...`
+  bila desktop baru terdaftar oleh pairing itu); ponsel yang sudah
+  berpasangan dengan email lain diabaikan (`account_matches: false`).
 
 ## 3. Kriptografi
 
