@@ -55,7 +55,14 @@ export const useProviders = create<ProvidersState>((set, get) => ({
         api.listModels(),
         api.providerPresets(),
       ]);
-      set({ providers, models, presets });
+      // The built-in Mock provider stays in the DB for tests and offline demos
+      // but is not offered to users; JenderalCode Cloud takes its place.
+      const mock = new Set(providers.filter((p) => p.kind === "mock").map((p) => p.id));
+      set({
+        providers: providers.filter((p) => !mock.has(p.id)),
+        models: models.filter((m) => !mock.has(m.provider_id)),
+        presets,
+      });
     } finally {
       set({ loading: false });
     }

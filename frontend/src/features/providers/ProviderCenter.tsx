@@ -25,6 +25,8 @@ import {
 } from "@/components/ui";
 import type { ModelInfo, ProviderConfig, ProviderKind } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
+import { CLOUD_PROVIDER_ID } from "@/lib/cloud";
+import { CloudProviderCard } from "./CloudProviderCard";
 
 const KIND_LABEL: Record<ProviderKind, string> = {
   openai_compatible: "OpenAI-compatible",
@@ -59,6 +61,8 @@ const emptyDraft = (): Draft => ({
 
 export function ProviderCenter() {
   const store = useProviders();
+  // JenderalCode Cloud has its own card above (managed by the backend: no Edit/Delete).
+  const ownProviders = store.providers.filter((p) => p.id !== CLOUD_PROVIDER_ID);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [customModel, setCustomModel] = useState("");
@@ -112,16 +116,19 @@ export function ProviderCenter() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {store.providers.length === 0 && (
+        <div className="md:max-w-[calc(50%-6px)]">
+          <CloudProviderCard />
+        </div>
+        {ownProviders.length === 0 && (
           <EmptyState
             icon={<Cloud size={30} />}
-            title="No providers configured"
-            hint="Add OpenAI, Anthropic, Google Gemini, a local runtime, or any OpenAI-compatible endpoint. The built-in Mock provider appears automatically for offline demos."
+            title="No providers of your own"
+            hint="Or use your own key: add OpenAI, Anthropic, Google Gemini, a local runtime, or any OpenAI-compatible endpoint."
           />
         )}
 
         <div className="grid gap-3 md:grid-cols-2">
-          {store.providers.map((p) => {
+          {ownProviders.map((p) => {
             const models = store.models.filter((m) => m.provider_id === p.id);
             const test = store.testResults[p.id];
             return (
@@ -314,7 +321,6 @@ export function ProviderCenter() {
                 <option value="openai_compatible">OpenAI-compatible</option>
                 <option value="anthropic">Anthropic</option>
                 <option value="google">Google Gemini</option>
-                <option value="mock">Mock</option>
               </select>
             </Field>
             {editing.kind !== "mock" && (

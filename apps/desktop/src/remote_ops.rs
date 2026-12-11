@@ -114,7 +114,12 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
         }),
         "models.list" => (|| {
             let providers: Vec<ProviderConfig> =
-                db.list_providers().map_err(internal)?.into_iter().filter(|p| p.enabled).collect();
+                // Mock stays for tests and is hidden like in the desktop's pickers.
+                db.list_providers()
+                    .map_err(internal)?
+                    .into_iter()
+                    .filter(|p| p.enabled && p.kind != jcode_common::ProviderKind::Mock)
+                    .collect();
             let ids: std::collections::HashSet<&str> = providers.iter().map(|p| p.id.as_str()).collect();
             let models: Vec<ModelInfo> = db
                 .list_models(None)

@@ -46,7 +46,16 @@ import { TodoDock, ToolRunCard } from "./ToolRunCard";
 import { ApprovalCard } from "./ApprovalCard";
 import { ContextMeter } from "./ContextMeter";
 import { confirmAction } from "@/lib/confirm";
-import { DEVICE_CONFLICT_TEXT, forgetRevokedCloudToken, isDeviceConflict, openCloudSettings } from "@/lib/cloud";
+import {
+  CLOUD_DEFAULT_MODEL,
+  CLOUD_PROVIDER_ID,
+  DEVICE_CONFLICT_TEXT,
+  forgetRevokedCloudToken,
+  isDeviceConflict,
+  openCloudSettings,
+  signInToCloud,
+} from "@/lib/cloud";
+import { GoogleMark } from "@/components/GoogleMark";
 import { ADD_TO_CHAT_EVENT, usePathDrop, type DraggedPath } from "@/lib/pathDrag";
 
 export type ChatVariant = "side" | "full";
@@ -902,9 +911,28 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
         </button>
         {menu === "model" && (
           <Menu up wide onClose={() => setMenu(null)}>
+            {!enabledProviders.some((p) => p.id === CLOUD_PROVIDER_ID) && (
+              <button
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12px] hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                onClick={async () => {
+                  setMenu(null);
+                  try {
+                    await signInToCloud();
+                  } catch (e) {
+                    if (String(e) !== "cancelled") useChat.setState({ lastError: String(e) });
+                  }
+                }}
+              >
+                <GoogleMark />
+                <span>
+                  <span className="block font-medium">Sign in with Google</span>
+                  <span className="block text-[11px] text-neutral-500">Use {CLOUD_DEFAULT_MODEL} without an API key</span>
+                </span>
+              </button>
+            )}
             {enabledProviders.length === 0 && (
               <div className="px-3 py-2 text-[12px] text-neutral-500">
-                No enabled providers. Configure one in Provider Center.
+                Or add your own API key in Provider Center.
               </div>
             )}
             {enabledProviders.map((p) => (

@@ -171,9 +171,9 @@ export function Welcome() {
           )}
 
           <div className="mt-auto pt-10 font-mono text-[11.5px] leading-relaxed text-neutral-500">
-            <Kbd>⌘K</Kbd> command palette &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> zoom &nbsp;·&nbsp; the built-in{" "}
-            <span className="text-neutral-700 dark:text-neutral-300">Mock</span> provider runs the full agent loop without
-            an API key.
+            <Kbd>⌘K</Kbd> command palette &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> zoom &nbsp;·&nbsp; sign in with Google in
+            Provider Center to chat with{" "}
+            <span className="text-neutral-700 dark:text-neutral-300">irham-model-flash</span> without an API key.
           </div>
         </section>
       </div>
