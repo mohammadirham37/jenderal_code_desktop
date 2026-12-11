@@ -31,6 +31,7 @@ import { useApp } from "@/stores/app";
 import { languageOf } from "@/lib/format";
 import { DiffView } from "@/features/diff/DiffView";
 import { EmptyState } from "@/components/ui";
+import { snippetExtension } from "./snippets";
 
 function keyOf(t: Tab): string {
   return t.kind === "file" ? `file:${t.path}` : t.key;
@@ -138,7 +139,7 @@ export function EditorPane() {
 
   const extensions = useMemo(
     () => [
-      ...(activeLang ? langExtension(activeLang) : []),
+      ...(activeLang ? [...langExtension(activeLang), snippetExtension(activeLang)] : []),
       viewTheme,
       ...(wordWrap ? [EditorView.lineWrapping] : []),
     ],
