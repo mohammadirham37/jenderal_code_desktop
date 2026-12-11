@@ -443,6 +443,11 @@ export const useChat = create<ChatState>((set, get) => ({
         x.id === id ? { ...x, agent_profile_id: profileId } : x,
       ),
     }));
+    // A profile may pin a default model (Agent Studio): switch to it.
+    const profile = get().profiles.find((p) => p.id === profileId);
+    if (profile?.provider_id && profile.model_id) {
+      await get().setModel(profile.provider_id, profile.model_id).catch(() => {});
+    }
   },
 
   setPolicy: async (mode) => {

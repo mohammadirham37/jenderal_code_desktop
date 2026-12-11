@@ -71,11 +71,15 @@ function ProjectList() {
     if (isOpen) await useApp.getState().closeWorkspace();
     await useApp.getState().removeRecent(w.id);
   };
-  // By name, so the list stays put when a project is opened.
-  const projects = useMemo(
-    () => [...recent].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })),
-    [recent],
-  );
+  const [query, setQuery] = useState("");
+  // By name, so the list stays put when a project is opened; the search box
+  // filters by name or folder.
+  const projects = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return [...recent]
+      .filter((w) => !q || w.name.toLowerCase().includes(q) || w.root_path.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+  }, [recent, query]);
 
   const open = async (w: WorkspaceInfo) => {
     if (w.id === workspace?.id || switching) return;
@@ -95,8 +99,36 @@ function ProjectList() {
           <FolderPlus size={13} />
         </IconButton>
       </div>
+      {recent.length > 0 && (
+        <div className="relative mx-3 mb-1.5">
+          <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setQuery("");
+              if (e.key === "Enter" && projects.length > 0) void open(projects[0]);
+            }}
+            placeholder="Search projects…"
+            aria-label="Search projects"
+            className="h-7 w-full rounded-[5px] border border-neutral-200 bg-transparent pl-7 pr-6 text-[12px] outline-none placeholder:text-neutral-500 focus:border-accent-500 dark:border-neutral-800"
+          />
+          {query && (
+            <button
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+              title="Clear"
+              onClick={() => setQuery("")}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
-        {projects.length === 0 && <div className="px-2 py-6 text-center text-[12px] text-neutral-500">No projects yet</div>}
+        {recent.length === 0 && <div className="px-2 py-6 text-center text-[12px] text-neutral-500">No projects yet</div>}
+        {recent.length > 0 && projects.length === 0 && (
+          <div className="px-2 py-6 text-center text-[12px] text-neutral-500">No project matches “{query}”</div>
+        )}
         {projects.map((w) => {
           const active = w.id === workspace?.id;
           const act = activityOf(w.id);

@@ -422,7 +422,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
     [chat.messages, chat.toolRuns, chat.approvals],
   );
   const empty = timeline.length === 0 && !chat.hasStreaming;
-  const column = full ? "mx-auto w-full max-w-4xl 2xl:max-w-5xl" : "";
+  const column = full ? "mx-auto w-full max-w-6xl 2xl:max-w-7xl" : "";
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white dark:bg-neutral-950">
@@ -1046,7 +1046,7 @@ function EmptyChat({
   disabled: boolean;
 }) {
   return (
-    <div className={`stagger ${full ? "mt-[10vh] max-w-xl" : "mt-8"}`}>
+    <div className={`stagger ${full ? "mt-[10vh] max-w-3xl" : "mt-8"}`}>
       <div style={{ "--i": 0 } as React.CSSProperties} className="eyebrow mb-2 flex items-center gap-2">
         <span className="h-1.5 w-1.5 bg-accent-500" /> Briefing
       </div>
@@ -1056,7 +1056,7 @@ function EmptyChat({
       >
         What's the objective?
       </div>
-      <div style={{ "--i": 2 } as React.CSSProperties} className="mt-2 max-w-md text-xs leading-relaxed text-neutral-500">
+      <div style={{ "--i": 2 } as React.CSSProperties} className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">
         The agent reads, searches and edits files in this project and runs commands. Anything risky goes through your
         permission policy first.
       </div>

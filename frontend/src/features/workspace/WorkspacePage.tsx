@@ -1,6 +1,7 @@
 /** Workspace shell: title bar with the Code/Chat layout switch, then either
  *  the IDE layout (explorer | editor + bottom panel | chat with agent-CLI
  *  tabs) or the chat-first layout. */
+import { CloudBadge } from "@/components/CloudBadge";
 import { RemoteBadge } from "@/components/RemoteBadge";
 import { useState } from "react";
 import { Code2, GitBranch, Globe, MessagesSquare, PanelBottom, PanelBottomClose, Terminal as TerminalIcon } from "lucide-react";
@@ -33,6 +34,7 @@ export function WorkspacePage() {
         )}
         <div className="ml-auto flex items-center gap-2">
           <RemoteBadge />
+          <CloudBadge />
           <UpdateButton />
           <LayoutSwitch />
         </div>
