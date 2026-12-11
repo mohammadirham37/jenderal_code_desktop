@@ -32,6 +32,17 @@ Both repositories are public: no secrets, hosts or keys in either.
   100 requests of `irham-model-flash` (router setting
   `cloud_free_daily_requests`, `0` turns it off), with a hidden cost cap in the
   same ratio as the paid plan. It is listed in `passes` like any other pass.
+  Unsoed emails (`@unsoed.ac.id`, `@mhs.unsoed.ac.id`) get 400 by default
+  (`cloud_free_daily_requests_unsoed`).
+- **One device at a time (free tier)**: when an account without a usable paid
+  pass sends an inference request from one device token while another of its
+  device tokens was active in the last 2 minutes (a request started or
+  finished), the later device is signed out: its token is revoked and the
+  request gets HTTP 401 `{"error":{"type":"authentication_error","code":
+  "device_conflict","message":"…"}}` with a warning not to share the account.
+  The device already working is not interrupted. Unsoed emails and accounts
+  with a paid pass are exempt. The desktop shows the warning in chat, forgets
+  the token and offers "Sign in again".
 - **Order**: one payment attempt for a plan (SumoPod QRIS). Paying it creates a pass.
 - **Pass**: `requests_total`, `requests_used`, `cost_cap_usd`, `cost_used_usd`,
   `models`, `starts_at`, `expires_at`. Passes stack: a request draws from the

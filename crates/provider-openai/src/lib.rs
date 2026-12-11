@@ -362,6 +362,11 @@ where
 pub fn extract_api_error(body: &str, status: u16, ctx: &str) -> anyhow::Error {
     if let Ok(v) = serde_json::from_str::<Value>(body) {
         if let Some(msg) = v["error"]["message"].as_str() {
+            // A string code (e.g. the JenderalCode router's `no_active_pass`,
+            // `device_conflict`) is kept: the chat matches on it.
+            if let Some(code) = v["error"]["code"].as_str().filter(|c| !c.is_empty()) {
+                return anyhow!("provider error ({status} {code}) while calling {ctx}: {msg}");
+            }
             let code = v["error"]["code"].as_i64().unwrap_or(status as i64);
             return anyhow!("provider error ({code}) while calling {ctx}: {msg}");
         }
@@ -382,6 +387,18 @@ fn truncate(s: &str, max: usize) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn api_error_keeps_string_codes() {
+        let e = extract_api_error(
+            r#"{"error":{"message":"dikeluarkan","type":"authentication_error","code":"device_conflict"}}"#,
+            401,
+            "chat completions",
+        );
+        assert_eq!(e.to_string(), "provider error (401 device_conflict) while calling chat completions: dikeluarkan");
+        let e = extract_api_error(r#"{"error":{"message":"m","code":429}}"#, 429, "x");
+        assert_eq!(e.to_string(), "provider error (429) while calling x: m");
+    }
 
     #[test]
     fn user_images_become_image_url_parts() {
