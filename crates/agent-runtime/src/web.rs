@@ -2,6 +2,15 @@
 //! readable text. `web_search`: keyless search through DuckDuckGo's HTML
 //! endpoint. Permission (approval, http(s) only) is handled by the policy
 //! engine before these run.
+//!
+//! `web_fetch` follows redirects itself and checks every hop before
+//! connecting (`check_destination`): link-local / cloud metadata,
+//! unspecified and multicast addresses are never reached; loopback and
+//! private ones only when the approved URL names that host itself (e.g.
+//! `http://localhost:5173`), so neither a redirect from a public host nor
+//! a public name resolving to a local address (DNS rebinding) gets there.
+//! The request connects to the checked addresses (no second lookup, no
+//! proxy).
 
 use anyhow::{bail, Context, Result};
 use futures::StreamExt;
@@ -19,16 +28,48 @@ pub struct Fetched {
     pub bytes: usize,
 }
 
+/// Redirects followed by `web_fetch`; each hop is checked like the first.
+const MAX_REDIRECTS: usize = 5;
+
 pub async fn fetch(url: &str, raw: bool) -> Result<Fetched> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         bail!("only http(s) URLs can be fetched");
     }
-    let client = reqwest::Client::builder()
-        .timeout(TIMEOUT)
-        .redirect(reqwest::redirect::Policy::limited(5))
-        .user_agent("Mozilla/5.0 (compatible; JenderalCode)")
-        .build()?;
-    let resp = client.get(url).send().await.context("request failed")?;
+    let approved = reqwest::Url::parse(url).context("invalid URL")?;
+    let mut current = approved.clone();
+    let mut redirects = 0;
+    let resp = loop {
+        let addrs = vet_destination(&current, &approved).await?;
+        let host = current.host_str().unwrap_or_default().to_string();
+        let mut builder = reqwest::Client::builder()
+            .timeout(TIMEOUT)
+            // Every hop is checked here, so the client follows none itself.
+            .redirect(reqwest::redirect::Policy::none())
+            // A proxy would resolve the host itself, bypassing the check.
+            .no_proxy()
+            .user_agent("Mozilla/5.0 (compatible; JenderalCode)");
+        if host_ip(&current).is_none() {
+            // Connect to exactly the addresses that were checked (no
+            // second lookup that could answer differently).
+            builder = builder.resolve_to_addrs(&host, &addrs);
+        }
+        let resp = builder.build()?.get(current.clone()).send().await.context("request failed")?;
+        if !resp.status().is_redirection() {
+            break resp;
+        }
+        let Some(location) = resp.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()) else {
+            break resp;
+        };
+        if redirects == MAX_REDIRECTS {
+            bail!("too many redirects (more than {MAX_REDIRECTS}) from {approved}");
+        }
+        let next = current.join(location).with_context(|| format!("invalid redirect from {current}"))?;
+        if !matches!(next.scheme(), "http" | "https") {
+            bail!("refused: {current} redirects to a non-http(s) URL");
+        }
+        redirects += 1;
+        current = next;
+    };
     let status = resp.status();
     let final_url = resp.url().to_string();
     let content_type = resp
@@ -61,6 +102,180 @@ pub async fn fetch(url: &str, raw: bool) -> Result<Fetched> {
     let is_html = content_type.contains("html") || (content_type.is_empty() && body.trim_start().starts_with('<'));
     let text = if is_html && !raw { html_to_text(&body) } else { body };
     Ok(Fetched { final_url, content_type, text, bytes })
+}
+
+/// How a destination address may be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AddrClass {
+    Public,
+    /// Loopback, private (RFC 1918, fc00::/7) or CGNAT (100.64/10): only
+    /// when the approved URL names that host itself.
+    Local { loopback: bool },
+    /// Link-local (incl. cloud metadata), unspecified, multicast,
+    /// broadcast or reserved: never.
+    Forbidden(&'static str),
+}
+
+/// Cloud metadata services by name (their addresses are link-local or
+/// listed in `classify_ip`).
+const METADATA_HOSTS: &[&str] = &[
+    "metadata",
+    "metadata.google.internal",
+    "metadata.goog",
+    "metadata.azure.internal",
+    "instance-data",
+    "instance-data.ec2.internal",
+    "metadata.tencentyun.com",
+    "100.100.100.200",
+];
+
+fn classify_ip(ip: std::net::IpAddr) -> AddrClass {
+    use std::net::{IpAddr, Ipv4Addr};
+    match ip {
+        IpAddr::V4(v4) => classify_v4(v4),
+        IpAddr::V6(v6) => {
+            // IPv4 inside IPv6 (mapped, compatible, NAT64) is judged as IPv4.
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return classify_v4(v4);
+            }
+            let seg = v6.segments();
+            if seg[0] == 0x64 && seg[1] == 0xff9b && seg[2..6] == [0, 0, 0, 0] {
+                return classify_v4(Ipv4Addr::new((seg[6] >> 8) as u8, seg[6] as u8, (seg[7] >> 8) as u8, seg[7] as u8));
+            }
+            if v6.is_loopback() {
+                return AddrClass::Local { loopback: true };
+            }
+            if v6.is_unspecified() {
+                return AddrClass::Forbidden("an unspecified address");
+            }
+            if seg[0..6] == [0, 0, 0, 0, 0, 0] {
+                // Deprecated IPv4-compatible form (::a.b.c.d).
+                return classify_v4(Ipv4Addr::new((seg[6] >> 8) as u8, seg[6] as u8, (seg[7] >> 8) as u8, seg[7] as u8));
+            }
+            if v6.is_multicast() {
+                return AddrClass::Forbidden("a multicast address");
+            }
+            if seg[0] & 0xffc0 == 0xfe80 {
+                return AddrClass::Forbidden("a link-local address");
+            }
+            // AWS's IPv6 metadata endpoint (inside fc00::/7).
+            if seg == [0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254] {
+                return AddrClass::Forbidden("a cloud metadata address");
+            }
+            if seg[0] & 0xfe00 == 0xfc00 {
+                return AddrClass::Local { loopback: false };
+            }
+            AddrClass::Public
+        }
+    }
+}
+
+fn classify_v4(ip: std::net::Ipv4Addr) -> AddrClass {
+    let o = ip.octets();
+    if o == [169, 254, 169, 254] || o == [100, 100, 100, 200] {
+        return AddrClass::Forbidden("a cloud metadata address");
+    }
+    if ip.is_link_local() {
+        return AddrClass::Forbidden("a link-local address");
+    }
+    if o[0] == 0 {
+        return AddrClass::Forbidden("an unspecified address");
+    }
+    if ip.is_multicast() || ip.is_broadcast() || o[0] >= 240 {
+        return AddrClass::Forbidden("a multicast or reserved address");
+    }
+    if ip.is_loopback() {
+        return AddrClass::Local { loopback: true };
+    }
+    if ip.is_private() || (o[0] == 100 && (o[1] & 0xc0) == 64) {
+        return AddrClass::Local { loopback: false };
+    }
+    AddrClass::Public
+}
+
+/// The URL's host when it is an IP address literal.
+fn host_ip(url: &reqwest::Url) -> Option<std::net::IpAddr> {
+    let host = url.host_str()?;
+    host.trim_start_matches('[').trim_end_matches(']').parse().ok()
+}
+
+/// `localhost` and its subdomains, which resolve to loopback by definition.
+fn is_localhost_name(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    host == "localhost" || host.ends_with(".localhost")
+}
+
+/// Whether `url` names a local host itself (`localhost`, or a loopback /
+/// private address literal) rather than a name that happens to resolve
+/// to one.
+fn names_local_host(url: &reqwest::Url) -> Option<bool> {
+    if is_localhost_name(url.host_str()?) {
+        return Some(true);
+    }
+    match classify_ip(host_ip(url)?) {
+        AddrClass::Local { loopback } => Some(loopback),
+        _ => None,
+    }
+}
+
+/// Check the addresses `url` resolves to. `approved` is the URL the user
+/// (or a grant) allowed: local addresses are only reachable when it names
+/// that local host itself, and a redirect may only stay on it (or, for a
+/// loopback URL, move to another loopback name).
+fn check_destination(url: &reqwest::Url, approved: &reqwest::Url, addrs: &[std::net::IpAddr]) -> Result<()> {
+    let host = url.host_str().unwrap_or_default();
+    if METADATA_HOSTS.contains(&host.trim_end_matches('.').to_ascii_lowercase().as_str()) {
+        bail!("refused: {host} is a cloud metadata service");
+    }
+    if addrs.is_empty() {
+        bail!("could not resolve {host}");
+    }
+    let approved_local = names_local_host(approved);
+    let same_host = url.host_str() == approved.host_str();
+    for ip in addrs {
+        match classify_ip(*ip) {
+            AddrClass::Public => {}
+            AddrClass::Forbidden(what) => bail!("refused: {host} is {what} ({ip}); web_fetch never reaches it"),
+            AddrClass::Local { loopback } => {
+                let allowed = match approved_local {
+                    Some(_) if same_host => names_local_host(url).is_some(),
+                    // A loopback URL may redirect to another loopback name.
+                    Some(true) => loopback && names_local_host(url) == Some(true),
+                    _ => false,
+                };
+                if !allowed {
+                    if same_host {
+                        bail!(
+                            "refused: {host} resolves to a local or private address ({ip}); web_fetch reaches local \
+                             addresses only through a URL that names them directly, e.g. http://localhost:5173"
+                        );
+                    }
+                    bail!("refused: redirect from {approved} to {url}, a local or private address ({ip})");
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Resolve `url`'s host once and check every address (see
+/// `check_destination`); the request then connects to exactly these.
+async fn vet_destination(url: &reqwest::Url, approved: &reqwest::Url) -> Result<Vec<std::net::SocketAddr>> {
+    let host = url.host_str().context("the URL has no host")?;
+    let port = url.port_or_known_default().unwrap_or(80);
+    if METADATA_HOSTS.contains(&host.trim_end_matches('.').to_ascii_lowercase().as_str()) {
+        bail!("refused: {host} is a cloud metadata service");
+    }
+    let addrs: Vec<std::net::SocketAddr> = match host_ip(url) {
+        Some(ip) => vec![std::net::SocketAddr::new(ip, port)],
+        None => tokio::net::lookup_host((host, port))
+            .await
+            .with_context(|| format!("could not resolve {host}"))?
+            .collect(),
+    };
+    let ips: Vec<std::net::IpAddr> = addrs.iter().map(|a| a.ip()).collect();
+    check_destination(url, approved, &ips)?;
+    Ok(addrs)
 }
 
 fn re(cell: &'static OnceLock<Regex>, pattern: &str) -> &'static Regex {
@@ -394,5 +609,112 @@ mod tests {
     #[tokio::test]
     async fn rejects_non_http_urls() {
         assert!(fetch("file:///etc/passwd", false).await.is_err());
+    }
+
+    fn url(s: &str) -> reqwest::Url {
+        reqwest::Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn addresses_are_classified() {
+        let c = |s: &str| classify_ip(s.parse().unwrap());
+        for public in ["93.184.216.34", "8.8.8.8", "2606:4700::1111", "100.128.0.1", "172.32.0.1"] {
+            assert_eq!(c(public), AddrClass::Public, "{public}");
+        }
+        for lo in ["127.0.0.1", "127.9.9.9", "::1", "::ffff:127.0.0.1"] {
+            assert_eq!(c(lo), AddrClass::Local { loopback: true }, "{lo}");
+        }
+        for private in ["10.0.0.1", "172.16.5.4", "192.168.1.1", "100.64.0.1", "100.127.255.254", "fd12::1", "fc00::5"] {
+            assert_eq!(c(private), AddrClass::Local { loopback: false }, "{private}");
+        }
+        for never in [
+            "169.254.169.254", "169.254.1.1", "100.100.100.200", "fe80::1", "fd00:ec2::254", "::ffff:169.254.169.254",
+            "64:ff9b::a9fe:a9fe", "0.0.0.0", "::", "224.0.0.1", "255.255.255.255", "ff02::1", "240.0.0.1",
+        ] {
+            assert!(matches!(c(never), AddrClass::Forbidden(_)), "{never}");
+        }
+    }
+
+    #[test]
+    fn local_addresses_need_a_url_that_names_them() {
+        let ip = |s: &str| -> std::net::IpAddr { s.parse().unwrap() };
+        let ok = |u: &str, approved: &str, a: &[&str]| {
+            check_destination(&url(u), &url(approved), &a.iter().map(|s| ip(s)).collect::<Vec<_>>())
+        };
+        // The agent fetching a local dev server on purpose.
+        assert!(ok("http://localhost:5173/", "http://localhost:5173/", &["127.0.0.1"]).is_ok());
+        assert!(ok("http://127.0.0.1:8080/x", "http://127.0.0.1:8080/", &["127.0.0.1"]).is_ok());
+        assert!(ok("http://192.168.1.20/", "http://192.168.1.20/", &["192.168.1.20"]).is_ok());
+        // Loopback may redirect to another loopback name, private hosts not.
+        assert!(ok("http://127.0.0.1:5173/", "http://localhost:5173/", &["127.0.0.1"]).is_ok());
+        assert!(ok("http://192.168.1.21/", "http://192.168.1.20/", &["192.168.1.21"]).is_err());
+        // Public everywhere is fine, also after a local start.
+        assert!(ok("https://example.com/", "https://example.com/", &["93.184.216.34"]).is_ok());
+        assert!(ok("https://example.com/", "http://localhost:3000/", &["93.184.216.34"]).is_ok());
+
+        // DNS rebinding: a public name resolving to a local address.
+        let e = ok("https://evil.example/", "https://evil.example/", &["93.184.216.34", "127.0.0.1"]).unwrap_err();
+        assert!(e.to_string().contains("names them directly"), "{e}");
+        // Redirect from a public host to a local one.
+        let e = ok("http://localhost:6379/", "https://evil.example/", &["127.0.0.1"]).unwrap_err();
+        assert!(e.to_string().contains("refused: redirect from https://evil.example/"), "{e}");
+        assert!(ok("http://10.0.0.5/", "https://evil.example/", &["10.0.0.5"]).is_err());
+        // Metadata: never, even when named directly.
+        let e = ok("http://169.254.169.254/latest/meta-data/", "http://169.254.169.254/latest/meta-data/", &["169.254.169.254"])
+            .unwrap_err();
+        assert!(e.to_string().contains("cloud metadata"), "{e}");
+        let e = ok("http://metadata.google.internal/", "http://metadata.google.internal/", &["8.8.8.8"]).unwrap_err();
+        assert!(e.to_string().contains("cloud metadata service"), "{e}");
+        assert!(ok("http://[fe80::1]/", "http://[fe80::1]/", &["fe80::1"]).is_err());
+        // Odd IPv4 spellings are normalised by the URL parser.
+        assert_eq!(host_ip(&url("http://2130706433/")), Some(ip("127.0.0.1")));
+        assert_eq!(host_ip(&url("http://0xa9.0xfe.0xa9.0xfe/")), Some(ip("169.254.169.254")));
+    }
+
+    /// A one-shot HTTP server on 127.0.0.1 answering every request with
+    /// `response`.
+    async fn serve(response: String) -> u16 {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let response = response.clone();
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let _ = sock.write_all(response.as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                });
+            }
+        });
+        port
+    }
+
+    fn redirect_to(location: &str) -> String {
+        format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    }
+
+    #[tokio::test]
+    async fn redirects_are_checked_hop_by_hop() {
+        let page = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
+        let target = serve(page.into()).await;
+        // A local URL the agent names itself works.
+        let f = fetch(&format!("http://127.0.0.1:{target}/"), true).await.unwrap();
+        assert_eq!(f.text, "hello");
+        // Redirect on loopback (to another loopback name) is followed.
+        let hop = serve(redirect_to(&format!("http://localhost:{target}/x"))).await;
+        let f = fetch(&format!("http://127.0.0.1:{hop}/"), true).await.unwrap();
+        assert_eq!((f.text.as_str(), f.final_url.as_str()), ("hello", format!("http://localhost:{target}/x").as_str()));
+        // Redirects to metadata or a private address are refused before
+        // connecting.
+        let meta = serve(redirect_to("http://169.254.169.254/latest/meta-data/")).await;
+        let e = fetch(&format!("http://127.0.0.1:{meta}/"), true).await.err().unwrap();
+        assert!(e.to_string().contains("cloud metadata"), "{e}");
+        let private = serve(redirect_to("http://10.255.255.1/admin")).await;
+        let e = fetch(&format!("http://127.0.0.1:{private}/"), true).await.err().unwrap();
+        assert!(e.to_string().contains("refused: redirect from"), "{e}");
+        let e = fetch("http://169.254.169.254/latest/meta-data/", true).await.err().unwrap();
+        assert!(e.to_string().contains("cloud metadata"), "{e}");
     }
 }

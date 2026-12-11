@@ -4,6 +4,7 @@
 pub mod context;
 pub mod enhance;
 pub mod executor;
+pub mod lsp_trust;
 pub mod mcp;
 pub mod question;
 pub mod retry;
@@ -281,6 +282,12 @@ impl AgentRuntime {
         events: Arc<dyn EventSink>,
         checkpoint_base: impl Into<PathBuf>,
     ) -> Self {
+        // Language servers start only for projects the user trusted; read
+        // from the settings each time so a change applies at once.
+        let trust_db = db.clone();
+        let lsp = jcode_tool_lsp::LspManager::with_trust(move |root| {
+            trust_db.get_settings().is_ok_and(|s| lsp_trust::is_trusted(&s, root))
+        });
         Self {
             db,
             creds,
@@ -289,7 +296,7 @@ impl AgentRuntime {
             sessions: Mutex::new(HashMap::new()),
             pending: Mutex::new(HashMap::new()),
             questions: Mutex::new(HashMap::new()),
-            lsp: Arc::new(jcode_tool_lsp::LspManager::new()),
+            lsp: Arc::new(lsp),
             mcp: Arc::new(jcode_tool_mcp::McpManager::new()),
         }
     }

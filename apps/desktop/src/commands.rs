@@ -996,6 +996,10 @@ pub fn save_settings(state: State<'_, AppState>, settings: AppSettings) -> CmdRe
     if before.remote_allow_full_access != settings.remote_allow_full_access {
         state.remote.capabilities_changed();
     }
+    // Projects no longer trusted for code intelligence lose their servers.
+    for root in before.lsp_trusted_projects.iter().filter(|r| !settings.lsp_trusted_projects.contains(r)) {
+        state.runtime.lsp().stop_root(std::path::Path::new(root));
+    }
     Ok(())
 }
 

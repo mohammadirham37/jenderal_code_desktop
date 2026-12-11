@@ -7,6 +7,7 @@ import { EditorView, ViewPlugin, keymap } from "@codemirror/view";
 import { api } from "@/lib/ipc";
 import { editorFormatters, useEditor } from "@/stores/editor";
 import { fromLsp } from "./lspExtension";
+import { useLspTrust } from "@/stores/lspTrust";
 
 /** The single change turning `before` into `after`: common leading and
  *  trailing lines are kept, so the cursor and scroll stay put outside the
@@ -37,6 +38,8 @@ export async function formatView(
   const text = view.state.doc.toString();
   const unit = view.state.facet(indentUnit);
   const res = await api.editorFormat(workspaceId, path, text, getIndentUnit(view.state), !unit.includes("\t"));
+  // Formatted without the project's own setup: offer to trust it.
+  if (res.restricted) useLspTrust.getState().need(workspaceId);
   if (view.state.doc.toString() !== text || (deadline && Date.now() > deadline)) return null;
   const change = lineDiff(text, res.text);
   if (!change) return res.formatter;

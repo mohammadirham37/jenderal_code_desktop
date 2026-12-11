@@ -15,7 +15,7 @@ pub use client::{Diagnostic, Location, LspClient};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::process::{Child, Command};
 use tokio::sync::watch;
@@ -108,11 +108,24 @@ struct Server {
     child: Option<Child>,
 }
 
+/// Whether the user trusts a project root (canonical) to run its own
+/// tooling: language servers build and load project code (rust-analyzer
+/// runs `build.rs` and proc-macros, TypeScript servers load plugins from
+/// `node_modules`, ...).
+pub type TrustCheck = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
+
+/// What the agent's `lsp` tool reports for a project the user has not
+/// trusted.
+pub const UNTRUSTED_MESSAGE: &str = "code intelligence is off for this project until the user trusts it in the \
+     editor (language servers run the project's own build scripts and packages); use fs_read and search instead";
+
 #[derive(Default)]
 pub struct LspManager {
     servers: Arc<Mutex<HashMap<(PathBuf, &'static str), Server>>>,
     /// The code editor's unsaved buffers by absolute path (see `editor`).
     editor_docs: Mutex<HashMap<PathBuf, editor::EditorDoc>>,
+    /// Which roots may start servers; `None` trusts no project.
+    trust: Option<TrustCheck>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -120,8 +133,36 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl LspManager {
+    /// A manager that trusts no project (servers never start).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A manager that starts servers only for roots `trust` accepts. This
+    /// is the single gate for the editor, the `lsp` tool and post-write
+    /// diagnostics.
+    pub fn with_trust(trust: impl Fn(&Path) -> bool + Send + Sync + 'static) -> Self {
+        let mut m = Self::default();
+        m.trust = Some(Arc::new(trust));
+        m
+    }
+
+    /// The user trusts `root` to run its own tooling.
+    pub fn is_trusted(&self, root: &Path) -> bool {
+        self.trust.as_ref().is_some_and(|t| t(root))
+    }
+
+    /// Stop the servers of one project (its trust was revoked).
+    pub fn stop_root(&self, root: &Path) {
+        let mut servers = lock(&self.servers);
+        let keys: Vec<_> = servers.keys().filter(|(r, _)| r == root).cloned().collect();
+        for key in keys {
+            if let Some(mut server) = servers.remove(&key) {
+                if let Some(child) = server.child.as_mut() {
+                    let _ = child.start_kill();
+                }
+            }
+        }
     }
 
     /// Diagnostics for `file` (absolute, inside `root`) with content `text`.
@@ -151,6 +192,9 @@ impl LspManager {
     /// server is missing or did not start in time.
     async fn query_client(&self, root: &Path, file: &Path, allow_download: bool) -> anyhow::Result<(Arc<LspClient>, &'static str)> {
         let (spec, lang) = Self::spec_for(file)?;
+        if !self.is_trusted(root) {
+            anyhow::bail!(UNTRUSTED_MESSAGE);
+        }
         match self.client_with_wait(root, spec, allow_download, QUERY_START_WAIT).await {
             Some(c) => Ok((c, lang)),
             None if resolve_command(spec, allow_download).is_none() => anyhow::bail!(
@@ -208,6 +252,9 @@ impl LspManager {
         allow_download: bool,
         wait: Duration,
     ) -> Option<Arc<LspClient>> {
+        if !self.is_trusted(root) {
+            return None;
+        }
         let key = (root.to_path_buf(), spec.id);
         let mut ready = {
             let mut servers = lock(&self.servers);
@@ -277,10 +324,47 @@ fn resolve_command(spec: &ServerSpec, allow_download: bool) -> Option<Vec<String
     }
 }
 
+/// The login-shell PATH without relative entries (`.`, `node_modules/.bin`),
+/// which would resolve inside whatever directory a program runs in.
 fn search_path() -> String {
-    jcode_tool_terminal::user_path::user_path()
+    let path = jcode_tool_terminal::user_path::user_path()
         .map(String::from)
-        .unwrap_or_else(|| std::env::var("PATH").unwrap_or_default())
+        .unwrap_or_else(|| std::env::var("PATH").unwrap_or_default());
+    absolute_path_entries(&path)
+}
+
+fn absolute_path_entries(path: &str) -> String {
+    let dirs: Vec<PathBuf> = std::env::split_paths(path).filter(|d| d.is_absolute()).collect();
+    std::env::join_paths(dirs).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// The working directory for `npx`: never the project, so its `.npmrc`
+/// (registry) and `node_modules` do not decide what runs. The empty
+/// `package.json` stops npm's search for a project further up; the user's
+/// own npm config still applies.
+pub fn neutral_dir() -> PathBuf {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+            .map(PathBuf::from)
+            .filter(|h| h.is_absolute());
+        let dir = match home {
+            Some(h) => h.join(".config").join("jenderalcode").join("npx-cwd"),
+            None => std::env::temp_dir().join("jenderalcode-npx-cwd"),
+        };
+        let _ = std::fs::create_dir_all(&dir);
+        let pkg = dir.join("package.json");
+        if !pkg.is_file() {
+            let _ = std::fs::write(&pkg, "{\"name\": \"jenderalcode-npx-cwd\", \"private\": true}\n");
+        }
+        dir
+    })
+    .clone()
+}
+
+/// `npx` (any spelling, e.g. `npx.cmd`) as the program of `argv`.
+fn is_npx(program: &str) -> bool {
+    Path::new(program).file_stem().is_some_and(|s| s.eq_ignore_ascii_case("npx"))
 }
 
 fn find_program(name: &str, path: &str) -> Option<PathBuf> {
@@ -292,8 +376,10 @@ async fn start_server(argv: &[String], root: &Path) -> Option<(Arc<LspClient>, C
     let program = find_program(&argv[0], &path)?;
     let mut cmd = Command::new(program);
     jcode_tool_terminal::hide_console_async(&mut cmd);
+    // The server learns the project from `rootUri`; npx must not run there.
+    let cwd = if is_npx(&argv[0]) { neutral_dir() } else { root.to_path_buf() };
     cmd.args(&argv[1..])
-        .current_dir(root)
+        .current_dir(cwd)
         .env("PATH", &path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -411,6 +497,41 @@ mod tests {
         let m = LspManager::new();
         assert!(m.diagnostics(Path::new("/tmp"), Path::new("/tmp/a.txt"), "x", true).await.is_none());
     }
+
+    /// Untrusted projects never start a server: queries explain why,
+    /// diagnostics stay silent and the editor is told trust is needed.
+    #[tokio::test]
+    async fn untrusted_projects_start_no_server() {
+        let trusted = PathBuf::from("/trusted/project");
+        let t = trusted.clone();
+        let m = LspManager::with_trust(move |root| root == t);
+        assert!(m.is_trusted(&trusted));
+        assert!(!m.is_trusted(Path::new("/other")));
+        assert!(!LspManager::new().is_trusted(&trusted));
+
+        let root = Path::new("/other");
+        let e = m.query(root, &root.join("a.ts"), "x", true, Query::Hover, (1, 1)).await.unwrap_err();
+        assert!(e.to_string().contains("until the user trusts it"), "{e}");
+        let e = m.query_diagnostics(root, &root.join("a.rs"), "x", true).await.unwrap_err();
+        assert!(e.to_string().contains("until the user trusts it"), "{e}");
+        assert!(m.diagnostics(root, &root.join("a.ts"), "x", true).await.is_none());
+        assert!(lock(&m.servers).is_empty(), "nothing was started");
+    }
+
+    #[test]
+    fn relative_path_entries_are_dropped() {
+        let abs = if cfg!(windows) { "C:\\bin" } else { "/usr/bin" };
+        let joined = std::env::join_paths([abs, ".", "node_modules/.bin"]).unwrap();
+        assert_eq!(absolute_path_entries(&joined.to_string_lossy()), abs);
+    }
+
+    #[test]
+    fn npx_runs_outside_the_project() {
+        assert!(is_npx("npx") && is_npx("/usr/local/bin/npx") && is_npx("npx.cmd"));
+        assert!(!is_npx("vtsls"));
+        let dir = neutral_dir();
+        assert!(dir.is_absolute() && dir.join("package.json").is_file());
+    }
 }
 
 /// Live checks against real servers (downloads via npx):
@@ -425,7 +546,7 @@ mod live {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(file);
         std::fs::write(&path, text).unwrap();
-        let m = LspManager::new();
+        let m = LspManager::with_trust(|_| true);
         // First call starts the server; retry until it is ready.
         for _ in 0..40 {
             if let Some(d) = m.diagnostics(&dir, &path, text, true).await {

@@ -6,6 +6,7 @@
 //! Positions are LSP positions: 0-based line, 0-based UTF-16 character.
 
 use crate::state::AppState;
+use jcode_common::AppSettings;
 use jcode_tool_filesystem::Workspace;
 use jcode_tool_lsp::editor::{
     CompletionItem, CompletionList, DiagnosticsSnapshot, Formatted, Hover, Pos, SyncInfo,
@@ -71,6 +72,7 @@ pub async fn editor_lsp_sync(
             ready: false,
             trigger_characters: vec![],
             can_format: false,
+            needs_trust: false,
         });
     }
     Ok(state
@@ -261,4 +263,47 @@ pub async fn editor_format(
         )
         .await
         .map_err(|e| format!("{e:#}"))
+}
+
+/// Trust a project to run its own tooling for code intelligence (language
+/// servers, the project's Prettier and config). Returns the saved settings.
+#[tauri::command]
+pub async fn lsp_trust_project(
+    state: State<'_, AppState>,
+    workspace_id: String,
+) -> CmdResult<AppSettings> {
+    let db = state.db.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let info = db
+            .get_workspace(&workspace_id)
+            .map_err(|e| e.to_string())?
+            .ok_or("project not found")?;
+        let ws = Workspace::open(&info.root_path).map_err(|e| format!("{e:#}"))?;
+        let mut settings = db.get_settings().map_err(|e| e.to_string())?;
+        jcode_agent_runtime::lsp_trust::set_trusted(&mut settings, ws.root(), true);
+        db.save_settings(&settings).map_err(|e| e.to_string())?;
+        Ok(settings)
+    })
+    .await
+    .map_err(|e| format!("background task failed: {e}"))?
+}
+
+/// Stop trusting a project root (as listed in the settings) and stop its
+/// language servers. Returns the saved settings.
+#[tauri::command]
+pub async fn lsp_untrust_project(
+    state: State<'_, AppState>,
+    root: String,
+) -> CmdResult<AppSettings> {
+    let db = state.db.clone();
+    let settings = tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = db.get_settings().map_err(|e| e.to_string())?;
+        settings.lsp_trusted_projects.retain(|r| *r != root);
+        db.save_settings(&settings).map_err(|e| e.to_string())?;
+        Ok::<_, String>((settings, root))
+    })
+    .await
+    .map_err(|e| format!("background task failed: {e}"))??;
+    state.runtime.lsp().stop_root(std::path::Path::new(&settings.1));
+    Ok(settings.0)
 }

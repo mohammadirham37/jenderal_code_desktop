@@ -1,7 +1,13 @@
 //! Command-line formatters used when no language server formats a file:
 //! Prettier, gofmt, rustfmt, ruff / black. They read the buffer on stdin
-//! and run in the project directory with the login-shell PATH, never
-//! through a shell.
+//! and run with the login-shell PATH, never through a shell; `npx` (and
+//! Prettier in an untrusted project) runs from a neutral directory, the
+//! others in the project directory.
+//!
+//! In a project the user has not trusted nothing may execute project code:
+//! no `node_modules/.bin`, and Prettier runs with `--no-config` (its config
+//! files are JavaScript and can load plugins). gofmt, rustfmt, ruff and
+//! black only read their config.
 
 use anyhow::{anyhow, bail, Context, Result};
 use std::path::{Path, PathBuf};
@@ -45,29 +51,33 @@ pub fn prettier_argv(program: &str, file: &Path) -> Vec<String> {
 
 /// The fallback formatter for a file extension: its name and argv.
 /// `has(program)` says whether a program is on the PATH; `local_prettier`
-/// is the project's Prettier, if any.
+/// is the project's Prettier, if any (ignored unless `trusted`).
 pub fn choose_fallback(
     ext: &str,
     file: &Path,
     local_prettier: Option<&Path>,
     allow_download: bool,
+    trusted: bool,
     has: impl Fn(&str) -> bool,
 ) -> Option<(&'static str, Vec<String>)> {
     let file_arg = file.to_string_lossy().into_owned();
     let owned = |argv: &[&str]| argv.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     if PRETTIER_EXTS.contains(&ext) {
-        if let Some(p) = local_prettier {
-            return Some(("prettier", prettier_argv(&p.to_string_lossy(), file)));
+        let mut argv = match local_prettier {
+            Some(p) if trusted => prettier_argv(&p.to_string_lossy(), file),
+            _ if has("prettier") => prettier_argv("prettier", file),
+            _ if allow_download && has("npx") => {
+                let mut argv = owned(&["npx", "--yes", "prettier"]);
+                argv.extend(["--stdin-filepath".to_string(), file_arg]);
+                argv
+            }
+            _ => return None,
+        };
+        if !trusted {
+            // Plugins only come from config files in Prettier 3.
+            argv.push("--no-config".into());
         }
-        if has("prettier") {
-            return Some(("prettier", prettier_argv("prettier", file)));
-        }
-        if allow_download && has("npx") {
-            let mut argv = owned(&["npx", "--yes", "prettier"]);
-            argv.extend(["--stdin-filepath".to_string(), file_arg]);
-            return Some(("prettier", argv));
-        }
-        return None;
+        return Some(("prettier", argv));
     }
     match ext {
         "go" if has("gofmt") => Some(("gofmt", owned(&["gofmt"]))),
@@ -102,7 +112,19 @@ pub fn find_program(name: &str, path: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Run a formatter on `text`; its stdout is the result.
+/// Where a fallback formatter runs: `npx` never in the project (its
+/// `.npmrc` / `node_modules` would choose the package), nor Prettier in an
+/// untrusted project.
+pub fn working_dir(name: &str, argv: &[String], root: &Path, trusted: bool) -> PathBuf {
+    let npx = argv.first().is_some_and(|p| Path::new(p).file_stem().is_some_and(|s| s.eq_ignore_ascii_case("npx")));
+    if npx || (!trusted && name == "prettier") {
+        crate::neutral_dir()
+    } else {
+        root.to_path_buf()
+    }
+}
+
+/// Run a formatter on `text` in directory `root`; its stdout is the result.
 pub async fn run(argv: &[String], root: &Path, path_env: &str, text: &str) -> Result<String> {
     let name = argv.first().context("empty formatter command")?;
     let program = find_program(name, path_env).ok_or_else(|| anyhow!("{name} is not installed"))?;
@@ -161,8 +183,8 @@ mod tests {
         let none = |_: &str| false;
         let only = |names: &'static [&'static str]| move |p: &str| names.contains(&p);
 
-        assert_eq!(choose_fallback("ts", file, None, true, none), None);
-        let (name, argv) = choose_fallback("ts", file, None, true, only(&["npx"])).unwrap();
+        assert_eq!(choose_fallback("ts", file, None, true, true, none), None);
+        let (name, argv) = choose_fallback("ts", file, None, true, true, only(&["npx"])).unwrap();
         assert_eq!(name, "prettier");
         assert_eq!(
             argv,
@@ -176,53 +198,85 @@ mod tests {
         );
         // No download without permission.
         assert_eq!(
-            choose_fallback("ts", file, None, false, only(&["npx"])),
+            choose_fallback("ts", file, None, false, true, only(&["npx"])),
             None
         );
         // Installed or project Prettier first.
         assert_eq!(
-            choose_fallback("css", file, None, false, only(&["prettier", "npx"]))
+            choose_fallback("css", file, None, false, true, only(&["prettier", "npx"]))
                 .unwrap()
                 .1[0],
             "prettier"
         );
         let local = Path::new("/p/node_modules/.bin/prettier");
         assert_eq!(
-            choose_fallback("md", file, Some(local), false, none)
+            choose_fallback("md", file, Some(local), false, true, none)
                 .unwrap()
                 .1[0],
             "/p/node_modules/.bin/prettier"
         );
 
         assert_eq!(
-            choose_fallback("go", file, None, true, only(&["gofmt"]))
+            choose_fallback("go", file, None, true, true, only(&["gofmt"]))
                 .unwrap()
                 .1,
             ["gofmt"]
         );
         assert_eq!(
-            choose_fallback("rs", file, None, true, only(&["rustfmt"]))
+            choose_fallback("rs", file, None, true, true, only(&["rustfmt"]))
                 .unwrap()
                 .1,
             ["rustfmt", "--edition", "2021"]
         );
         assert_eq!(
-            choose_fallback("py", file, None, true, only(&["ruff", "black"]))
+            choose_fallback("py", file, None, true, true, only(&["ruff", "black"]))
                 .unwrap()
                 .0,
             "ruff"
         );
         assert_eq!(
-            choose_fallback("py", file, None, true, only(&["black"]))
+            choose_fallback("py", file, None, true, true, only(&["black"]))
                 .unwrap()
                 .0,
             "black"
         );
-        assert_eq!(choose_fallback("py", file, None, true, none), None);
+        assert_eq!(choose_fallback("py", file, None, true, true, none), None);
         assert_eq!(
-            choose_fallback("php", file, None, true, only(&["npx", "prettier"])),
+            choose_fallback("php", file, None, true, true, only(&["npx", "prettier"])),
             None
         );
+    }
+
+    /// Untrusted projects: no project Prettier, `--no-config`, and Prettier
+    /// / npx run outside the project; the config-only formatters are kept.
+    #[test]
+    fn untrusted_projects_never_run_project_code() {
+        let file = Path::new("/p/src/a.ts");
+        let root = Path::new("/p");
+        let local = Path::new("/p/node_modules/.bin/prettier");
+        let only = |names: &'static [&'static str]| move |p: &str| names.contains(&p);
+
+        let (name, argv) = choose_fallback("ts", file, Some(local), true, false, only(&["prettier"])).unwrap();
+        assert_eq!(argv, ["prettier", "--stdin-filepath", "/p/src/a.ts", "--no-config"]);
+        assert_ne!(working_dir(name, &argv, root, false), root);
+        let (name, argv) = choose_fallback("json", file, Some(local), true, false, only(&["npx"])).unwrap();
+        assert_eq!(argv, ["npx", "--yes", "prettier", "--stdin-filepath", "/p/src/a.ts", "--no-config"]);
+        assert_eq!(working_dir(name, &argv, root, false), crate::neutral_dir());
+        assert_eq!(choose_fallback("md", file, Some(local), true, false, |_: &str| false), None);
+
+        // Trusted: the project's Prettier with its config, in the project;
+        // npx still runs outside it.
+        let (name, argv) = choose_fallback("ts", file, Some(local), true, true, only(&["npx"])).unwrap();
+        assert_eq!(argv[0], "/p/node_modules/.bin/prettier");
+        assert_eq!(working_dir(name, &argv, root, true), root);
+        let (name, argv) = choose_fallback("ts", file, None, true, true, only(&["npx"])).unwrap();
+        assert_eq!(working_dir(name, &argv, root, true), crate::neutral_dir());
+
+        let (name, argv) = choose_fallback("rs", file, None, true, false, only(&["rustfmt"])).unwrap();
+        assert_eq!(argv, ["rustfmt", "--edition", "2021"]);
+        assert_eq!(working_dir(name, &argv, root, false), root);
+        assert_eq!(choose_fallback("go", file, None, true, false, only(&["gofmt"])).unwrap().0, "gofmt");
+        assert_eq!(choose_fallback("py", file, None, true, false, only(&["black"])).unwrap().0, "black");
     }
 
     #[cfg(unix)]

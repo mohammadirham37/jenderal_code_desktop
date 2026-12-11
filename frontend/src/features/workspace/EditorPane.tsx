@@ -25,12 +25,13 @@ import { swift as swiftMode } from "@codemirror/legacy-modes/mode/swift";
 import { lua as luaMode } from "@codemirror/legacy-modes/mode/lua";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
-import { ChevronDown, X, Circle, AlignLeft, Loader2 } from "lucide-react";
+import { ChevronDown, X, Circle, AlignLeft, Loader2, ShieldAlert } from "lucide-react";
 import { useEditor, type Tab } from "@/stores/editor";
 import { useApp } from "@/stores/app";
+import { useLspTrust } from "@/stores/lspTrust";
 import { languageOf } from "@/lib/format";
 import { DiffView } from "@/features/diff/DiffView";
-import { EmptyState } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { snippetExtension } from "./snippets";
 import { lspExtension } from "./lspExtension";
 import { editorBridge, formatView } from "./editorBridge";
@@ -125,6 +126,10 @@ export function EditorPane() {
   const theme = useApp((s) => s.settings.theme);
   const wordWrap = useApp((s) => s.settings.editor_word_wrap);
   const editorLsp = useApp((s) => s.settings.editor_lsp);
+  // Restart the language features when the trusted projects change.
+  const trustedKey = useApp((s) => s.settings.lsp_trusted_projects.join("\n"));
+  const trustNeeded = useLspTrust((s) => !!s.needed[workspaceId] && !s.dismissed[workspaceId]);
+  const [trusting, setTrusting] = useState(false);
   const openFileAt = useEditor((s) => s.openFileAt);
   const [langMenu, setLangMenu] = useState(false);
   const active = useMemo(() => tabs.find((t) => keyOf(t) === activeKey) ?? null, [tabs, activeKey]);
@@ -153,7 +158,18 @@ export function EditorPane() {
     });
     if (!editorLsp) return [bridge];
     return [bridge, lspExtension({ workspaceId, path: activePath, openAt: (p, pos) => void openFileAt(p, pos) })];
-  }, [workspaceId, activePath, editorLsp, openFileAt]);
+  }, [workspaceId, activePath, editorLsp, openFileAt, trustedKey]);
+
+  const trustProject = async () => {
+    setTrusting(true);
+    try {
+      await useLspTrust.getState().trust(workspaceId);
+    } catch (e) {
+      setFormatNote({ text: cleanError(String(e)), error: true });
+    } finally {
+      setTrusting(false);
+    }
+  };
 
   const runFormat = async () => {
     const view = viewRef.current;
@@ -285,6 +301,25 @@ export function EditorPane() {
           </div>
         )}
       </div>
+
+      {/* Code intelligence runs the project's own tooling: ask once per
+          project, without blocking the editor. */}
+      {trustNeeded && active?.kind === "file" && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 bg-amber-50/60 px-3 py-1.5 text-[12px] dark:border-neutral-800 dark:bg-amber-500/5">
+          <ShieldAlert size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+          <span className="min-w-0 flex-1 text-neutral-700 dark:text-neutral-300">
+            Code intelligence and formatting run this project's own tooling (build scripts, npm packages, formatter
+            config). Trust the project only if you trust its code.
+          </span>
+          <Button size="sm" variant="primary" disabled={trusting} onClick={() => void trustProject()}>
+            {trusting && <Loader2 size={11} className="animate-spin" />}
+            Trust project
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => useLspTrust.getState().dismiss(workspaceId)}>
+            Not now
+          </Button>
+        </div>
+      )}
 
       {/* Content — absolutely positioned so the editor box has a guaranteed
           definite height (percentage-height chains proved fragile) and the

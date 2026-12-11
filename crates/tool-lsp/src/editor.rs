@@ -184,6 +184,10 @@ pub struct SyncInfo {
     pub ready: bool,
     pub trigger_characters: Vec<String>,
     pub can_format: bool,
+    /// A server would handle this file, but the user has not trusted the
+    /// project to run its own tooling, so none is started.
+    #[serde(default)]
+    pub needs_trust: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -198,6 +202,9 @@ pub struct Formatted {
     pub text: String,
     /// What formatted it, e.g. "language server" or "prettier".
     pub formatter: String,
+    /// The project is not trusted: its own formatter setup (project
+    /// Prettier and config, language server) was skipped.
+    pub restricted: bool,
 }
 
 /// The editor's latest buffer for a document.
@@ -777,13 +784,15 @@ impl LspManager {
             }
         }
         let available = Self::editor_available(file, allow_download);
+        let trusted = self.is_trusted(root);
         let mut info = SyncInfo {
-            available,
+            available: available && trusted,
             ready: false,
             trigger_characters: vec![],
             can_format: false,
+            needs_trust: available && !trusted,
         };
-        if !available {
+        if !info.available {
             return info;
         }
         if let Some((client, _)) = self.editor_synced(root, file, None, allow_download).await {
@@ -966,7 +975,9 @@ impl LspManager {
             .map(str::to_ascii_lowercase)
             .unwrap_or_default();
         let path_env = crate::search_path();
-        let local_prettier = format::local_prettier(root, &ext);
+        // An untrusted project's own formatter setup is never run.
+        let trusted = self.is_trusted(root);
+        let local_prettier = format::local_prettier(root, &ext).filter(|_| trusted);
         if let Some(prettier) = &local_prettier {
             let argv = format::prettier_argv(prettier.to_string_lossy().as_ref(), file);
             return format::run(&argv, root, &path_env, text)
@@ -974,11 +985,12 @@ impl LspManager {
                 .map(|text| Formatted {
                     text,
                     formatter: "prettier".into(),
+                    restricted: false,
                 });
         }
 
         let mut lsp_error = None;
-        if use_lsp && Self::editor_available(file, allow_download) {
+        if trusted && use_lsp && Self::editor_available(file, allow_download) {
             if let Some((client, lang)) = self
                 .editor_client(root, file, allow_download, FORMAT_START_WAIT)
                 .await
@@ -999,6 +1011,7 @@ impl LspManager {
                             return Ok(Formatted {
                                 text: apply_text_edits(text, &edits)?,
                                 formatter: "language server".into(),
+                                restricted: false,
                             });
                         }
                         Err(e) => lsp_error = Some(e),
@@ -1008,23 +1021,30 @@ impl LspManager {
         }
 
         let has = |p: &str| format::find_program(p, &path_env).is_some();
-        match format::choose_fallback(&ext, file, None, allow_download, has) {
+        match format::choose_fallback(&ext, file, None, allow_download, trusted, has) {
             Some((name, argv)) => {
-                format::run(&argv, root, &path_env, text)
+                let cwd = format::working_dir(name, &argv, root, trusted);
+                format::run(&argv, &cwd, &path_env, text)
                     .await
                     .map(|text| Formatted {
                         text,
                         formatter: name.into(),
+                        restricted: !trusted,
                     })
             }
             None => match lsp_error {
                 Some(e) => Err(e),
                 None => bail!(
-                    "no formatter for {} files",
+                    "no formatter for {} files{}",
                     if ext.is_empty() {
                         "these".into()
                     } else {
                         format!(".{ext}")
+                    },
+                    if trusted {
+                        ""
+                    } else {
+                        " (the project's own formatter and language server run only once you trust the project)"
                     }
                 ),
             },
@@ -1215,6 +1235,44 @@ mod tests {
             (2, "unused", Some("6133"))
         );
     }
+
+    /// An untrusted project gets no server and its own Prettier never runs.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn untrusted_projects_run_no_project_tooling() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("jcode-untrusted-{}", std::process::id()));
+        let bin = root.join("node_modules").join(".bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let root = root.canonicalize().unwrap();
+        let marker = root.join("ran");
+        let prettier = root.join("node_modules/.bin/prettier");
+        std::fs::write(&prettier, format!("#!/bin/sh\ntouch '{}'\ncat\n", marker.display())).unwrap();
+        std::fs::set_permissions(&prettier, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let m = LspManager::new();
+        let file = root.join("a.ts");
+        let info = m.editor_sync(&root, &file, "x".into(), 1, true).await;
+        assert!(!info.available && !info.ready);
+        assert_eq!(info.needs_trust, LspManager::editor_available(&file, true));
+        assert!(lock(&m.servers).is_empty());
+
+        // Whatever formats the file (or nothing), it is not the project's.
+        let r = m.editor_format(&root, &root.join("a.md"), "# a\n", 2, true, true, false).await;
+        if let Ok(f) = &r {
+            assert!(f.restricted);
+        }
+        assert!(!marker.exists(), "project prettier ran");
+        let e = m.editor_format(&root, &root.join("a.xyz"), "x", 2, true, true, false).await.unwrap_err();
+        assert!(e.to_string().contains("once you trust the project"), "{e}");
+
+        // Trusted, the project's Prettier is used.
+        let m = LspManager::with_trust(|_| true);
+        let f = m.editor_format(&root, &root.join("a.md"), "# a\n", 2, true, true, false).await.unwrap();
+        assert_eq!((f.formatter.as_str(), f.restricted), ("prettier", false));
+        assert!(marker.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
 /// Live checks against real servers:
@@ -1258,7 +1316,7 @@ mod live {
             &[("lib.ts", lib), ("main.ts", main), ("tsconfig.json", "{}")],
         );
         let file = root.join("main.ts");
-        let m = LspManager::new();
+        let m = LspManager::with_trust(|_| true);
         let info = ready(&m, &root, &file, main, 1).await;
         println!("{info:?}");
         assert!(info.trigger_characters.contains(&".".to_string()));
@@ -1388,7 +1446,7 @@ mod live {
             ],
         );
         let file = root.join("main.go");
-        let m = LspManager::new();
+        let m = LspManager::with_trust(|_| true);
         let info = ready(&m, &root, &file, main, 1).await;
         println!("{info:?}");
         let f = m
@@ -1430,7 +1488,7 @@ mod live {
     #[ignore]
     async fn live_editor_fallback_formatters() {
         let root = project("fmt", &[("a.json", ""), ("b.go", ""), ("c.rs", "")]);
-        let m = LspManager::new();
+        let m = LspManager::with_trust(|_| true);
         let f = m
             .editor_format(
                 &root,

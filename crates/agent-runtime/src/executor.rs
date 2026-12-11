@@ -2233,6 +2233,10 @@ for line in sys.stdin:
         assert!(err.to_string().contains("needs `line` and `character`"), "{err}");
         let err = run(&c, "lsp", json!({"operation": "diagnostics", "path": "a.txt"})).await.err().unwrap();
         assert!(err.to_string().contains("no language server for .txt"), "{err}");
+        // A project the user has not trusted starts no server.
+        c.workspace.write_file("a.rs", "fn main() {}\n").unwrap();
+        let err = run(&c, "lsp", json!({"operation": "diagnostics", "path": "a.rs"})).await.err().unwrap();
+        assert!(err.to_string().contains("until the user trusts it in the editor"), "{err}");
     }
 
     #[tokio::test]

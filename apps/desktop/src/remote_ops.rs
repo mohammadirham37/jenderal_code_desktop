@@ -67,9 +67,13 @@ fn session(db: &Db, id: &str) -> Result<SessionSummary, AppError> {
     db.get_session(id).map_err(internal)?.ok_or_else(|| not_found("session not found"))
 }
 
-/// Refuse secret-like files (`.env`, keys, …) for the phone, as for `@`.
-fn check_not_sensitive(path: &str) -> Result<(), AppError> {
-    if is_sensitive_name(Path::new(path)) {
+/// Refuse secret-like files (`.env`, keys, …) for the phone, as for `@`:
+/// by the requested name and, through `Workspace::resolve`, by the file it
+/// actually is (a symlink `config.txt` → `.env` is refused too).
+fn check_not_sensitive(ws: &Workspace, path: &str) -> Result<(), AppError> {
+    let sensitive = |p: &Path| is_sensitive_name(p) || jcode_permissions::is_sensitive_path(p);
+    let resolved = ws.resolve(path).ok();
+    if sensitive(Path::new(path)) || resolved.as_deref().is_some_and(sensitive) {
         return Err(bad("this file may hold secrets and cannot be opened from the phone"));
     }
     Ok(())
@@ -208,7 +212,7 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
         "fs.read" => (|| {
             let ws = workspace(db, params)?;
             let path = str_param(params, "path")?;
-            check_not_sensitive(path)?;
+            check_not_sensitive(&ws, path)?;
             let content = ws.read_file(path).map_err(|e| bad(format!("{e:#}")))?;
             if content.len() > MAX_FILE_BYTES {
                 return Err(bad("file is larger than 512 KiB"));
@@ -218,7 +222,7 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
         "fs.write" => edit().and_then(|_| {
             let ws = workspace(db, params)?;
             let path = str_param(params, "path")?;
-            check_not_sensitive(path)?;
+            check_not_sensitive(&ws, path)?;
             let content = params.get("content").and_then(|v| v.as_str()).ok_or_else(|| bad("missing content"))?;
             if content.len() > MAX_FILE_BYTES {
                 return Err(bad("content is larger than 512 KiB"));
@@ -229,7 +233,7 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
         "fs.create" => edit().and_then(|_| {
             let ws = workspace(db, params)?;
             let path = str_param(params, "path")?;
-            check_not_sensitive(path)?;
+            check_not_sensitive(&ws, path)?;
             let is_dir = params.get("is_dir").and_then(|v| v.as_bool()).unwrap_or(false);
             let abs = ws.resolve(path).map_err(|e| bad(format!("{e:#}")))?;
             if abs.exists() {
@@ -250,7 +254,7 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
         "fs.rename" => edit().and_then(|_| {
             let ws = workspace(db, params)?;
             let to = str_param(params, "to")?;
-            check_not_sensitive(to)?;
+            check_not_sensitive(&ws, to)?;
             ws.rename(str_param(params, "from")?, to).map_err(|e| bad(format!("{e:#}")))?;
             Ok(json!({}))
         }),
@@ -439,6 +443,29 @@ mod tests {
         assert_eq!(env.unwrap_err().code, "bad_request");
         let escape = dispatch(&db, "fs.read", &json!({ "workspace_id": wid, "path": "../t.db" }), false).unwrap();
         assert!(escape.is_err());
+    }
+
+    /// A harmless name that links to a secret file is refused too.
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_to_secret_files_stay_closed() {
+        let (_d, db, wid) = db_with_project();
+        let root = std::path::PathBuf::from(workspace_root(&db, &wid).unwrap());
+        std::os::unix::fs::symlink(root.join(".env"), root.join("config.txt")).unwrap();
+        std::fs::create_dir_all(root.join("keys")).unwrap();
+        std::fs::write(root.join("keys/server.pem"), "KEY").unwrap();
+        std::os::unix::fs::symlink(root.join("keys/server.pem"), root.join("notes.md")).unwrap();
+        for path in ["config.txt", "notes.md"] {
+            let r = dispatch(&db, "fs.read", &json!({ "workspace_id": wid, "path": path }), false).unwrap();
+            assert_eq!(r.unwrap_err().code, "bad_request", "{path}");
+            let w = json!({ "workspace_id": wid, "path": path, "content": "x" });
+            assert_eq!(dispatch(&db, "fs.write", &w, true).unwrap().unwrap_err().code, "bad_request", "{path}");
+        }
+        assert_eq!(std::fs::read_to_string(root.join(".env")).unwrap(), "SECRET=1\n");
+        // A link to an ordinary file still opens.
+        std::os::unix::fs::symlink(root.join("src/main.rs"), root.join("main-link.rs")).unwrap();
+        let ok = dispatch(&db, "fs.read", &json!({ "workspace_id": wid, "path": "main-link.rs" }), false).unwrap().unwrap();
+        assert_eq!(ok["content"], "fn main() {}\n");
     }
 
     #[test]

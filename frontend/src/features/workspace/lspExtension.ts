@@ -17,6 +17,7 @@ import { EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, ViewPlugin, hoverTooltip, keymap, type ViewUpdate } from "@codemirror/view";
 import { api, type LspCompletionItem, type LspDiagnostic, type LspPos } from "@/lib/ipc";
 import { renderMarkdown } from "./lspMarkdown";
+import { useLspTrust } from "@/stores/lspTrust";
 
 const SYNC_DELAY = 300;
 
@@ -82,6 +83,8 @@ class LspSession {
         const info = await api.editorLspSync(this.opts.workspaceId, this.opts.path, text, version);
         this.synced = Math.max(this.synced, version);
         this.available = info.available;
+        // No server until the user trusts the project (editor notice).
+        if (info.needs_trust) useLspTrust.getState().need(this.opts.workspaceId);
         if (info.ready) {
           this.ready = true;
           // Whitespace triggers would open the list on every space.

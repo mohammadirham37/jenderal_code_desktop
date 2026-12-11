@@ -749,6 +749,12 @@ pub struct AppSettings {
     /// file's content: an edited file needs approval again.
     #[serde(default)]
     pub mcp_trusted_projects: Vec<McpProjectTrust>,
+    /// Canonical project roots the user trusts to run their own tooling for
+    /// code intelligence (language servers build and load project code;
+    /// the project's Prettier and its config). Other projects get no
+    /// language server and only config-free formatting.
+    #[serde(default)]
+    pub lsp_trusted_projects: Vec<String>,
     /// Remote control from a paired phone (docs/REMOTE_PROTOCOL.md). Off by
     /// default; turning it off closes the relay connection.
     #[serde(default)]
@@ -814,6 +820,7 @@ impl Default for AppSettings {
             disabled_skills: Vec::new(),
             disabled_mcp_servers: Vec::new(),
             mcp_trusted_projects: Vec::new(),
+            lsp_trusted_projects: Vec::new(),
             remote_enabled: false,
             remote_allow_full_access: false,
         }
@@ -880,6 +887,8 @@ mod tests {
         assert_eq!(AppSettings::default().agent_clis, default_agent_clis());
         // Editor intelligence is on, format-on-save off for older settings.
         assert!(s.editor_lsp && !s.editor_format_on_save);
+        // No project is trusted for code intelligence by default.
+        assert!(s.lsp_trusted_projects.is_empty());
     }
 
     /// Every enum that crosses the IPC boundary must serialize to exactly

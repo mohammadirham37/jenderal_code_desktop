@@ -318,34 +318,71 @@ fn page(title: &str, text: &str) -> String {
     DONE_PAGE.replace("%TITLE%", &esc(title)).replace("%TEXT%", &esc(text))
 }
 
-/// Waits for `GET /callback?...` on the loopback listener; other paths
-/// (favicon) get a 404. Returns the query pairs.
-async fn wait_callback(listener: TcpListener) -> CmdResult<(Vec<(String, String)>, tokio::net::TcpStream)> {
-    loop {
-        let (mut sock, _) = listener.accept().await.map_err(|e| e.to_string())?;
-        let mut buf = vec![0u8; 8192];
-        let n = match tokio::time::timeout(Duration::from_secs(10), sock.read(&mut buf)).await {
-            Ok(Ok(n)) => n,
-            _ => continue,
-        };
-        let head = String::from_utf8_lossy(&buf[..n]);
-        let target = head
-            .lines()
-            .next()
-            .and_then(|l| l.strip_prefix("GET "))
-            .and_then(|l| l.split(' ').next())
-            .unwrap_or("");
-        let Ok(url) = url::Url::parse(&format!("http://127.0.0.1{target}")) else {
-            continue;
-        };
-        if url.path() != "/callback" {
-            let _ = sock
-                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                .await;
-            continue;
+/// How long one loopback connection may take to send its request line.
+const CALLBACK_READ_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The request target (`/callback?...`) of a connection, read in its own
+/// task so an idle connection cannot hold up the others.
+async fn read_target(mut sock: tokio::net::TcpStream) -> Option<(String, tokio::net::TcpStream)> {
+    let mut buf = vec![0u8; 8192];
+    let mut n = 0;
+    let read = async {
+        // Until the request line is complete (or the buffer is full).
+        while n < buf.len() && !buf[..n].contains(&b'\n') {
+            match sock.read(&mut buf[n..]).await {
+                Ok(0) | Err(_) => break,
+                Ok(m) => n += m,
+            }
         }
-        let pairs = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
-        return Ok((pairs, sock));
+    };
+    tokio::time::timeout(CALLBACK_READ_TIMEOUT, read).await.ok()?;
+    let head = String::from_utf8_lossy(&buf[..n]);
+    let target = head
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix("GET "))
+        .and_then(|l| l.split(' ').next())?
+        .to_string();
+    Some((target, sock))
+}
+
+/// Waits for `GET /callback?...state=<csrf>` on the loopback listener and
+/// returns its query pairs. Anything else a local program sends (other
+/// paths, a missing or wrong `state`, idle connections) is answered or
+/// dropped without ending the wait; the caller's timeout bounds it.
+async fn wait_callback(listener: TcpListener, csrf: &str) -> CmdResult<(Vec<(String, String)>, tokio::net::TcpStream)> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    loop {
+        tokio::select! {
+            accepted = listener.accept() => {
+                let Ok((sock, _)) = accepted else { continue };
+                let tx = tx.clone();
+                tokio::spawn(async move {
+                    if let Some(request) = read_target(sock).await {
+                        let _ = tx.send(request);
+                    }
+                });
+            }
+            Some((target, mut sock)) = rx.recv() => {
+                let Ok(url) = url::Url::parse(&format!("http://127.0.0.1{target}")) else {
+                    let _ = sock.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                    continue;
+                };
+                if url.path() != "/callback" {
+                    let _ = sock
+                        .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                        .await;
+                    continue;
+                }
+                let pairs: Vec<(String, String)> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+                let state_ok = pairs.iter().any(|(k, v)| k == "state" && v == csrf);
+                if !state_ok {
+                    let _ = sock.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                    continue;
+                }
+                return Ok((pairs, sock));
+            }
+        }
     }
 }
 
@@ -384,13 +421,14 @@ pub async fn cloud_sign_in(state: State<'_, AppState>) -> CmdResult<CloudAccount
     crate::remote::open_in_browser(login.as_str()).await?;
 
     let waited = tokio::select! {
-        r = tokio::time::timeout(SIGN_IN_TIMEOUT, wait_callback(listener)) => r,
+        r = tokio::time::timeout(SIGN_IN_TIMEOUT, wait_callback(listener, &csrf)) => r,
         _ = cancel_rx => return Err("cancelled".into()),
     };
     PENDING.lock().unwrap().take();
     let (pairs, sock) = waited.map_err(|_| "Sign-in timed out. Try again.".to_string())??;
     let param = |k: &str| pairs.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
 
+    // `wait_callback` only returns a request with our state; checked again.
     if param("state").as_deref() != Some(csrf.as_str()) {
         respond(sock, "Login gagal", "Permintaan tidak sah. Ulangi dari aplikasi JenderalCode.").await;
         return Err("Sign-in failed: state mismatch".into());
@@ -600,6 +638,35 @@ pub async fn cloud_open_payment(state: State<'_, AppState>, id: String) -> CmdRe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Local programs cannot end or stall the sign-in: wrong paths and
+    /// states get an error page, idle sockets are ignored, and the real
+    /// callback still arrives.
+    #[tokio::test]
+    async fn callback_ignores_stray_and_idle_connections() {
+        use tokio::net::TcpStream;
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let waiting = tokio::spawn(async move { wait_callback(listener, "good-state").await });
+
+        let _idle = TcpStream::connect(addr).await.unwrap();
+        async fn get(addr: std::net::SocketAddr, target: &str) -> String {
+            let mut s = TcpStream::connect(addr).await.unwrap();
+            s.write_all(format!("GET {target} HTTP/1.1\r\nHost: x\r\n\r\n").as_bytes()).await.unwrap();
+            let mut out = String::new();
+            let _ = tokio::time::timeout(Duration::from_secs(5), s.read_to_string(&mut out)).await;
+            out
+        }
+        assert!(get(addr, "/callback?state=evil&code=x").await.starts_with("HTTP/1.1 400"));
+        assert!(get(addr, "/callback?code=x").await.starts_with("HTTP/1.1 400"));
+        assert!(get(addr, "/favicon.ico").await.starts_with("HTTP/1.1 404"));
+        assert!(!waiting.is_finished());
+
+        let mut real = TcpStream::connect(addr).await.unwrap();
+        real.write_all(b"GET /callback?state=good-state&code=abc HTTP/1.1\r\n\r\n").await.unwrap();
+        let (pairs, _sock) = tokio::time::timeout(Duration::from_secs(5), waiting).await.unwrap().unwrap().unwrap();
+        assert!(pairs.contains(&("code".into(), "abc".into())));
+    }
 
     #[test]
     fn same_email_ignores_case_and_spaces() {

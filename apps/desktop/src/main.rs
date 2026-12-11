@@ -186,6 +186,8 @@ fn main() {
             editor_lsp::editor_lsp_definition,
             editor_lsp::editor_lsp_diagnostics,
             editor_lsp::editor_format,
+            editor_lsp::lsp_trust_project,
+            editor_lsp::lsp_untrust_project,
             commands::list_workspaces,
             commands::open_workspace,
             commands::get_active_workspace,

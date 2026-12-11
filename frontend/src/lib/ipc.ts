@@ -212,6 +212,9 @@ export interface AppSettings {
   disabled_mcp_servers: string[];
   /** Projects whose `.mcp.json` the user allowed to run. */
   mcp_trusted_projects: { root: string; fingerprint: string }[];
+  /** Canonical project roots trusted to run their own tooling for code
+   *  intelligence (language servers, the project's Prettier and config). */
+  lsp_trusted_projects: string[];
   /** Remote control from a paired phone (docs/REMOTE_PROTOCOL.md). */
   remote_enabled: boolean;
   /** Paired phones may use full access, terminals and file/git writes. */
@@ -563,6 +566,8 @@ export interface LspSyncInfo {
   ready: boolean;
   trigger_characters: string[];
   can_format: boolean;
+  /** A server would handle the file, but the project is not trusted. */
+  needs_trust: boolean;
 }
 
 export interface LspDocumentation {
@@ -660,7 +665,17 @@ export const api = {
       after,
     }),
   editorFormat: (workspaceId: string, path: string, text: string, tabSize: number, insertSpaces: boolean) =>
-    invoke<{ text: string; formatter: string }>("editor_format", { workspaceId, path, text, tabSize, insertSpaces }),
+    invoke<{ text: string; formatter: string; restricted: boolean }>("editor_format", {
+      workspaceId,
+      path,
+      text,
+      tabSize,
+      insertSpaces,
+    }),
+  /** Trust a project for code intelligence; returns the saved settings. */
+  lspTrustProject: (workspaceId: string) => invoke<AppSettings>("lsp_trust_project", { workspaceId }),
+  /** Stop trusting a project root; returns the saved settings. */
+  lspUntrustProject: (root: string) => invoke<AppSettings>("lsp_untrust_project", { root }),
   fsCreate: (path: string, isDir: boolean) => invoke<void>("fs_create", { path, isDir }),
   fsDelete: (path: string) => invoke<void>("fs_delete", { path }),
   fsRename: (from: string, to: string) => invoke<void>("fs_rename", { from, to }),

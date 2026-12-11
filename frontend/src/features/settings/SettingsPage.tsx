@@ -35,6 +35,43 @@ const SHORTCUTS: [string, string][] = [
   ["Shift+Enter", "Newline in chat input"],
 ];
 
+/** Projects trusted for code intelligence, each with a remove button. */
+function TrustedProjects() {
+  const roots = useApp((s) => s.settings.lsp_trusted_projects);
+  const [error, setError] = useState<string | null>(null);
+  const remove = async (root: string) => {
+    setError(null);
+    try {
+      useApp.setState({ settings: await api.lspUntrustProject(root) });
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  if (roots.length === 0) return <p className="text-[12px] text-neutral-500">No trusted projects.</p>;
+  return (
+    <div className="rounded-[5px] border border-neutral-200 dark:border-neutral-800">
+      {roots.map((root) => (
+        <div
+          key={root}
+          className="flex items-center gap-2 border-b border-neutral-200 px-2.5 py-1.5 last:border-b-0 dark:border-neutral-800"
+        >
+          <span title={root} className="min-w-0 flex-1 truncate font-mono text-[11px] text-neutral-700 dark:text-neutral-300">
+            {root}
+          </span>
+          <button
+            title="Stop trusting this project"
+            onClick={() => void remove(root)}
+            className="rounded p-1 text-neutral-500 hover:bg-neutral-100 hover:text-red-500 dark:hover:bg-neutral-800"
+          >
+            <Trash2 size={12} />
+          </button>
+        </div>
+      ))}
+      {error && <p className="px-2.5 py-1.5 text-[11px] text-red-500">{error}</p>}
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { settings, updateSettings } = useApp();
   const zoom = useApp((s) => s.zoom);
@@ -227,8 +264,14 @@ export function SettingsPage() {
                 </select>
               </Field>
               <Field
+                label="Trusted projects"
+                hint="Code intelligence and the project's own formatter setup run only in these projects, because they run project code (build scripts, npm packages, formatter config). Trust a project from the notice in its editor."
+              >
+                <TrustedProjects />
+              </Field>
+              <Field
                 label="Format on save"
-                hint="Format the file (Shift+Alt+F) before saving: the project's Prettier, the language server, or gofmt / rustfmt / ruff / black."
+                hint="Format the file (Shift+Alt+F) before saving: the project's Prettier, the language server, or gofmt / rustfmt / ruff / black. Untrusted projects get Prettier without their config, gofmt, rustfmt, ruff or black."
               >
                 <select
                   className={inputClass}
