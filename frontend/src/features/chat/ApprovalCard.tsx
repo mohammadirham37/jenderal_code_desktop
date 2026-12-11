@@ -11,6 +11,7 @@ const GRANT_FOR_KIND: Record<string, string> = {
   delete_file: "delete_files",
   run_command: "run_commands",
   fetch_url: "fetch_urls",
+  web_search: "fetch_urls",
   mcp_tool: "mcp_tools",
 };
 

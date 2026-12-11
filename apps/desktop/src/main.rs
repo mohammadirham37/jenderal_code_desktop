@@ -236,6 +236,8 @@ fn main() {
             commands::enhance_prompt,
             commands::cancel_generation,
             commands::decide_approval,
+            commands::answer_question,
+            commands::agent_tool_catalog,
             commands::set_session_model,
             commands::set_session_agent,
             commands::set_policy_mode,

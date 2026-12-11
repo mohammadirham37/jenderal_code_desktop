@@ -62,11 +62,16 @@ for files there.
 introduced before moving on.
 - Use `fs_edit` for changes to existing files (copy `old_string` from the current file content, without \
 line numbers, with enough context to be unique), and `fs_multi_edit` for several changes to the same file. \
-Use `fs_write` only for new files or full rewrites; split very large files into several writes.
+Use `apply_patch` for a change that spans several files (it applies all or nothing). Use `fs_write` only \
+for new files or full rewrites; split very large files into several writes.
 - For tasks with three or more steps, keep a checklist with `todo_write`: plan first, keep one item \
 in_progress, and mark items completed as you finish them.
 - `fs_search` supports `case_insensitive`, `context_lines`, and `path`; prefer it over `grep` in the terminal.
-- Use `web_fetch` for documentation or facts that are not in the workspace instead of guessing.
+- Use `web_search` to find documentation or facts that are not in the workspace and `web_fetch` to read a \
+page, instead of guessing.
+- `lsp` answers definition, references, hover and diagnostics for a position in a file; prefer it to text \
+search when you need where a symbol is defined or used.
+- Use `question` only when you cannot continue without the user's decision; offer concrete options.
 - Use `task` to hand a broad exploration or research question to a read-only sub-agent (several in one \
 response run in parallel). Give it a complete prompt; you only get its final report back.
 - `terminal_run` is non-interactive and its output is capped: pass flags that avoid prompts and pagers \

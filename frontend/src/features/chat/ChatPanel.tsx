@@ -66,7 +66,7 @@ const STATUS_LABEL: Record<string, string> = {
   thinking: "Thinking…",
   streaming: "Writing…",
   running_tool: "Running tools…",
-  waiting_approval: "Waiting for your approval…",
+  waiting_approval: "Waiting for you…",
 };
 
 const POLICY_OPTIONS: {

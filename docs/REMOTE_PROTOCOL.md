@@ -336,6 +336,8 @@ dari `fs.find`, maks. 20) dan `images:[{mime, data}]` (base64 tanpa prefix
 supaya pesan terenkripsi tetap di bawah batas frame 1 MiB). Aturan vision dan ukuran sama dengan desktop. Pesan dengan
 lampiran tidak bisa dipakai untuk `chat.steer`.
 
+Tool `question` (agent bertanya ke user) belum bisa dijawab dari ponsel: turn menunggu dengan tool run `question` berstatus `running` dan event `status` `waiting_approval` yang `detail`-nya meminta jawaban di aplikasi desktop; dari ponsel hanya bisa menunggu atau `chat.cancel`.
+
 ### 6.7 Files dan Editor
 
 Path selalu relatif terhadap root proyek; desktop menolak path yang keluar dari

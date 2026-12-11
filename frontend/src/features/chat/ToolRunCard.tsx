@@ -11,7 +11,11 @@ import {
   FolderTree,
   BookOpen,
   Bot,
+  CircleHelp,
+  Code2,
+  FileDiff,
   Globe,
+  ListTodo,
   ListChecks,
   Plug,
   Loader2,
@@ -24,14 +28,20 @@ import {
 } from "lucide-react";
 import type { ToolRunRecord } from "@/lib/ipc";
 import { Badge } from "@/components/ui";
+import { QuestionCard } from "./QuestionCard";
 
 const TOOL_META: Record<string, { icon: typeof FileEdit; label: string }> = {
   fs_read: { icon: FileSearch, label: "Read file" },
   fs_write: { icon: FilePlus, label: "Write file" },
   fs_edit: { icon: FileEdit, label: "Edit file" },
   fs_multi_edit: { icon: FileEdit, label: "Edit file" },
+  apply_patch: { icon: FileDiff, label: "Apply patch" },
   web_fetch: { icon: Globe, label: "Fetch" },
+  web_search: { icon: Search, label: "Web search" },
   todo_write: { icon: ListChecks, label: "Todos" },
+  todo_read: { icon: ListTodo, label: "Read todos" },
+  question: { icon: CircleHelp, label: "Question" },
+  lsp: { icon: Code2, label: "Language server" },
   task: { icon: Bot, label: "Sub-agent" },
   skill: { icon: BookOpen, label: "Skill" },
   fs_delete: { icon: Trash2, label: "Delete" },
@@ -69,10 +79,27 @@ export function statusVisual(status: ToolRunRecord["status"]) {
   }
 }
 
-export function ToolRunCard({
+/** Files named in an `apply_patch` patch, for the card header. */
+function patchFiles(patch: unknown): string | null {
+  if (typeof patch !== "string") return null;
+  const files = [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim());
+  if (!files.length) return null;
+  return files.length === 1 ? files[0] : `${files[0]} +${files.length - 1} more`;
+}
+
+export function ToolRunCard(props: {
+  run: ToolRunRecord;
+  onOpenPath?: (path: string) => void;
+  onOpenDiff?: (key: string, title: string, diff: string) => void;
+}) {
+  // Questions render as their own card: interactive while the agent waits.
+  if (props.run.tool_name === "question") return <QuestionCard run={props.run} />;
+  return <ToolRunRow {...props} />;
+}
+
+function ToolRunRow({
   run,
   onOpenPath,
-  onOpenDiff,
 }: {
   run: ToolRunRecord;
   onOpenPath?: (path: string) => void;
@@ -83,7 +110,14 @@ export function ToolRunCard({
   const Icon = meta.icon;
   const visual = statusVisual(run.status);
   const pathArg = (run.args?.path as string) ?? null;
-  const cmdArg = ((run.args?.command ?? run.args?.url ?? run.args?.description ?? run.args?.name) as string) ?? null;
+  const cmdArg =
+    ((run.args?.command ??
+      run.args?.url ??
+      run.args?.query ??
+      run.args?.operation ??
+      run.args?.description ??
+      run.args?.name) as string) ??
+    (run.tool_name === "apply_patch" ? patchFiles(run.args?.patch) : null);
   const todos = run.tool_name === "todo_write" && run.status === "success" ? parseTodos(run.args?.todos) : null;
 
   return (
