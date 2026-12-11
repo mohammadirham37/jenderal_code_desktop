@@ -924,6 +924,12 @@ export interface CloudPass {
   expires_at: string;
   /** The pass's hidden cost cap was reached: shown as used up. */
   exhausted: boolean;
+  /** > 0: requests_total/requests_used count per rolling window of this many hours. */
+  window_hours: number;
+  /** When the running window ends and its requests come back; null while no window runs. */
+  window_resets_at: string | null;
+  /** The free-tier pass: never expires (expires_at is the window end). */
+  free: boolean;
 }
 
 export interface CloudAccount {
@@ -959,6 +965,8 @@ export interface CloudPlan {
   price_idr: number;
   requests: number;
   duration_hours: number;
+  /** > 0: `requests` is per rolling window of this many hours. */
+  window_hours: number;
   models: string[];
 }
 

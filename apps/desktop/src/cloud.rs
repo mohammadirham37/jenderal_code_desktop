@@ -125,6 +125,17 @@ pub struct CloudPass {
     pub expires_at: String,
     #[serde(default)]
     pub exhausted: bool,
+    /// > 0: `requests_total`/`requests_used` count per rolling window of
+    /// this many hours (docs/CLOUD_API.md).
+    #[serde(default)]
+    pub window_hours: i64,
+    /// When the running window ends and the requests come back; `None`
+    /// while no window is running.
+    #[serde(default)]
+    pub window_resets_at: Option<String>,
+    /// The free-tier pass (never expires; `expires_at` is the window end).
+    #[serde(default)]
+    pub free: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,6 +158,9 @@ pub struct CloudPlan {
     pub price_idr: i64,
     pub requests: i64,
     pub duration_hours: i64,
+    /// > 0: `requests` is per rolling window of this many hours.
+    #[serde(default)]
+    pub window_hours: i64,
     #[serde(default)]
     pub models: Vec<String>,
 }

@@ -432,9 +432,14 @@ menyembunyikan bagian ini.
 CloudAccount = {user:{id, email, name, billing:"prepaid"|"standard"},
                 requests_left:int, expires_at:string|null,
                 passes:[{id, plan_code, plan_name, requests_total, requests_used,
-                         models:[string], starts_at, expires_at, exhausted:bool}]}
+                         models:[string], starts_at, expires_at, exhausted:bool,
+                         window_hours:int, window_resets_at:string|null, free:bool}]}
 ```
-`plan_code:"free-daily"` = jatah gratis hari ini (reset tengah malam WIB).
+`window_hours > 0`: `requests_total`/`requests_used` berlaku per jendela
+bergulir sekian jam (mulai dari request pertama); `window_resets_at` = kapan
+jatah penuh lagi (null bila jendela belum berjalan). `free:true` = pass gratis
+(`plan_code:"free"`, tanpa kedaluwarsa; `expires_at`-nya berisi akhir jendela).
+`plan_code:"free-daily"` = pass gratis harian lama (reset tengah malam WIB).
 
 ## 7. QR pairing
 

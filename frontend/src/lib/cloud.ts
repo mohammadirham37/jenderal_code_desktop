@@ -1,6 +1,6 @@
 /** Open Settings at the JenderalCode Cloud section (e.g. from a chat error
  *  saying the plan ran out). */
-import { api } from "@/lib/ipc";
+import { api, type CloudPass } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
 import { useProviders } from "@/stores/providers";
 
@@ -42,4 +42,42 @@ export async function signInToCloud() {
     await chat.setModel(CLOUD_PROVIDER_ID, CLOUD_DEFAULT_MODEL).catch(() => {});
   }
   return account;
+}
+
+// ---- Passes (docs/CLOUD_API.md: rolling 5-hour windows) ----
+
+export const isFreePass = (p: CloudPass) => p.free || p.plan_code === "free" || p.plan_code === "free-daily";
+
+export const passLeft = (p: CloudPass) => (p.exhausted ? 0 : Math.max(0, p.requests_total - p.requests_used));
+
+export const passTitle = (p: CloudPass) => (isFreePass(p) ? "Free" : p.plan_name);
+
+/** Passes worth showing: with requests left, or waiting for their window to reset. */
+export const shownPasses = (passes: CloudPass[]) =>
+  passes.filter((p) => !p.exhausted && (passLeft(p) > 0 || !!p.window_resets_at));
+
+/** "14:30", or "Sat 14:30" when not today. */
+export function clockTime(iso: string) {
+  const d = new Date(iso);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(undefined, sameDay ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+/** "87/100 per 5 h · resets 14:30 · until 11 Jan", without what does not apply. */
+export function passDetail(p: CloudPass) {
+  const parts = [`${passLeft(p)}/${p.requests_total}${p.window_hours > 0 ? ` per ${p.window_hours} h` : ""}`];
+  if (p.window_hours > 0 && p.window_resets_at) parts.push(`resets ${clockTime(p.window_resets_at)}`);
+  if (!isFreePass(p)) parts.push(`until ${day(p.expires_at)}`);
+  return parts.join(" · ");
+}
+
+/** Earliest time a used-up window gives requests back, if any. */
+export function nextReset(passes: CloudPass[]) {
+  const t = passes
+    .filter((p) => !p.exhausted && p.window_resets_at && passLeft(p) === 0)
+    .map((p) => p.window_resets_at as string)
+    .sort()[0];
+  return t ?? null;
 }

@@ -18,22 +18,27 @@ Both repositories are public: no secrets, hosts or keys in either.
   install (`name = "JenderalCode Desktop · <device name>"`, `kind = "desktop"`).
   It authenticates both inference and the `/api/desktop/*` endpoints below
   (`Authorization: Bearer jr-…`). Signing out revokes it.
-- **Plan**: something to buy. v1 ships one plan:
+- **Plan**: something to buy. On sale now:
 
   | code | name | price | requests | valid for | models | hidden cost cap |
   |---|---|---|---|---|---|---|
-  | `daily-400` | Harian 400 | Rp10.000 | 400 | 24 h from payment | `irham-model-flash` | US$0.45 |
+  | `monthly-400` | Bulanan | Rp25.000 | 400 per 5-hour window | 30 days from payment | `irham-model-flash` | none |
 
-  Plans live in a `plans` table (admin-editable); the cost cap is never sent
-  to clients.
-- **Free tier**: every prepaid account gets a pass with `plan_code =
-  "free-daily"` for the current day (00:00–24:00 in the router's time zone,
-  WIB), created when first needed (account, `/v1/models`, inference). Default
-  100 requests of `irham-model-flash` (router setting
-  `cloud_free_daily_requests`, `0` turns it off), with a hidden cost cap in the
-  same ratio as the paid plan. It is listed in `passes` like any other pass.
-  Unsoed emails (`@unsoed.ac.id`, `@mhs.unsoed.ac.id`) get 400 by default
-  (`cloud_free_daily_requests_unsoed`).
+  `daily-400` (Harian 400, Rp10.000, 400 requests for 24 h) is no longer sold;
+  passes already bought stay valid. Plans live in a `plans` table
+  (admin-editable); a cost cap is never sent to clients.
+- **Windows**: a plan or pass with `window_hours > 0` gives its `requests`
+  **per window**, not in total. Windows roll: the first request starts one,
+  it ends `window_hours` later, and the next request after that starts a new
+  window with the full allowance.
+- **Free tier**: every prepaid account gets one pass with `plan_code =
+  "free"` ("Gratis") that never expires, created when first needed
+  (account, `/v1/models`, inference): 100 requests of `irham-model-flash` per
+  5-hour window (router setting `cloud_free_daily_requests`, the old name;
+  `0` turns it off), no cost cap. Unsoed emails (`@unsoed.ac.id`,
+  `@mhs.unsoed.ac.id`) get 400 per window (`cloud_free_daily_requests_unsoed`).
+  It is listed in `passes` like any other pass; requests come from the pass
+  that expires first, so the free pass is used last.
 - **One device at a time (free tier)**: when an account without a usable paid
   pass sends an inference request from one device token while another of its
   device tokens was active in the last 2 minutes (a request started or
@@ -117,22 +122,28 @@ payment gateway not configured or failing), `rate_limited` (429).
   "user": { "id": 12, "email": "a@gmail.com", "name": "A", "billing": "prepaid" },
   "passes": [ …Pass… ],             // active ones, soonest expiry first
   "requests_left": 312,               // sum over active passes
-  "expires_at": "2026-12-12T07:05:00Z" // latest expiry among active passes, or null
+  "expires_at": "2026-12-12T07:05:00Z" // latest expiry among active paid passes, or null
 }
 ```
 `Pass`:
 ```json
-{ "id": 3, "plan_code": "daily-400", "plan_name": "Harian 400",
+{ "id": 3, "plan_code": "monthly-400", "plan_name": "Bulanan",
   "requests_total": 400, "requests_used": 88, "models": ["irham-model-flash"],
-  "starts_at": "…", "expires_at": "…", "exhausted": false }
+  "starts_at": "…", "expires_at": "…", "exhausted": false,
+  "window_hours": 5, "window_resets_at": "2026-12-12T12:05:00Z", "free": false }
 ```
 `exhausted` is true when the hidden cost cap was reached (the pass shows as used up).
+With `window_hours > 0`, `requests_total`/`requests_used` count in the running
+window; `window_resets_at` is when it ends (null while no window runs, i.e. the
+full allowance is available). `free` marks the free-tier pass, whose
+`expires_at` holds the window end (older clients show it as "until").
 
 ### `GET /api/desktop/plans`
 ```json
-{ "plans": [ { "code": "daily-400", "name": "Harian 400",
-  "description": "400 request · berlaku 24 jam", "price_idr": 10000,
-  "requests": 400, "duration_hours": 24, "models": ["irham-model-flash"] } ] }
+{ "plans": [ { "code": "monthly-400", "name": "Bulanan",
+  "description": "400 request per 5 jam · berlaku 30 hari", "price_idr": 25000,
+  "requests": 400, "duration_hours": 720, "window_hours": 5,
+  "models": ["irham-model-flash"] } ] }
 ```
 
 ### `GET /api/desktop/usage`
@@ -150,15 +161,15 @@ all requests of the user (failed ones included, counted in `errors`). No cost.
 
 ### `POST /api/desktop/orders`
 ```json
-{ "plan_code": "daily-400" }
+{ "plan_code": "monthly-400" }
 ```
 → `201`
 ```json
 {
   "order": {
     "id": "JC-20261211-8F3K2Q",      // also the SumoPod order_id
-    "plan_code": "daily-400",
-    "amount_idr": 10000,
+    "plan_code": "monthly-400",
+    "amount_idr": 25000,
     "status": "pending",              // pending | paid | failed | expired
     "qris": "00020101021226…",        // QRIS payload to render as a QR code
     "payment_url": "https://…",       // hosted page, fallback (opened in the browser)

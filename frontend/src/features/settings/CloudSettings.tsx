@@ -10,7 +10,7 @@ import { useCloud } from "@/stores/cloud";
 import { Button, Spinner } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { GoogleMark } from "@/components/GoogleMark";
-import { signInToCloud } from "@/lib/cloud";
+import { isFreePass, nextReset, clockTime, passDetail, passLeft, passTitle, shownPasses, signInToCloud } from "@/lib/cloud";
 
 const rupiah = (n: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
@@ -112,7 +112,7 @@ export function CloudSettings() {
       <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
         <p className="mb-3 text-[13px] text-neutral-600 dark:text-neutral-400">
           Use JenderalCode's own model without your own API key: sign in with your Google account, get free requests
-          every day, buy a plan with QRIS when you need more, and pick{" "}
+          every 5 hours, buy a plan with QRIS when you need more, and pick{" "}
           <span className="font-mono">JenderalCode Cloud</span> in the model menu.
         </p>
         <div className="flex items-center gap-2">
@@ -133,7 +133,10 @@ export function CloudSettings() {
     );
   }
 
-  const active = account.passes.filter((p) => !p.exhausted && p.requests_used < p.requests_total);
+  const active = shownPasses(account.passes);
+  const paid = active.filter((p) => !isFreePass(p));
+  const reset = nextReset(account.passes);
+  const free = account.passes.find((p) => isFreePass(p) && p.window_hours > 0);
 
   return (
     <div className="space-y-4">
@@ -158,8 +161,17 @@ export function CloudSettings() {
             <div className="font-mono text-[22px] font-semibold tabular-nums">{account.requests_left}</div>
           </div>
           <div>
-            <div className="eyebrow mb-1">Valid until</div>
-            <div className="text-[13px]">{active.length ? when(account.expires_at) : "No active plan"}</div>
+            <div className="eyebrow mb-1">{paid.length ? "Plan valid until" : "Plan"}</div>
+            <div className="text-[13px]">
+              {paid.length
+                ? when(account.expires_at)
+                : free
+                  ? `Free · ${free.requests_total} requests every ${free.window_hours} hours`
+                  : "No active plan"}
+              {account.requests_left === 0 && reset && (
+                <div className="text-[12px] text-neutral-500">Requests come back at {clockTime(reset)}</div>
+              )}
+            </div>
           </div>
         </div>
         {active.length > 0 && (
@@ -167,15 +179,13 @@ export function CloudSettings() {
             {active.map((p) => (
               <div key={p.id} className="text-[12px]">
                 <div className="mb-0.5 flex justify-between text-neutral-500">
-                  <span>{p.plan_code === "free-daily" ? "Free today · resets at midnight" : p.plan_name}</span>
-                  <span className="font-mono tabular-nums">
-                    {p.requests_total - p.requests_used} / {p.requests_total} · until {when(p.expires_at)}
-                  </span>
+                  <span>{passTitle(p)}</span>
+                  <span className="font-mono tabular-nums">{passDetail(p)}</span>
                 </div>
                 <div className="h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                   <div
                     className="h-full bg-accent-500"
-                    style={{ width: `${(100 * (p.requests_total - p.requests_used)) / p.requests_total}%` }}
+                    style={{ width: `${(100 * passLeft(p)) / p.requests_total}%` }}
                   />
                 </div>
               </div>

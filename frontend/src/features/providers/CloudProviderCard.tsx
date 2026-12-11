@@ -98,7 +98,7 @@ export function CloudProviderCard() {
         <>
           <p className="mt-2 text-[12px] text-neutral-500">
             Chat with JenderalCode's own model without an API key: sign in with your Google account and get free
-            requests every day.
+            requests every 5 hours.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="primary" size="sm" onClick={() => void signIn()} disabled={signingIn}>

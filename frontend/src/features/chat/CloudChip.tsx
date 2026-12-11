@@ -6,10 +6,17 @@ import { useShallow } from "zustand/react/shallow";
 import { Cloud } from "lucide-react";
 import { useChat } from "@/stores/chat";
 import { useCloud } from "@/stores/cloud";
-import { CLOUD_PROVIDER_ID, openCloudSettings, signInToCloud } from "@/lib/cloud";
-
-const when = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+import {
+  CLOUD_PROVIDER_ID,
+  clockTime,
+  nextReset,
+  openCloudSettings,
+  passDetail,
+  passLeft,
+  passTitle,
+  shownPasses,
+  signInToCloud,
+} from "@/lib/cloud";
 
 export function CloudChip() {
   const { sessions, activeSessionId, status } = useChat(
@@ -27,9 +34,16 @@ export function CloudChip() {
 
   if (!onCloud) return null;
 
-  const active = (account?.passes ?? []).filter((p) => !p.exhausted && p.requests_used < p.requests_total);
+  const active = shownPasses(account?.passes ?? []);
+  const reset = nextReset(account?.passes ?? []);
   const low = account && account.requests_left <= 10;
-  const label = !loaded ? "…" : account ? `${account.requests_left} left` : "signed out";
+  const label = !loaded
+    ? "…"
+    : !account
+      ? "signed out"
+      : account.requests_left === 0 && reset
+        ? `0 left · back ${clockTime(reset)}`
+        : `${account.requests_left} left`;
 
   return (
     <div className="relative">
@@ -64,23 +78,23 @@ export function CloudChip() {
                       <div key={p.id}>
                         <div className="mb-0.5 flex justify-between gap-2 text-[11px] text-neutral-500">
                           <span className="truncate">
-                            {p.plan_code === "free-daily" ? "Free today" : p.plan_name}
+                            {passTitle(p)}
                           </span>
                           <span className="shrink-0 font-mono tabular-nums">
-                            {p.requests_total - p.requests_used}/{p.requests_total} · {when(p.expires_at)}
+                            {passDetail(p)}
                           </span>
                         </div>
                         <div className="h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                           <div
                             className="h-full bg-accent-500"
-                            style={{ width: `${(100 * (p.requests_total - p.requests_used)) / p.requests_total}%` }}
+                            style={{ width: `${(100 * passLeft(p)) / p.requests_total}%` }}
                           />
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-2 text-neutral-500">No requests left today. Buy a plan or wait for tomorrow's free requests.</p>
+                  <p className="mt-2 text-neutral-500">No requests left. Buy a plan, or wait for the free requests to come back.</p>
                 )}
                 <button
                   className="mt-3 w-full rounded border border-neutral-200 py-1 font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
