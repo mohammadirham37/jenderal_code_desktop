@@ -202,7 +202,7 @@ pub fn desktop_name() -> String {
     name.chars().take(64).collect()
 }
 
-fn qr_svg(data: &str) -> anyhow::Result<String> {
+pub(crate) fn qr_svg(data: &str) -> anyhow::Result<String> {
     use qrcode::render::svg;
     let code = qrcode::QrCode::new(data.as_bytes())?;
     Ok(code
@@ -1545,19 +1545,25 @@ pub fn remote_mobile_download() -> Result<MobileDownload, String> {
 /// from the webview: only this fixed address can be opened.
 #[tauri::command]
 pub async fn remote_open_mobile_download() -> Result<(), String> {
-    let url = MOBILE_DOWNLOAD_URL;
+    open_in_browser(MOBILE_DOWNLOAD_URL).await
+}
+
+/// Open `url` in the system browser. Callers pass fixed or checked URLs only,
+/// never one taken straight from the webview.
+pub(crate) async fn open_in_browser(url: &str) -> Result<(), String> {
+    let url = url.to_string();
     tokio::task::spawn_blocking(move || {
         let mut cmd = if cfg!(target_os = "macos") {
             let mut c = std::process::Command::new("open");
-            c.arg(url);
+            c.arg(&url);
             c
         } else if cfg!(windows) {
             let mut c = std::process::Command::new("rundll32");
-            c.args(["url.dll,FileProtocolHandler", url]);
+            c.args(["url.dll,FileProtocolHandler", &url]);
             c
         } else {
             let mut c = std::process::Command::new("xdg-open");
-            c.arg(url);
+            c.arg(&url);
             c
         };
         cmd.stdin(std::process::Stdio::null())

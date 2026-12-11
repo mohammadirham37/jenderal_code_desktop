@@ -3,6 +3,7 @@
 mod agent_detect;
 mod agent_usage;
 mod browser;
+mod cloud;
 mod commands;
 mod quit;
 mod remote;
@@ -215,6 +216,15 @@ fn main() {
             remote::remote_status,
             remote::remote_mobile_download,
             remote::remote_open_mobile_download,
+            cloud::cloud_sign_in,
+            cloud::cloud_cancel_sign_in,
+            cloud::cloud_sign_out,
+            cloud::cloud_account,
+            cloud::cloud_plans,
+            cloud::cloud_create_order,
+            cloud::cloud_order,
+            cloud::cloud_orders,
+            cloud::cloud_open_payment,
             remote::remote_apply_settings,
             remote::remote_set_activity,
             remote::remote_start_pairing,

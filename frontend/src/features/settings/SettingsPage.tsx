@@ -1,6 +1,7 @@
 /** Settings: appearance, permissions, usage dashboard, privacy & data. */
 import { useEffect, useState } from "react";
 import {
+  Cloud,
   BarChart3,
   Bot,
   Coins,
@@ -22,6 +23,7 @@ import { SkillsSettings } from "./SkillsSettings";
 import { McpSettings } from "./McpSettings";
 import { UpdateSettings } from "./UpdateSettings";
 import { RemoteSettings } from "./RemoteSettings";
+import { CloudSettings } from "./CloudSettings";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { confirmAction } from "@/lib/confirm";
 
@@ -88,6 +90,14 @@ export function SettingsPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <div className="mx-auto max-w-3xl space-y-8">
+          {/* JenderalCode Cloud */}
+          <section id="cloud">
+            <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+              <Cloud size={13} /> JenderalCode Cloud
+            </h2>
+            <CloudSettings />
+          </section>
+
           {/* Updates */}
           <section id="updates">
             <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">

@@ -644,6 +644,16 @@ export const api = {
     invoke<{ url: string; apk_url: string; qr_svg: string }>("remote_mobile_download"),
   /** Open that page in the system browser (fixed URL). */
   remoteOpenMobileDownload: () => invoke<void>("remote_open_mobile_download"),
+  // JenderalCode Cloud (docs/CLOUD_API.md)
+  cloudSignIn: () => invoke<CloudAccount>("cloud_sign_in"),
+  cloudCancelSignIn: () => invoke<void>("cloud_cancel_sign_in"),
+  cloudSignOut: () => invoke<void>("cloud_sign_out"),
+  cloudAccount: () => invoke<CloudAccount | null>("cloud_account"),
+  cloudPlans: () => invoke<CloudPlan[]>("cloud_plans"),
+  cloudCreateOrder: (planCode: string) => invoke<CloudOrder>("cloud_create_order", { planCode }),
+  cloudOrder: (id: string) => invoke<CloudOrder>("cloud_order", { id }),
+  cloudOrders: () => invoke<CloudOrder[]>("cloud_orders"),
+  cloudOpenPayment: (id: string) => invoke<void>("cloud_open_payment", { id }),
   remoteApplySettings: () => invoke<RemoteStatus>("remote_apply_settings"),
   remoteSetActivity: (items: RemoteAgentActivity[]) => invoke<void>("remote_set_activity", { items }),
   remoteStartPairing: () => invoke<RemotePairingStarted>("remote_start_pairing"),
@@ -745,3 +755,56 @@ export const events = {
   terminalResized: (cb: (e: { terminal_id: string; cols: number; rows: number }) => void): Promise<UnlistenFn> =>
     listen<{ terminal_id: string; cols: number; rows: number }>("terminal://resized", (ev) => cb(ev.payload)),
 };
+
+// ---- JenderalCode Cloud (docs/CLOUD_API.md) ----
+
+export interface CloudUser {
+  id: number;
+  email: string;
+  name: string;
+  billing: string;
+}
+
+export interface CloudPass {
+  id: number;
+  plan_code: string;
+  plan_name: string;
+  requests_total: number;
+  requests_used: number;
+  models: string[];
+  starts_at: string;
+  expires_at: string;
+  /** The pass's hidden cost cap was reached: shown as used up. */
+  exhausted: boolean;
+}
+
+export interface CloudAccount {
+  user: CloudUser;
+  passes: CloudPass[];
+  requests_left: number;
+  expires_at: string | null;
+}
+
+export interface CloudPlan {
+  code: string;
+  name: string;
+  description: string;
+  price_idr: number;
+  requests: number;
+  duration_hours: number;
+  models: string[];
+}
+
+export interface CloudOrder {
+  id: string;
+  plan_code: string;
+  amount_idr: number;
+  status: "pending" | "paid" | "failed" | "expired";
+  qris: string | null;
+  payment_url: string | null;
+  expires_at: string | null;
+  created_at: string;
+  paid_at: string | null;
+  /** QR of `qris`, rendered by the backend. */
+  qr_svg: string | null;
+}

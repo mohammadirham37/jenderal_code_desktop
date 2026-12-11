@@ -46,6 +46,7 @@ import { TodoDock, ToolRunCard } from "./ToolRunCard";
 import { ApprovalCard } from "./ApprovalCard";
 import { ContextMeter } from "./ContextMeter";
 import { confirmAction } from "@/lib/confirm";
+import { openCloudSettings } from "@/lib/cloud";
 import { ADD_TO_CHAT_EVENT, usePathDrop, type DraggedPath } from "@/lib/pathDrag";
 
 export type ChatVariant = "side" | "full";
@@ -456,6 +457,14 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       {chat.lastError && (
         <div className="flex items-start gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[12px] text-red-400">
           <span className="min-w-0 flex-1 break-words">{chat.lastError}</span>
+          {/no_active_pass|insufficient_quota/.test(chat.lastError) && (
+            <button
+              className="shrink-0 rounded border border-red-500/40 px-1.5 font-medium hover:bg-red-500/20"
+              onClick={openCloudSettings}
+            >
+              Buy a plan
+            </button>
+          )}
           <button
             className="shrink-0 rounded px-1 hover:bg-red-500/20"
             title="Dismiss"
