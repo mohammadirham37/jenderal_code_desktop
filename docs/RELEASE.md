@@ -185,6 +185,48 @@ Windows juga belum ditandatangani (SmartScreen akan memperingatkan).
    menampilkan versi baru. App yang terpasang menawarkan update paling lambat
    6 jam kemudian (atau lewat Settings → Updates → Check for updates).
 
+## Code signing Windows (SignPath)
+
+Build Windows ditandatangani Authenticode lewat SignPath Foundation (gratis
+untuk open source; kebijakan di `docs/CODE_SIGNING.md`, wajib tetap ada di
+README). Selama variabel `SIGNPATH_ORGANIZATION_ID` belum diisi, workflow
+membangun Windows seperti biasa tanpa tanda tangan.
+
+Urutan di `release.yml` (job Windows): `tauri build --no-bundle` →
+`scripts/release/patch-bundle-type.mjs` menulis tipe bundle NSIS ke exe
+(bundler biasanya melakukannya saat membuat installer, dan itu merusak
+tanda tangan) → SignPath menandatangani exe → `tauri bundle --bundles nsis
+--no-binary-patching` → SignPath menandatangani installer → `tauri signer
+sign` membuat `.sig` updater dari installer yang sudah ditandatangani.
+Setiap rilis membuat **dua** signing request yang harus di-approve di
+SignPath (workflow menunggu maksimal 2 jam per request).
+
+Pengaturan di GitHub (Settings → Secrets and variables → Actions):
+
+| Nama | Jenis | Isi |
+|------|-------|-----|
+| `SIGNPATH_API_TOKEN` | secret | API token user CI dari SignPath |
+| `SIGNPATH_ORGANIZATION_ID` | variable | Organization ID SignPath (mengaktifkan signing) |
+| `SIGNPATH_PROJECT_SLUG` | variable | opsional, default `jenderalcode-desktop` |
+| `SIGNPATH_SIGNING_POLICY_SLUG` | variable | opsional, default `release-signing` |
+| `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` | variable | opsional, default `exe` |
+
+Artifact configuration di SignPath (artifact dari GitHub selalu berupa zip):
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="*.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
+```
+
+Di SignPath, project harus memakai trusted build system GitHub.com untuk
+repo ini agar asal artifact diverifikasi.
+
 ## Aturan untuk agen
 
 - Jangan menulis host, user, IP, path home/remote, atau kredensial ke file

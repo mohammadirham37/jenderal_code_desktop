@@ -41,6 +41,15 @@ jobs:
           - os: windows-latest
             bundles: nsis
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      # SignPath reads the job and downloads the artifact it signs.
+      actions: read
+    env:
+      # Windows binaries are Authenticode-signed through SignPath once the
+      # repository variable SIGNPATH_ORGANIZATION_ID (and the secret
+      # SIGNPATH_API_TOKEN) are set; until then they ship unsigned.
+      SIGNPATH: ${{ matrix.os == 'windows-latest' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     defaults:
       run:
         shell: bash
@@ -79,6 +88,7 @@ jobs:
         run: npm --prefix frontend ci && npm --prefix frontend run build
 
       - name: Build and sign
+        if: env.SIGNPATH != 'true'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
@@ -95,6 +105,82 @@ jobs:
             [ "$RUNNER_OS" = macOS ] && [ -d target/universal-apple-darwin/release/bundle/macos/JenderalCode.app ] || exit 1
             echo "::warning::tauri's DMG step failed; making the DMG with hdiutil"
           fi
+
+      # Windows with Authenticode (SignPath). The bundler writes the bundle
+      # type into the app binary, which would break a signature made
+      # earlier, so the order is: build the binary, write the type
+      # (patch-bundle-type.mjs), sign it, make the installer without
+      # patching, sign the installer, then sign it for the updater.
+      # Each signing request waits for a release approval in SignPath.
+      - name: Build the app binary
+        if: env.SIGNPATH == 'true'
+        run: |
+          npx --yes @tauri-apps/cli@2 build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
+          node scripts/release/patch-bundle-type.mjs target/release/jenderalcode-desktop.exe
+
+      - id: unsigned-app
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: target/release/jenderalcode-desktop.exe
+          if-no-files-found: error
+
+      - name: Sign the app binary
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'jenderalcode-desktop' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'exe' }}
+          github-artifact-id: ${{ steps.unsigned-app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed-app
+
+      - name: Make the installer
+        if: env.SIGNPATH == 'true'
+        run: |
+          valid() { pwsh -NoProfile -Command "exit [int]((Get-AuthenticodeSignature '$1').Status -ne 'Valid')"; }
+          valid signed-app/jenderalcode-desktop.exe || { echo "app binary is not signed"; exit 1; }
+          cp signed-app/jenderalcode-desktop.exe target/release/jenderalcode-desktop.exe
+          npx --yes @tauri-apps/cli@2 bundle --bundles nsis --no-binary-patching \
+            --config '{"build":{"beforeBundleCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
+          valid target/release/jenderalcode-desktop.exe || { echo "app binary changed while bundling"; exit 1; }
+
+      - id: unsigned-installer
+        if: env.SIGNPATH == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+
+      - name: Sign the installer
+        if: env.SIGNPATH == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'jenderalcode-desktop' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG || 'exe' }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed-installer
+
+      - name: Sign the installer for the updater
+        if: env.SIGNPATH == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          f=$(ls signed-installer/*-setup.exe)
+          pwsh -NoProfile -Command "exit [int]((Get-AuthenticodeSignature '$f').Status -ne 'Valid')" \
+            || { echo "installer is not signed"; exit 1; }
+          cp "$f" target/release/bundle/nsis/
+          npx --yes @tauri-apps/cli@2 signer sign "target/release/bundle/nsis/$(basename "$f")"
 
       - name: Collect
         env:

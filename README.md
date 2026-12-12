@@ -7,6 +7,8 @@ Dibangun sesuai *JenderalCode-Desktop-PRD.md* v1.0 (MVP).
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue)
 ![Stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%202%20%2B%20React%20%2B%20TypeScript-orange)
 
+Unduh dari [GitHub Releases](https://github.com/mohammadirham37/jenderal_code_desktop/releases) · [Code signing policy](docs/CODE_SIGNING.md)
+
 ## Prinsip utama
 
 - **One workspace, many agents** — berpindah provider dan agent tanpa berpindah aplikasi.
@@ -174,6 +176,10 @@ SQLite (`jenderalcode.db`) menyimpan metadata aplikasi sesuai PRD §11: `workspa
 ## Roadmap pasca-MVP
 
 Mengikuti PRD: integrasi MCP & LSP (P1), multi-agent workflow & plugin system (P2), dan adapter external agent yang lebih dalam.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Build Windows (aplikasi dan installer) ditandatangani dari workflow rilis GitHub Actions; peran tim dan kebijakan privasi ada di [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 
 ## Lisensi
 
