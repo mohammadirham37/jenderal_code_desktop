@@ -26,6 +26,7 @@ import { Spinner } from "@/components/ui";
 import { Logo } from "@/components/Logo";
 import { UpdateDialog } from "@/components/UpdateDialog";
 import { startUpdateChecks, useUpdater } from "@/stores/updater";
+import { t } from "@/lib/i18n";
 
 // Secondary views load on demand to keep the startup bundle small.
 const named = <K extends string>(p: Promise<Record<K, React.ComponentType>>, k: K) =>
@@ -36,6 +37,7 @@ const SessionsPage = lazy(() => named(import("@/features/sessions/SessionsPage")
 const SettingsPage = lazy(() => named(import("@/features/settings/SettingsPage"), "SettingsPage"));
 const EditorScrollTest = lazy(() => named(import("@/features/workspace/EditorScrollTest"), "EditorScrollTest"));
 
+// Labels are translated at render time (`t(item.label)`).
 const NAV: { view: View; label: string; icon: typeof Boxes; needsWorkspace?: boolean }[] = [
   { view: "welcome", label: "Projects", icon: Boxes },
   { view: "workspace", label: "Workspace", icon: MessageSquareCode, needsWorkspace: true },
@@ -122,7 +124,7 @@ function AppShell() {
       <aside className="flex w-14 flex-col items-center justify-between border-r border-neutral-200 bg-neutral-100 py-3 dark:border-neutral-800 dark:bg-neutral-925">
         <div className="flex flex-col items-center gap-1">
           <button
-            title="JenderalCode — projects"
+            title={t("JenderalCode: projects")}
             onClick={() => useApp.getState().setView("welcome")}
             className="mb-3 transition-transform hover:-rotate-3"
           >
@@ -132,11 +134,12 @@ function AppShell() {
             const disabled = item.needsWorkspace && !workspace;
             const active = view === item.view;
             const Icon = item.icon;
+            const label = t(item.label);
             return (
               <button
                 key={item.view}
-                title={disabled ? `${item.label} — open a project first` : item.label}
-                aria-label={item.label}
+                title={disabled ? t("{label}: open a project first", { label }) : label}
+                aria-label={label}
                 aria-current={active ? "page" : undefined}
                 disabled={disabled}
                 onClick={() => useApp.getState().setView(item.view)}
@@ -157,8 +160,8 @@ function AppShell() {
         <div className="flex flex-col items-center gap-1.5">
           {newVersion && (
             <button
-              title={`Update to v${newVersion}`}
-              aria-label={`Update to v${newVersion}`}
+              title={t("Update to v{version}", { version: newVersion })}
+              aria-label={t("Update to v{version}", { version: newVersion })}
               onClick={() => useUpdater.getState().setDialogOpen(true)}
               className="relative flex h-8 w-8 items-center justify-center rounded-[5px] text-accent-600 hover:bg-accent-500/10 dark:text-accent-400"
             >
@@ -170,14 +173,14 @@ function AppShell() {
           {zoom !== 1 && (
             <button
               onClick={() => void useApp.getState().resetZoom()}
-              title={`Zoom ${Math.round(zoom * 100)}% — click or press ${isMac ? "⌘0" : "Ctrl+0"} to reset`}
+              title={t("Zoom {pct}%: click or press {key} to reset", { pct: Math.round(zoom * 100), key: isMac ? "⌘0" : "Ctrl+0" })}
               className="rounded-[4px] border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-[11px] text-neutral-600 transition-colors hover:border-accent-500 hover:text-accent-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"
             >
               {Math.round(zoom * 100)}%
             </button>
           )}
           <button
-            title="Toggle theme"
+            title={t("Toggle theme")}
             onClick={() =>
               useApp.getState().updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" })
             }

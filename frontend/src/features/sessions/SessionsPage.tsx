@@ -7,6 +7,7 @@ import { api, type SessionSummary } from "@/lib/ipc";
 import { Badge, Button, EmptyState, IconButton, inputClass } from "@/components/ui";
 import { formatRelative, truncate } from "@/lib/format";
 import { confirmAction } from "@/lib/confirm";
+import { t } from "@/lib/i18n";
 
 export function SessionsPage() {
   const sessions = useChat((s) => s.sessions);
@@ -30,19 +31,19 @@ export function SessionsPage() {
   };
 
   const list = results ?? sessions;
-  const wsName = (id: string) => workspaces.find((w) => w.id === id)?.name ?? "Unknown project";
+  const wsName = (id: string) => workspaces.find((w) => w.id === id)?.name ?? t("Unknown project");
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 px-4 dark:border-neutral-800">
         <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
-          <Clock size={16} className="text-accent-500" /> Sessions
+          <Clock size={16} className="text-accent-500" /> {t("Sessions")}
         </h1>
         <div className="relative ml-auto w-72">
           <Search size={12} className="absolute left-2.5 top-2.5 text-neutral-500" />
           <input
             className={`${inputClass} pl-7`}
-            placeholder="Search conversations…"
+            placeholder={t("Search conversations…")}
             value={query}
             onChange={(e) => void runSearch(e.target.value)}
           />
@@ -53,8 +54,8 @@ export function SessionsPage() {
         {list.length === 0 && (
           <EmptyState
             icon={<MessageSquare size={28} />}
-            title={query ? "No matching sessions" : "No sessions yet"}
-            hint={query ? undefined : "Start a conversation in the workspace."}
+            title={query ? t("No matching sessions") : t("No sessions yet")}
+            hint={query ? undefined : t("Start a conversation in a project.")}
           />
         )}
         <div className="overflow-hidden rounded-md border border-neutral-200 dark:border-neutral-800">
@@ -77,11 +78,11 @@ export function SessionsPage() {
                 }}
               >
                 <div className="flex items-center gap-2 text-xs font-medium">
-                  {truncate(s.title || "Untitled", 64)}
+                  {truncate(s.title || t("Untitled"), 64)}
                   {s.message_count > 0 && (
-                    <Badge tone="neutral">{s.message_count} msg</Badge>
+                    <Badge tone="neutral">{t("{n} msg", { n: s.message_count })}</Badge>
                   )}
-                  {s.policy_mode === "yolo" && <Badge tone="amber">full access</Badge>}
+                  {s.policy_mode === "yolo" && <Badge tone="amber">{t("full access")}</Badge>}
                 </div>
                 <div className="flex items-center gap-2 text-[12px] text-neutral-500">
                   <GitBranch size={9} /> {wsName(s.workspace_id)}
@@ -90,18 +91,18 @@ export function SessionsPage() {
                 </div>
               </button>
               <IconButton
-                title="Rename"
+                title={t("Rename")}
                 onClick={async () => {
-                  const title = window.prompt("New title", s.title);
+                  const title = window.prompt(t("New title"), s.title);
                   if (title) await rename(s.id, title);
                 }}
               >
                 <Pencil size={12} />
               </IconButton>
               <IconButton
-                title="Delete"
+                title={t("Delete")}
                 onClick={async () => {
-                  if (await confirmAction(`Delete session "${s.title}" and its history?`))
+                  if (await confirmAction(t("Delete session \"{title}\" and its history?", { title: s.title })))
                     await removeSession(s.id);
                 }}
               >

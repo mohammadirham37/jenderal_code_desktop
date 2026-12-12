@@ -6,6 +6,7 @@ import { memo, useMemo, useState } from "react";
 import { ChevronDown, Maximize2 } from "lucide-react";
 import type { ToolRunRecord } from "@/lib/ipc";
 import { parseUnifiedDiff, type DiffFile, type DiffLine } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Changed lines shown before "Show all". */
 const COLLAPSED_CHANGES = 14;
@@ -115,15 +116,15 @@ export const InlineDiff = memo(
           {sections.map((s, si) => (
             <div key={si}>
               <div className="flex items-center gap-2 bg-neutral-50 px-2.5 py-1 font-mono text-[11px] dark:bg-neutral-925">
-                <span className="min-w-0 truncate text-neutral-700 dark:text-neutral-300">{s.file.path || "(file)"}</span>
-                {s.file.binary && <span className="text-neutral-500">binary</span>}
+                <span className="min-w-0 truncate text-neutral-700 dark:text-neutral-300">{s.file.path || t("(file)")}</span>
+                {s.file.binary && <span className="text-neutral-500">{t("binary")}</span>}
                 <span className="shrink-0 text-emerald-700 dark:text-emerald-400">+{s.file.additions}</span>
                 <span className="shrink-0 text-red-700 dark:text-red-400">−{s.file.deletions}</span>
                 {si === 0 && run.diff && onOpenDiff && (
                   <button
-                    title="Open in diff view"
+                    title={t("Open in diff view")}
                     className="ml-auto shrink-0 rounded-[3px] p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
-                    onClick={() => onOpenDiff(`run:${run.id}`, files.length === 1 ? s.file.path : "Patch", run.diff!)}
+                    onClick={() => onOpenDiff(`run:${run.id}`, files.length === 1 ? s.file.path : t("Patch"), run.diff!)}
                   >
                     <Maximize2 size={11} />
                   </button>
@@ -161,7 +162,7 @@ export const InlineDiff = memo(
             className="flex w-full items-center gap-1 border-t border-neutral-200 px-2.5 py-1 text-left text-[11px] text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:border-neutral-800 dark:hover:bg-neutral-800/50 dark:hover:text-neutral-200"
           >
             <ChevronDown size={11} className={all ? "rotate-180" : ""} />
-            {all ? "Show less" : `Show all (${lineCount} lines)`}
+            {all ? t("Show less") : t("Show all ({n} lines)", { n: lineCount })}
           </button>
         )}
       </div>

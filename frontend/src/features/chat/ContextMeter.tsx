@@ -6,6 +6,7 @@ import { useChat } from "@/stores/chat";
 import { useProviders } from "@/stores/providers";
 import type { MessageRecord, ModelInfo } from "@/lib/ipc";
 import { formatCost, formatTokens } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 /** Typical context windows, used only when the provider doesn't report one. */
 const KNOWN_WINDOWS: [RegExp, number][] = [
@@ -75,7 +76,7 @@ export function ContextMeter() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        aria-label={`Context ${pctLabel} used`}
+        aria-label={t("Context {pct} used", { pct: pctLabel })}
       >
         <svg width="16" height="16" viewBox="0 0 16 16" className="-rotate-90">
           <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.2" className="stroke-neutral-300 dark:stroke-neutral-700" />
@@ -100,32 +101,32 @@ export function ContextMeter() {
       {open && (
         <div className="absolute bottom-full right-0 z-40 mb-1 w-64 rounded-md border border-neutral-200 bg-white p-3 text-[12px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
           <div className="mb-1.5 flex items-center justify-between font-semibold">
-            <span>Context window</span>
+            <span>{t("Context window")}</span>
             <span className={tone}>{pctLabel}</span>
           </div>
           <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
             <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: stroke }} />
           </div>
-          <Row label="Used" value={`${reported ? "" : "≈"}${formatTokens(used)} / ${formatTokens(ctxWindow.tokens)}`} />
+          <Row label={t("Used")} value={`${reported ? "" : "≈"}${formatTokens(used)} / ${formatTokens(ctxWindow.tokens)}`} />
           {!ctxWindow.known && (
             <div className="mb-1.5 text-[11px] leading-snug text-neutral-500">
-              Window size not reported by the provider — using a typical value for this model.
+              {t("Window size not reported by the provider — using a typical value for this model.")}
             </div>
           )}
           {!reported && (
             <div className="mb-1.5 text-[11px] leading-snug text-neutral-500">
-              Estimated from message length until the provider reports usage.
+              {t("Estimated from message length until the provider reports usage.")}
             </div>
           )}
           <div className="my-2 border-t border-neutral-200 dark:border-neutral-800" />
-          <div className="mb-1 font-semibold">This conversation</div>
-          <Row label="Input tokens" value={formatTokens(usage?.total_input ?? 0)} />
-          <Row label="Output tokens" value={formatTokens(usage?.total_output ?? 0)} />
-          <Row label="Model requests" value={String(usage?.requests ?? 0)} />
-          <Row label="Est. cost" value={formatCost(usage?.total_cost)} />
+          <div className="mb-1 font-semibold">{t("This conversation")}</div>
+          <Row label={t("Input tokens")} value={formatTokens(usage?.total_input ?? 0)} />
+          <Row label={t("Output tokens")} value={formatTokens(usage?.total_output ?? 0)} />
+          <Row label={t("Model requests")} value={String(usage?.requests ?? 0)} />
+          <Row label={t("Est. cost")} value={formatCost(usage?.total_cost)} />
           {pct >= 85 && (
             <div className="mt-2 rounded bg-red-500/10 px-2 py-1 text-[11px] text-red-500">
-              Context is almost full — older messages will be trimmed. Consider starting a new conversation.
+              {t("Context is almost full — older messages will be trimmed. Consider starting a new conversation.")}
             </div>
           )}
         </div>

@@ -102,6 +102,8 @@ export const useApp = create<AppState>((set, get) => ({
   layout: readStoredLayout(),
 
   init: async () => {
+    // The app remounts when the UI language changes: keep the current view.
+    if (get().ready) return;
     // Re-apply the persisted zoom (the early attempt at import time may have
     // raced the IPC bridge).
     void get().setZoom(readStoredZoom());

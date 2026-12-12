@@ -5,6 +5,7 @@ import { ArrowUpCircle, Check, RotateCw } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useUpdater } from "@/stores/updater";
 import { Spinner } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 async function checkAndOpen() {
   const u = useUpdater.getState();
@@ -22,22 +23,22 @@ export function UpdateButton({ showVersion = false }: { showVersion?: boolean })
   if (u.version && u.status !== "current" && u.status !== "checking") {
     return (
       <button
-        title={`Update to v${u.version}`}
+        title={t("Update to v{version}", { version: u.version })}
         onClick={() => useUpdater.getState().setDialogOpen(true)}
         className={`${base} border-accent-500/60 bg-accent-500/10 text-accent-700 hover:bg-accent-500/20 dark:text-accent-300`}
       >
-        <ArrowUpCircle size={12} /> Update v{u.version}
+        <ArrowUpCircle size={12} /> {t("Update v{version}", { version: u.version })}
       </button>
     );
   }
 
   const busy = u.status === "checking" || u.status === "downloading" || u.status === "restarting";
   const label =
-    u.status === "checking" ? "Checking…" : u.status === "current" ? "Up to date" : u.status === "error" ? "Retry check" : "Check updates";
+    u.status === "checking" ? t("Checking…") : u.status === "current" ? t("Up to date") : u.status === "error" ? t("Retry check") : t("Check updates");
   const title =
     u.status === "error" && u.error
-      ? `Could not check for updates: ${u.error}`
-      : `JenderalCode${u.current ? ` v${u.current}` : ""} — check for updates`;
+      ? t("Could not check for updates: {error}", { error: u.error })
+      : t("{app}: check for updates", { app: `JenderalCode${u.current ? ` v${u.current}` : ""}` });
 
   return (
     <button

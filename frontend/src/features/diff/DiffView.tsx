@@ -3,13 +3,14 @@ import { useMemo, useState } from "react";
 import { FileDiff, Plus, Minus } from "lucide-react";
 import { parseUnifiedDiff } from "@/lib/format";
 import { Button, EmptyState } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 export function DiffView({ diff, title }: { diff: string; title: string }) {
   const files = useMemo(() => parseUnifiedDiff(diff), [diff]);
   const [split, setSplit] = useState(false);
 
   if (!diff.trim()) {
-    return <EmptyState icon={<FileDiff size={24} />} title="No changes" />;
+    return <EmptyState icon={<FileDiff size={24} />} title={t("No changes")} />;
   }
   if (files.length === 0) {
     // Not a git-style diff (e.g. a plain preview); show raw.
@@ -34,7 +35,7 @@ export function DiffView({ diff, title }: { diff: string; title: string }) {
           <span className="text-red-500">−{totalDel}</span>
         </div>
         <Button size="sm" onClick={() => setSplit(!split)}>
-          {split ? "Unified" : "Split"}
+          {split ? t("Unified") : t("Split")}
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -42,7 +43,7 @@ export function DiffView({ diff, title }: { diff: string; title: string }) {
           <div key={f.path} className="border-b border-neutral-200 last:border-b-0 dark:border-neutral-800">
             <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs dark:border-neutral-800 dark:bg-neutral-925">
               <span className="font-mono">{f.path}</span>
-              {f.binary && <span className="text-neutral-500">(binary)</span>}
+              {f.binary && <span className="text-neutral-500">{t("(binary)")}</span>}
               <span className="text-emerald-500">+{f.additions}</span>
               <span className="text-red-500">−{f.deletions}</span>
             </div>

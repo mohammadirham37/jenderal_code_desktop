@@ -5,6 +5,7 @@ import { Gauge, RotateCw } from "lucide-react";
 import { api, type AgentUsageReport, type AgentUsageStatus, type UsageWindow } from "@/lib/ipc";
 import { formatRelative, formatUntil } from "@/lib/format";
 import { IconButton } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 /** Reopening within this window shows the cached reports. */
 const STALE_MS = 60_000;
@@ -63,7 +64,7 @@ export function AgentUsageButton({ align = "left" }: { align?: "left" | "right" 
   return (
     <div ref={ref} className="relative flex items-center">
       <button
-        title="Subscription limits of your agent CLIs (Claude Code, Codex, …)"
+        title={t("Subscription limits of your agent CLIs (Claude Code, Codex, …)")}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={`ml-0.5 flex h-6 items-center gap-1.5 rounded-[4px] px-2 font-mono text-[11.5px] tracking-wide transition-colors ${
@@ -73,19 +74,19 @@ export function AgentUsageButton({ align = "left" }: { align?: "left" | "right" 
         }`}
       >
         <Gauge size={12} />
-        Usage
+        {t("Usage")}
       </button>
       {open && (
         <div className={`animate-rise absolute ${align === "right" ? "right-0" : "left-0"} top-full z-30 mt-1 w-80 rounded-[6px] border border-neutral-200 bg-white shadow-lg dark:border-neutral-800 dark:bg-neutral-900`}>
           <div className="flex items-center justify-between border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
-            <span className="eyebrow">Agent usage</span>
-            <IconButton title="Refresh" className="h-6 w-6" disabled={loading} onClick={() => void load()}>
+            <span className="eyebrow">{t("Agent usage")}</span>
+            <IconButton title={t("Refresh")} className="h-6 w-6" disabled={loading} onClick={() => void load()}>
               <RotateCw size={12} className={loading ? "animate-spin" : ""} />
             </IconButton>
           </div>
           <div className="max-h-[70vh] overflow-y-auto p-1">
             {error && <div className="px-2 py-3 text-xs text-red-500">{error}</div>}
-            {!reports && !error && <div className="px-2 py-3 text-xs text-neutral-500">Loading…</div>}
+            {!reports && !error && <div className="px-2 py-3 text-xs text-neutral-500">{t("Loading…")}</div>}
             {reports?.map((r) => <ReportCard key={r.id} report={r} />)}
           </div>
         </div>
@@ -108,7 +109,7 @@ function ReportCard({ report }: { report: AgentUsageReport }) {
               report.status === "error" || report.status === "expired" ? "text-red-500" : "text-neutral-500"
             }`}
           >
-            {status}
+            {t(status)}
           </span>
         )}
       </div>
@@ -143,7 +144,7 @@ function WindowRow({ window: w }: { window: UsageWindow }) {
       )}
       {(w.resets_at || w.detail) && (
         <div className="mt-0.5 font-mono text-[11px] text-neutral-500">
-          {w.resets_at ? `resets ${formatUntil(w.resets_at)}` : null}
+          {w.resets_at ? t("resets {when}", { when: formatUntil(w.resets_at) }) : null}
           {w.resets_at && w.detail ? " · " : null}
           {w.detail}
         </div>

@@ -10,6 +10,7 @@ import { useCloud } from "@/stores/cloud";
 import { Badge, Button, Spinner } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { GoogleMark } from "@/components/GoogleMark";
+import { t } from "@/lib/i18n";
 
 export function CloudProviderCard() {
   const [account, setAccount] = useState<CloudAccount | null>(null);
@@ -50,7 +51,7 @@ export function CloudProviderCard() {
   };
 
   const signOut = async () => {
-    if (!(await confirmAction("Sign out of JenderalCode Cloud AI on this computer?"))) return;
+    if (!(await confirmAction(t("Sign out of JenderalCode Cloud AI on this computer?")))) return;
     await api.cloudSignOut().catch(() => {});
     setAccount(null);
     useCloud.getState().set(null);
@@ -64,7 +65,7 @@ export function CloudProviderCard() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
             JenderalCode Cloud AI
-            <Badge tone={account ? "green" : "neutral"}>{account ? "signed in" : "signed out"}</Badge>
+            <Badge tone={account ? "green" : "neutral"}>{account ? t("signed in") : t("signed out")}</Badge>
           </div>
           <div className="mt-0.5 font-mono text-[12px] text-neutral-500">{CLOUD_DEFAULT_MODEL}</div>
         </div>
@@ -72,7 +73,7 @@ export function CloudProviderCard() {
 
       {loading ? (
         <div className="mt-3 flex items-center gap-2 text-[12px] text-neutral-500">
-          <Spinner /> Loading…
+          <Spinner /> {t("Loading…")}
         </div>
       ) : account ? (
         <>
@@ -82,33 +83,34 @@ export function CloudProviderCard() {
               <span className="font-mono text-[14px] font-semibold tabular-nums text-neutral-800 dark:text-neutral-100">
                 {account.requests_left}
               </span>{" "}
-              requests left
+              {t("requests left")}
             </span>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Button size="sm" onClick={openCloudSettings}>
-              <Settings2 size={11} /> Plans & usage
+              <Settings2 size={11} /> {t("Plans & usage")}
             </Button>
             <Button size="sm" onClick={() => void signOut()}>
-              <LogOut size={11} /> Sign out
+              <LogOut size={11} /> {t("Sign out")}
             </Button>
           </div>
         </>
       ) : (
         <>
           <p className="mt-2 text-[12px] text-neutral-500">
-            Chat with JenderalCode's own model without an API key: sign in with your Google account and get free
-            requests every 5 hours.
+            {t(
+              "Chat with JenderalCode's own model without an API key: sign in with your Google account and get free requests every 5 hours.",
+            )}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="primary" size="sm" onClick={() => void signIn()} disabled={signingIn}>
-              {signingIn ? <Spinner /> : <GoogleMark />} Sign in with Google
+              {signingIn ? <Spinner /> : <GoogleMark />} {t("Sign in with Google")}
             </Button>
             {signingIn && (
               <>
-                <span className="text-[12px] text-neutral-500">Finish signing in in your browser…</span>
+                <span className="text-[12px] text-neutral-500">{t("Finish signing in in your browser…")}</span>
                 <Button size="sm" onClick={() => void api.cloudCancelSignIn()}>
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               </>
             )}

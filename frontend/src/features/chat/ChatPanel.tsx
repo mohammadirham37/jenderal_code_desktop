@@ -59,6 +59,7 @@ import {
 } from "@/lib/cloud";
 import { GoogleMark } from "@/components/GoogleMark";
 import { ADD_TO_CHAT_EVENT, usePathDrop, type DraggedPath } from "@/lib/pathDrag";
+import { t, tn } from "@/lib/i18n";
 
 export type ChatVariant = "side" | "full";
 
@@ -239,7 +240,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       setEnhanceUndo(draft);
       textareaRef.current?.focus();
     } catch (e) {
-      setNotice(`Could not enhance the prompt: ${String(e)}`);
+      setNotice(t("Could not enhance the prompt: {error}", { error: String(e) }));
     } finally {
       setEnhancing(false);
     }
@@ -257,7 +258,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       if (mode === "steer" && files.length === 0 && pics.length === 0) {
         await useChat.getState().steer(text);
       } else {
-        if (mode === "steer") setNotice("Messages with files or images can't steer; queued for after this turn.");
+        if (mode === "steer") setNotice(t("Messages with files or images can't steer; queued for after this turn."));
         useChat.getState().enqueue(text, files, pics);
       }
       return;
@@ -276,17 +277,21 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
   const addImages = async (blobs: Blob[]) => {
     if (blobs.length === 0) return;
     if (vision === false) {
-      setNotice(`${session?.model_name ?? "This model"} does not accept images. Pick a model with vision to send them.`);
+      setNotice(
+        session?.model_name
+          ? t("{model} does not accept images. Pick a model with vision to send them.", { model: session.model_name })
+          : t("This model does not accept images. Pick a model with vision to send them."),
+      );
       return;
     }
     const room = MAX_IMAGES - images.length;
-    if (room <= 0) return setNotice(`At most ${MAX_IMAGES} images per message.`);
+    if (room <= 0) return setNotice(t("At most {n} images per message.", { n: MAX_IMAGES }));
     try {
       const prepared = await Promise.all(blobs.slice(0, room).map(prepareImage));
       setImages((cur) => [...cur, ...prepared].slice(0, MAX_IMAGES));
-      if (blobs.length > room) setNotice(`At most ${MAX_IMAGES} images per message.`);
+      if (blobs.length > room) setNotice(t("At most {n} images per message.", { n: MAX_IMAGES }));
     } catch (e) {
-      setNotice(`Could not read the image: ${String(e)}`);
+      setNotice(t("Could not read the image: {error}", { error: String(e) }));
     }
   };
 
@@ -323,7 +328,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
         textareaRef.current?.focus();
       }
     } catch (e) {
-      setNotice(`Could not attach the files: ${String(e)}`);
+      setNotice(t("Could not attach the files: {error}", { error: String(e) }));
     }
   };
 
@@ -333,7 +338,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       multiple: true,
       directory: false,
       defaultPath: workspace.root_path,
-      title: "Attach files",
+      title: t("Attach files"),
     });
     await attachPaths(Array.isArray(selected) ? selected : selected ? [selected] : []);
   };
@@ -418,16 +423,20 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
     if (!chat.activeSessionId) return;
     const cps = await api.listCheckpoints(chat.activeSessionId);
     if (!cps.length) {
-      setNotice("No checkpoints for this session yet.");
+      setNotice(t("No checkpoints for this session yet."));
       return;
     }
     if (
       await confirmAction(
-        `Restore ${cps.length} file(s) to their state before this session's agent edits? Current changes to those files will be overwritten.`,
+        tn(
+          cps.length,
+          "Restore {n} file to its state before this session's agent edits? Current changes to that file will be overwritten.",
+          "Restore {n} files to their state before this session's agent edits? Current changes to those files will be overwritten.",
+        ),
       )
     ) {
       const n = await api.restoreCheckpoints(chat.activeSessionId);
-      setNotice(`Restored ${n} file(s).`);
+      setNotice(tn(n, "Restored {n} file.", "Restored {n} files."));
     }
   };
 
@@ -443,12 +452,12 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       {/* Header */}
       <div className="relative flex h-10 shrink-0 items-center gap-1.5 border-b border-neutral-200 px-3 dark:border-neutral-800">
         <span className="min-w-0 truncate font-display text-[15px] font-semibold" title={session?.title}>
-          {session?.title ?? "New conversation"}
+          {session?.title ?? t("New conversation")}
         </span>
         <div className="ml-auto flex items-center gap-0.5">
           {!full && (
             <div className="relative">
-              <IconButton title="Session history" onClick={() => setHistoryMenu(!historyMenu)}>
+              <IconButton title={t("Session history")} onClick={() => setHistoryMenu(!historyMenu)}>
                 <History size={13} />
               </IconButton>
               {historyMenu && (
@@ -472,11 +481,11 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               )}
             </div>
           )}
-          <IconButton title="Restore files to pre-agent state (checkpoints)" onClick={() => void restoreCheckpoints()}>
+          <IconButton title={t("Restore files to pre-agent state (checkpoints)")} onClick={() => void restoreCheckpoints()}>
             <Undo2 size={13} />
           </IconButton>
           <IconButton
-            title="New conversation"
+            title={t("New conversation")}
             onClick={() => workspace && void useChat.getState().newSession(workspace.id)}
           >
             <MessageSquarePlus size={13} />
@@ -487,14 +496,14 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
       {chat.lastError && (
         <div className="flex items-start gap-2 border-b border-red-500/30 bg-red-500/10 px-3 py-1.5 text-[12px] text-red-400">
           <span className="min-w-0 flex-1 break-words">
-            {isDeviceConflict(chat.lastError) ? DEVICE_CONFLICT_TEXT : chat.lastError}
+            {isDeviceConflict(chat.lastError) ? t(DEVICE_CONFLICT_TEXT) : chat.lastError}
           </span>
           {isDeviceConflict(chat.lastError) && (
             <button
               className="shrink-0 rounded border border-red-500/40 px-1.5 font-medium hover:bg-red-500/20"
               onClick={openCloudSettings}
             >
-              Sign in again
+              {t("Sign in again")}
             </button>
           )}
           {/no_active_pass|insufficient_quota/.test(chat.lastError) && (
@@ -502,12 +511,12 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               className="shrink-0 rounded border border-red-500/40 px-1.5 font-medium hover:bg-red-500/20"
               onClick={openCloudSettings}
             >
-              Buy a plan
+              {t("Buy a plan")}
             </button>
           )}
           <button
             className="shrink-0 rounded px-1 hover:bg-red-500/20"
-            title="Dismiss"
+            title={t("Dismiss")}
             onClick={() => useChat.setState({ lastError: null })}
           >
             <X size={11} />
@@ -546,7 +555,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           {busy && (
             <div className="flex items-center gap-1.5 text-[12px] text-accent-600 dark:text-accent-400">
               <Spinner className="h-3 w-3" />
-              {STATUS_LABEL[chat.status] ?? chat.status}
+              {STATUS_LABEL[chat.status] ? t(STATUS_LABEL[chat.status]) : chat.status}
               {chat.statusDetail && (
                 <span className="min-w-0 truncate text-neutral-500">— {chat.statusDetail}</span>
               )}
@@ -568,7 +577,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           {enhanceUndo !== null && !enhancing && (
             <div className="mb-1.5 flex items-center gap-2 rounded-md bg-accent-500/10 px-2.5 py-1 text-[12px] text-accent-700 dark:text-accent-300">
               <PenLine size={11} className="shrink-0" />
-              <span className="min-w-0 flex-1 truncate">Prompt enhanced. Review it, then send.</span>
+              <span className="min-w-0 flex-1 truncate">{t("Prompt enhanced. Review it, then send.")}</span>
               <button
                 className="font-medium underline-offset-2 hover:underline"
                 onClick={() => {
@@ -577,10 +586,10 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                   textareaRef.current?.focus();
                 }}
               >
-                Undo
+                {t("Undo")}
               </button>
               <button className="text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => setEnhanceUndo(null)}>
-                Dismiss
+                {t("Dismiss")}
               </button>
             </div>
           )}
@@ -609,7 +618,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           >
             {dragOver && (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-md bg-accent-500/10 font-mono text-[12px] uppercase tracking-wider text-accent-600 dark:text-accent-400">
-                Drop to attach · project files as @, images as images, other files as paths
+                {t("Drop to attach · project files as @, images as images, other files as paths")}
               </div>
             )}
             {images.length > 0 && (
@@ -618,11 +627,11 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                   <span key={i} className="group/img relative">
                     <img
                       src={imageUrl(img)}
-                      alt={`Pasted image ${i + 1}`}
+                      alt={t("Pasted image {n}", { n: i + 1 })}
                       className="h-14 w-14 rounded-[4px] border border-neutral-200 object-cover dark:border-neutral-700"
                     />
                     <button
-                      title="Remove image"
+                      title={t("Remove image")}
                       onClick={() => setImages((cur) => cur.filter((_, j) => j !== i))}
                       className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-neutral-900 text-white group-hover/img:flex dark:bg-neutral-100 dark:text-neutral-900"
                     >
@@ -641,7 +650,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                   >
                     <span className="truncate">{a}</span>
                     <button
-                      title="Remove"
+                      title={t("Remove")}
                       onClick={() => setAttachments((x) => x.filter((y) => y !== a))}
                     >
                       <X size={10} />
@@ -672,9 +681,9 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               placeholder={
                 workspace
                   ? full
-                    ? "Describe what you want to build, fix, or understand…"
-                    : "Ask the agent…"
-                  : "Open a project first"
+                    ? t("Describe what you want to build, fix, or understand…")
+                    : t("Ask the agent…")
+                  : t("Open a project first")
               }
               disabled={!workspace}
               readOnly={enhancing}
@@ -684,12 +693,12 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               }`}
             />
             <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 px-1.5 pb-1.5 pt-1">
-              <IconButton className="shrink-0" title="Attach project files" onClick={() => void pickFiles()}>
+              <IconButton className="shrink-0" title={t("Attach project files")} onClick={() => void pickFiles()}>
                 <Paperclip size={13} />
               </IconButton>
               <IconButton
-                title={`Enhance prompt: rewrite the draft with this session's model (${isMac ? "⌘⇧E" : "Ctrl+Shift+E"})`}
-                aria-label="Enhance prompt"
+                title={t("Enhance prompt: rewrite the draft with this session's model ({shortcut})", { shortcut: isMac ? "⌘⇧E" : "Ctrl+Shift+E" })}
+                aria-label={t("Enhance prompt")}
                 disabled={!input.trim() || enhancing || !session?.model_name}
                 onClick={() => void enhance()}
                 className={`shrink-0 ${enhancing ? "text-accent-600 dark:text-accent-400" : ""}`}
@@ -704,25 +713,25 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                   <>
                     {input.trim() && (
                       <>
-                        <IconButton title={`Steer the running turn (${isMac ? "⌘" : "Ctrl+"}Enter)`} onClick={() => void send(undefined, "steer")}>
+                        <IconButton title={t("Steer the running turn ({shortcut})", { shortcut: `${isMac ? "⌘" : "Ctrl+"}Enter` })} onClick={() => void send(undefined, "steer")}>
                           <Navigation size={13} />
                         </IconButton>
-                        <IconButton title="Queue for after this turn (Enter)" onClick={() => void send()}>
+                        <IconButton title={t("Queue for after this turn (Enter)")} onClick={() => void send()}>
                           <ListPlus size={13} />
                         </IconButton>
                       </>
                     )}
                     <button
-                      title="Stop"
+                      title={t("Stop")}
                       onClick={() => void useChat.getState().cancel()}
                       className="flex h-7 items-center gap-1 rounded-[5px] bg-red-600 px-2 font-mono text-[11px] uppercase tracking-wider text-white hover:bg-red-500"
                     >
-                      <Square size={9} fill="currentColor" /> Stop
+                      <Square size={9} fill="currentColor" /> {t("Stop")}
                     </button>
                   </>
                 ) : (
                   <button
-                    title={`Send (Enter · ${isMac ? "⇧⏎" : "Shift+Enter"} for a new line)`}
+                    title={t("Send (Enter · {shortcut} for a new line)", { shortcut: isMac ? "⇧⏎" : "Shift+Enter" })}
                     onClick={() => void send()}
                     disabled={(!input.trim() && images.length === 0) || !chat.activeSessionId}
                     className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-accent-600 text-white transition-colors hover:bg-accent-700 disabled:bg-neutral-200 disabled:text-neutral-400 dark:bg-accent-400 dark:text-neutral-950 dark:hover:bg-accent-300 dark:disabled:bg-neutral-800 dark:disabled:text-neutral-600"
@@ -737,8 +746,12 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           {full && !cloudSignedOut && (
             <div className="mt-1.5 text-center text-[11px] text-neutral-400">
               {busy
-                ? `Enter to queue · ${isMac ? "⌘" : "Ctrl+"}Enter to steer the running turn · Shift+Enter for newline`
-                : `Enter to send · Shift+Enter for newline · @ to attach a file · drop files here${vision === false ? "" : " · paste images"}`}
+                ? t("Enter to queue · {shortcut} to steer the running turn · Shift+Enter for newline", {
+                    shortcut: `${isMac ? "⌘" : "Ctrl+"}Enter`,
+                  })
+                : vision === false
+                  ? t("Enter to send · Shift+Enter for newline · @ to attach a file · drop files here")
+                  : t("Enter to send · Shift+Enter for newline · @ to attach a file · drop files here · paste images")}
             </div>
           )}
         </div>
@@ -756,8 +769,9 @@ function CloudSignInGate() {
     <div className="ticks rounded-md border border-neutral-300 bg-white px-4 py-4 text-center dark:border-neutral-700 dark:bg-neutral-925">
       <div className="eyebrow text-accent-600 dark:text-accent-400">JenderalCode Cloud AI</div>
       <p className="mx-auto mt-1.5 max-w-md text-[13px] text-neutral-600 dark:text-neutral-300">
-        Sign in with Google to chat with the built-in agent. Agent CLIs such as Claude Code or Codex keep working in
-        their own tabs (the + button above).
+        {t(
+          "Sign in with Google to chat with the built-in agent. Agent CLIs such as Claude Code or Codex keep working in their own tabs (the + button above).",
+        )}
       </p>
       <button
         disabled={busy}
@@ -775,14 +789,14 @@ function CloudSignInGate() {
         className="mt-3 inline-flex h-8 items-center gap-2 rounded-[5px] border border-neutral-300 bg-white px-3 text-[13px] font-medium hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800"
       >
         {busy ? <Spinner className="h-3.5 w-3.5" /> : <GoogleMark />}
-        {busy ? "Waiting for the browser…" : "Sign in with Google"}
+        {busy ? t("Waiting for the browser…") : t("Sign in with Google")}
       </button>
       {busy && (
         <button
           className="ml-2 text-[12px] text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
           onClick={() => void api.cloudCancelSignIn().catch(() => {})}
         >
-          Cancel
+          {t("Cancel")}
         </button>
       )}
       {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
@@ -814,20 +828,20 @@ function PendingMessages({
   return (
     <div className="animate-rise mb-1.5 divide-y divide-neutral-200 overflow-hidden rounded-[5px] border border-neutral-200 bg-neutral-50 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
       {steering.map((m) => (
-        <div key={m.id} className={row} title="Joins the running turn after its current step">
+        <div key={m.id} className={row} title={t("Joins the running turn after its current step")}>
           <Navigation size={11} className="shrink-0 text-accent-600 dark:text-accent-400" />
-          <span className="eyebrow shrink-0 text-accent-600 dark:text-accent-400">Steer</span>
+          <span className="eyebrow shrink-0 text-accent-600 dark:text-accent-400">{t("Steer")}</span>
           <span className="min-w-0 flex-1 truncate text-neutral-700 dark:text-neutral-300">{m.text}</span>
           <Spinner className="h-3 w-3 shrink-0 text-neutral-400" />
         </div>
       ))}
       {queued.map((m, i) => (
         <div key={m.id} className={`group ${row}`}>
-          <span className="eyebrow w-10 shrink-0">{i === 0 ? "Next" : `#${i + 1}`}</span>
+          <span className="eyebrow w-10 shrink-0">{i === 0 ? t("Next") : `#${i + 1}`}</span>
           <span className="min-w-0 flex-1 truncate text-neutral-700 dark:text-neutral-300">{m.text}</span>
           {m.images.length > 0 && (
             <span className="shrink-0 font-mono text-[11px] text-neutral-500">
-              {m.images.length} image{m.images.length === 1 ? "" : "s"}
+              {tn(m.images.length, "{n} image", "{n} images")}
             </span>
           )}
           {m.attachments.length > 0 && (
@@ -838,7 +852,7 @@ function PendingMessages({
           )}
           {canSteer && m.attachments.length === 0 && m.images.length === 0 && (
             <button
-              title="Steer the running turn with this message now"
+              title={t("Steer the running turn with this message now")}
               onClick={() => void useChat.getState().steerQueued(m.id)}
               className="shrink-0 rounded-[3px] p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-accent-600 dark:hover:bg-neutral-800 dark:hover:text-accent-400"
             >
@@ -846,7 +860,7 @@ function PendingMessages({
             </button>
           )}
           <button
-            title="Remove from queue"
+            title={t("Remove from queue")}
             onClick={() => useChat.getState().removeQueued(m.id)}
             className="shrink-0 rounded-[3px] p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-red-500 dark:hover:bg-neutral-800"
           >
@@ -856,12 +870,12 @@ function PendingMessages({
       ))}
       {held && queued.length > 0 && (
         <div className={`${row} justify-between text-[12px] text-neutral-500`}>
-          <span>Queue paused: the last turn was stopped or failed.</span>
+          <span>{t("Queue paused: the last turn was stopped or failed.")}</span>
           <button
             onClick={onSendNext}
             className="flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-accent-600 hover:bg-accent-500/10 dark:text-accent-400"
           >
-            <Play size={9} fill="currentColor" /> Send next
+            <Play size={9} fill="currentColor" /> {t("Send next")}
           </button>
         </div>
       )}
@@ -886,7 +900,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
   const currentProfile = profiles.find((p) => p.id === session?.agent_profile_id);
   const currentPolicy = session?.policy_mode ?? currentProfile?.policy_mode ?? "safe";
   const policyMeta = POLICY_OPTIONS.find((o) => o.value === currentPolicy) ?? POLICY_OPTIONS[0];
-  const modelLabel = session?.model_name ?? "Select model";
+  const modelLabel = session?.model_name ?? t("Select model");
 
   const chip =
     "flex min-w-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800";
@@ -894,7 +908,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <div className="relative shrink-0">
-        <button className={chip} onClick={() => toggle("agent")} title="Agent profile">
+        <button className={chip} onClick={() => toggle("agent")} title={t("Agent profile")}>
           <Bot size={12} className="text-accent-600 dark:text-accent-400" />
           {currentProfile?.name ?? "Build"}
           <ChevronDown size={10} />
@@ -920,7 +934,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
 
       <div className="relative shrink-0">
         <button
-          title={`${policyMeta.label}: ${policyMeta.desc}`}
+          title={`${t(policyMeta.label)}: ${t(policyMeta.desc)}`}
           className={`${chip} ${currentPolicy === "yolo" ? "!text-amber-500" : ""}`}
           onClick={() => toggle("policy")}
         >
@@ -929,7 +943,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
           ) : (
             <ShieldCheck size={12} className={currentPolicy === "balanced" ? "text-sky-400" : "text-emerald-500"} />
           )}
-          {!compact && policyMeta.label}
+          {!compact && t(policyMeta.label)}
           <ChevronDown size={10} />
         </button>
         {menu === "policy" && (
@@ -955,10 +969,10 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
                 )}
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-xs font-medium">
-                    {o.label}
-                    {o.value === currentPolicy && <span className="text-[10px] uppercase text-neutral-500">active</span>}
+                    {t(o.label)}
+                    {o.value === currentPolicy && <span className="text-[10px] uppercase text-neutral-500">{t("active")}</span>}
                   </span>
-                  <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">{o.desc}</span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">{t(o.desc)}</span>
                 </span>
               </button>
             ))}
@@ -967,7 +981,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
       </div>
 
       <div className="relative min-w-0">
-        <button className={`${chip} max-w-full`} onClick={() => toggle("model")} title={`Model: ${modelLabel}`}>
+        <button className={`${chip} max-w-full`} onClick={() => toggle("model")} title={t("Model: {model}", { model: modelLabel })}>
           <Cpu size={12} className="shrink-0 text-accent-600 dark:text-accent-400" />
           <span className={`min-w-0 truncate ${compact ? "" : "max-w-36"}`}>{modelLabel}</span>
           <ChevronDown size={10} className="shrink-0" />
@@ -988,14 +1002,14 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
               >
                 <GoogleMark />
                 <span>
-                  <span className="block font-medium">Sign in with Google</span>
-                  <span className="block text-[11px] text-neutral-500">Use {CLOUD_DEFAULT_MODEL} without an API key</span>
+                  <span className="block font-medium">{t("Sign in with Google")}</span>
+                  <span className="block text-[11px] text-neutral-500">{t("Use {model} without an API key", { model: CLOUD_DEFAULT_MODEL })}</span>
                 </span>
               </button>
             )}
             {enabledProviders.length === 0 && (
               <div className="px-3 py-2 text-[12px] text-neutral-500">
-                Or add your own API key in Provider Center.
+                {t("Or add your own API key in Provider Center.")}
               </div>
             )}
             {enabledProviders.map((p) => (
@@ -1005,7 +1019,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
                 </div>
                 {providers.modelsOf(p.id).length === 0 && (
                   <div className="px-3 pb-1 text-[12px] text-neutral-500">
-                    No models — click "Test & refresh" in Provider Center.
+                    {t('No models. Click "Test & refresh" in Provider Center.')}
                   </div>
                 )}
                 {providers.modelsOf(p.id).map((m) => (
@@ -1080,11 +1094,11 @@ function ScrollFollow({
       {showJump && (
         <button
           onClick={jumpToLatest}
-          title="Jump to latest"
+          title={t("Jump to latest")}
           className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-[4px] border border-neutral-300 bg-white/95 px-3 py-1.5 text-[12px] font-medium text-neutral-700 shadow-lg backdrop-blur transition-all hover:border-accent-400 hover:text-accent-500 dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-200"
         >
           <ArrowDown size={11} />
-          {busy ? "Follow latest" : "Jump to latest"}
+          {busy ? t("Follow latest") : t("Jump to latest")}
           {streaming && (
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-400 opacity-75" />
@@ -1109,30 +1123,31 @@ function EmptyChat({
   return (
     <div className={`stagger ${full ? "mt-[10vh] max-w-3xl" : "mt-8"}`}>
       <div style={{ "--i": 0 } as React.CSSProperties} className="eyebrow mb-2 flex items-center gap-2">
-        <span className="h-1.5 w-1.5 bg-accent-500" /> Briefing
+        <span className="h-1.5 w-1.5 bg-accent-500" /> {t("Briefing")}
       </div>
       <div
         style={{ "--i": 1 } as React.CSSProperties}
         className={`font-display font-semibold leading-tight text-neutral-900 dark:text-neutral-50 ${full ? "text-[30px]" : "text-lg"}`}
       >
-        What's the objective?
+        {t("What's the objective?")}
       </div>
       <div style={{ "--i": 2 } as React.CSSProperties} className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">
-        The agent reads, searches and edits files in this project and runs commands. Anything risky goes through your
-        permission policy first.
+        {t(
+          "The agent reads, searches and edits files in this project and runs commands. Anything risky goes through your permission policy first.",
+        )}
       </div>
       <ol className="mt-6 border-t border-neutral-200 dark:border-neutral-800">
         {SUGGESTIONS.map((s, i) => (
           <li key={s} style={{ "--i": i + 3 } as React.CSSProperties}>
             <button
               disabled={disabled}
-              onClick={() => onPick(s)}
+              onClick={() => onPick(t(s))}
               className="group flex w-full items-center gap-3 border-b border-neutral-200 py-2.5 text-left text-xs text-neutral-700 transition-colors hover:text-neutral-950 disabled:opacity-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:text-white"
             >
               <span className="font-mono text-[11px] text-neutral-400 group-hover:text-accent-500">
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <span className="flex-1">{s}</span>
+              <span className="flex-1">{t(s)}</span>
               <CornerDownLeft size={12} className="text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100 dark:text-neutral-600" />
             </button>
           </li>
@@ -1215,8 +1230,8 @@ const ToolGroup = memo(function ToolGroup({
           className="flex w-full items-center gap-2 rounded-md border border-neutral-200 px-2.5 py-1.5 text-left text-[12px] text-neutral-500 hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800/50"
         >
           <Wrench size={12} />
-          <span className="font-medium text-neutral-700 dark:text-neutral-300">Used {runs.length} tools</span>
-          {failed > 0 && <Badge tone="amber">{failed} failed/denied</Badge>}
+          <span className="font-medium text-neutral-700 dark:text-neutral-300">{tn(runs.length, "Used {n} tool", "Used {n} tools")}</span>
+          {failed > 0 && <Badge tone="amber">{t("{n} failed/denied", { n: failed })}</Badge>}
           <ChevronRight size={12} className="ml-auto" />
         </button>
       ) : (
@@ -1226,7 +1241,7 @@ const ToolGroup = memo(function ToolGroup({
               onClick={() => setExpanded(false)}
               className="mb-1 flex items-center gap-1 text-[11px] text-neutral-500 hover:text-neutral-300"
             >
-              <ChevronDown size={11} /> Hide {runs.length} tool calls
+              <ChevronDown size={11} /> {tn(runs.length, "Hide {n} tool call", "Hide {n} tool calls")}
             </button>
           )}
           {runs.map((r) => (
@@ -1260,7 +1275,7 @@ function PausedNotice({
     <div className="mb-4 flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5">
       <Pause size={14} className="mt-0.5 shrink-0 text-amber-500" />
       <div className="min-w-0 flex-1 text-xs">
-        <div className="font-semibold text-amber-600 dark:text-amber-400">Agent paused</div>
+        <div className="font-semibold text-amber-600 dark:text-amber-400">{t("Agent paused")}</div>
         <div className="md mt-0.5 text-neutral-600 dark:text-neutral-300">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
         </div>
@@ -1270,7 +1285,7 @@ function PausedNotice({
           onClick={onContinue}
           className="flex shrink-0 items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[12px] font-medium text-white hover:bg-amber-400"
         >
-          <Play size={11} fill="currentColor" /> Continue
+          <Play size={11} fill="currentColor" /> {t("Continue")}
         </button>
       )}
     </div>
@@ -1317,7 +1332,7 @@ function ThinkingBlock({ text, live = false }: { text: string; live?: boolean })
         className="eyebrow flex items-center gap-1 !text-neutral-500 hover:!text-neutral-700 disabled:cursor-default dark:hover:!text-neutral-300"
       >
         {expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-        {live ? "Thinking…" : "Thinking"}
+        {live ? t("Thinking…") : t("Thinking")}
       </button>
       {expanded && (
         <div
@@ -1337,7 +1352,7 @@ function AssistantLabel({ children, live }: { children?: React.ReactNode; live?:
   return (
     <div className="eyebrow mb-1.5 flex items-center gap-2 !text-neutral-500">
       <span className={`h-1.5 w-1.5 bg-accent-500 ${live ? "animate-pulse" : ""}`} />
-      <span className="text-accent-600 dark:text-accent-400">Agent</span>
+      <span className="text-accent-600 dark:text-accent-400">{t("Agent")}</span>
       {children}
     </div>
   );
@@ -1362,7 +1377,7 @@ const MessageBubble = memo(function MessageBubble({
     return (
       <div className={`group flex animate-rise flex-col ${full ? "mb-6 items-end" : "mb-4"}`}>
         <div className="eyebrow mb-1.5 flex items-center gap-2">
-          You <span className="tracking-normal normal-case opacity-0 transition-opacity group-hover:opacity-100">{time}</span>
+          {t("You")} <span className="tracking-normal normal-case opacity-0 transition-opacity group-hover:opacity-100">{time}</span>
         </div>
         <div
           className={`whitespace-pre-wrap break-words rounded-[5px] border border-neutral-200 bg-white px-3 py-2 text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100 ${
@@ -1385,7 +1400,7 @@ const MessageBubble = memo(function MessageBubble({
               {userText.files.map((f) => (
                 <button
                   key={f}
-                  title={`Attached: ${f}`}
+                  title={t("Attached: {file}", { file: f })}
                   onClick={() => onOpenFile(f)}
                   className="inline-flex max-w-full items-center gap-1 rounded-[3px] bg-accent-500/10 px-1.5 py-0.5 font-mono text-[11px] text-accent-700 hover:bg-accent-500/20 dark:text-accent-300"
                 >
@@ -1402,7 +1417,7 @@ const MessageBubble = memo(function MessageBubble({
   return (
     <div className={`group animate-rise ${full ? "mb-6" : "mb-4"}`}>
       <AssistantLabel>
-        {message.tool_calls.length > 0 && <Badge tone="accent">{message.tool_calls.length} tool call(s)</Badge>}
+        {message.tool_calls.length > 0 && <Badge tone="accent">{tn(message.tool_calls.length, "{n} tool call", "{n} tool calls")}</Badge>}
         <span className="ml-auto flex items-center gap-1 tracking-normal normal-case text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100">
           {message.content && <CopyButton text={message.content} />}
           {time}
@@ -1413,7 +1428,7 @@ const MessageBubble = memo(function MessageBubble({
         {message.content ? (
           <Markdown content={message.content} onOpenFile={onOpenFile} />
         ) : (
-          !message.reasoning && <span className="text-xs text-neutral-500">(tool calls only)</span>
+          !message.reasoning && <span className="text-xs text-neutral-500">{t("(tool calls only)")}</span>
         )}
       </div>
     </div>
@@ -1430,10 +1445,10 @@ function MessageImages({ images }: { images: ImageAttachment[] }) {
     <div className="mt-2 whitespace-normal">
       <div className="flex flex-wrap gap-1.5">
         {images.map((img, i) => (
-          <button key={i} onClick={() => setOpen(open === i ? null : i)} title="Show full size">
+          <button key={i} onClick={() => setOpen(open === i ? null : i)} title={t("Show full size")}>
             <img
               src={imageUrl(img)}
-              alt={`Image ${i + 1}`}
+              alt={t("Image {n}", { n: i + 1 })}
               className={`h-24 max-w-48 rounded-[4px] border object-cover ${
                 open === i ? "border-accent-500" : "border-neutral-200 dark:border-neutral-700"
               }`}
@@ -1444,7 +1459,7 @@ function MessageImages({ images }: { images: ImageAttachment[] }) {
       {open !== null && images[open] && (
         <img
           src={imageUrl(images[open])}
-          alt={`Image ${open + 1}`}
+          alt={t("Image {n}", { n: open + 1 })}
           onClick={() => setOpen(null)}
           className="mt-1.5 max-h-[70vh] max-w-full cursor-zoom-out rounded-[4px] border border-neutral-200 dark:border-neutral-700"
         />
@@ -1519,7 +1534,7 @@ function useSlashMenu(input: string, setInput: (v: string) => void) {
 
   const menu = open ? (
     <div className="animate-rise absolute bottom-full left-0 z-20 mb-1 w-full max-w-md overflow-hidden rounded-[6px] border border-neutral-200 bg-white shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
-      <div className="eyebrow border-b border-neutral-200 px-2.5 py-1.5 dark:border-neutral-800">Skills</div>
+      <div className="eyebrow border-b border-neutral-200 px-2.5 py-1.5 dark:border-neutral-800">{t("Skills")}</div>
       {matches.map((s, i) => (
         <button
           key={s.name}
@@ -1605,7 +1620,7 @@ function useMentionMenu(
 
   const menu = open ? (
     <div className="animate-rise absolute bottom-full left-0 z-20 mb-1 w-full max-w-lg overflow-hidden rounded-[6px] border border-neutral-200 bg-white shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
-      <div className="eyebrow border-b border-neutral-200 px-2.5 py-1.5 dark:border-neutral-800">Attach file</div>
+      <div className="eyebrow border-b border-neutral-200 px-2.5 py-1.5 dark:border-neutral-800">{t("Attach file")}</div>
       {files.map((f, i) => {
         const slash = f.lastIndexOf("/");
         return (
@@ -1642,8 +1657,8 @@ function SummaryCard({ content, full }: { content: string; full: boolean }) {
         className="flex w-full items-center gap-1.5 px-3 py-2 text-left"
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <span className="eyebrow">Earlier conversation summarized</span>
-        <span className="ml-auto text-[11.5px] text-neutral-500">the agent continues from this summary</span>
+        <span className="eyebrow">{t("Earlier conversation summarized")}</span>
+        <span className="ml-auto text-[11.5px] text-neutral-500">{t("the agent continues from this summary")}</span>
       </button>
       {open && (
         <div className="md border-t border-neutral-200 px-3 py-2 dark:border-neutral-800">
@@ -1658,7 +1673,7 @@ function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      title="Copy"
+      title={t("Copy")}
       className="rounded p-0.5 hover:bg-neutral-200 dark:hover:bg-neutral-800"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
@@ -1688,7 +1703,7 @@ const Markdown = memo(function Markdown({
         return (
           <a
             href={href}
-            title={href ? `${href} — click to copy link` : undefined}
+            title={href ? t("{url}: click to copy link", { url: href }) : undefined}
             onClick={(e) => {
               e.preventDefault();
               if (href) void navigator.clipboard.writeText(href);
@@ -1701,7 +1716,7 @@ const Markdown = memo(function Markdown({
       img({ src, alt }) {
         return (
           <span className="rounded bg-neutral-200/70 px-1 text-[12px] text-neutral-500 dark:bg-neutral-800" title={typeof src === "string" ? src : undefined}>
-            [image: {alt || "blocked"}]
+            [{t("image")}: {alt || t("blocked")}]
           </span>
         );
       },
@@ -1712,7 +1727,7 @@ const Markdown = memo(function Markdown({
           // Render inline paths as clickable links to the editor.
           if (/^[\w./-]+\.[A-Za-z0-9]{1,5}$/.test(text) && text.includes("/") && !text.includes("..")) {
             return (
-              <code className="cursor-pointer hover:underline" onClick={() => onOpenFile(text)} title={`Open ${text}`} {...props}>
+              <code className="cursor-pointer hover:underline" onClick={() => onOpenFile(text)} title={t("Open {file}", { file: text })} {...props}>
                 {children}
               </code>
             );

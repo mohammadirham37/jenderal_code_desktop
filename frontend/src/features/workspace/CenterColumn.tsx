@@ -14,6 +14,7 @@ import { LazyXtermView, PanelSuspense } from "./lazy";
 import { AgentUsageButton } from "./AgentUsage";
 import { confirmAction } from "@/lib/confirm";
 import { useAgentActivity } from "@/stores/agentActivity";
+import { t } from "@/lib/i18n";
 
 export function CenterColumn({
   leading,
@@ -52,39 +53,39 @@ export function CenterColumn({
             label="Chat"
             onClick={() => useCenterTabs.getState().setActive(CHAT_TAB)}
           />
-          {tabs.map((t) => (
+          {tabs.map((tab) => (
             <TabButton
-              key={t.id}
-              active={t.id === activeId}
+              key={tab.id}
+              active={tab.id === activeId}
               icon={
-                busyTabs[t.id] ? (
+                busyTabs[tab.id] ? (
                   spinner
-                ) : doneTabs[t.id] ? (
-                  withDot(t.bypass ? <ShieldOff size={12} className="text-red-500" /> : t.remote ? <Smartphone size={12} /> : <Bot size={12} />)
-                ) : t.bypass ? (
+                ) : doneTabs[tab.id] ? (
+                  withDot(tab.bypass ? <ShieldOff size={12} className="text-red-500" /> : tab.remote ? <Smartphone size={12} /> : <Bot size={12} />)
+                ) : tab.bypass ? (
                   <ShieldOff size={12} className="text-red-500" />
-                ) : t.remote ? (
+                ) : tab.remote ? (
                   <Smartphone size={12} />
-                ) : t.agentId ? (
+                ) : tab.agentId ? (
                   <Bot size={12} />
                 ) : (
                   <TerminalIcon size={12} />
                 )
               }
-              label={t.title}
+              label={tab.title}
               title={
                 [
-                  busyTabs[t.id] && `${t.title}: working`,
-                  doneTabs[t.id] && `${t.title}: finished`,
-                  t.remote && `${t.title}: opened from the phone (sized like the phone)`,
-                  t.bypass && `${t.title}: permission checks bypassed`,
+                  busyTabs[tab.id] && t("{title}: working", { title: tab.title }),
+                  doneTabs[tab.id] && t("{title}: finished", { title: tab.title }),
+                  tab.remote && t("{title}: opened from the phone (sized like the phone)", { title: tab.title }),
+                  tab.bypass && t("{title}: permission checks bypassed", { title: tab.title }),
                 ]
                   .filter(Boolean)
                   .join(" · ") || undefined
               }
-              dim={t.exited}
-              onClick={() => useCenterTabs.getState().setActive(t.id)}
-              onClose={() => void confirmClose(t)}
+              dim={tab.exited}
+              onClick={() => useCenterTabs.getState().setActive(tab.id)}
+              onClose={() => void confirmClose(tab)}
             />
           ))}
         </div>
@@ -111,7 +112,7 @@ export function CenterColumn({
 }
 
 async function confirmClose(tab: CenterTab) {
-  if (tab.agentId && !tab.exited && !await confirmAction(`Stop ${tab.title} and close its tab?`)) return;
+  if (tab.agentId && !tab.exited && !await confirmAction(t("Stop {title} and close its tab?", { title: tab.title }))) return;
   void useCenterTabs.getState().close(tab.id);
 }
 
@@ -121,10 +122,10 @@ function TerminalTabBody({ tab, active }: { tab: CenterTab; active: boolean }) {
       {tab.exited && (
         <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-3 py-1 font-mono text-[12px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
           <span className={`min-w-0 flex-1 truncate ${tab.error ? "text-red-600 dark:text-red-400" : ""}`}>
-            {tab.error ?? "Process exited"}
+            {tab.error ?? t("Process exited")}
           </span>
           <Button size="sm" variant="ghost" onClick={() => void useCenterTabs.getState().restart(tab.id)}>
-            <RotateCcw size={11} /> Restart
+            <RotateCcw size={11} /> {t("Restart")}
           </Button>
         </div>
       )}
@@ -166,7 +167,7 @@ function TabButton({
       <span className="max-w-[140px] truncate">{label}</span>
       {onClose && (
         <button
-          title="Close tab"
+          title={t("Close tab")}
           onClick={(e) => {
             e.stopPropagation();
             onClose();
@@ -211,14 +212,14 @@ function NewTabMenu() {
 
   return (
     <div ref={ref} className="relative flex items-center">
-      <IconButton title="New tab" className="ml-0.5 h-6 w-6" onClick={() => setOpen((o) => !o)}>
+      <IconButton title={t("New tab")} className="ml-0.5 h-6 w-6" onClick={() => setOpen((o) => !o)}>
         <Plus size={13} />
       </IconButton>
       {open && (
         <div className="animate-rise absolute left-0 top-full z-30 mt-1 w-60 rounded-[6px] border border-neutral-200 bg-white p-1 shadow-lg dark:border-neutral-800 dark:bg-neutral-900">
           <MenuItem
             icon={<TerminalIcon size={13} />}
-            label="New Terminal"
+            label={t("New Terminal")}
             hint="⌘T"
             onClick={() => run(() => void useCenterTabs.getState().openTerminal())}
           />
@@ -233,18 +234,18 @@ function NewTabMenu() {
                   <MenuItem
                     icon={<Bot size={13} />}
                     label={a.name}
-                    hint={missing ? "not installed" : installed === null ? "…" : undefined}
+                    hint={missing ? t("not installed") : installed === null ? "…" : undefined}
                     dim={missing}
                     onClick={() => run(() => void useCenterTabs.getState().openAgent(a))}
                   />
                 </div>
                 {installer && (
                   <button
-                    title={`Install ${a.name}: ${installer}`}
+                    title={t("Install {name}: {command}", { name: a.name, command: installer })}
                     onClick={() =>
                       run(() => {
                         void confirmAction(
-                          `Install ${a.name}?\n\nThis runs in a new terminal tab:\n${installer}\n\nThe ${a.name} menu entry is checked again when it finishes.`,
+                          t("Install {name}?\n\nThis runs in a new terminal tab:\n{command}\n\nThe {name} menu entry is checked again when it finishes.", { name: a.name, command: installer }),
                         ).then((ok) => {
                           if (ok) void useCenterTabs.getState().installAgent(a);
                         });
@@ -252,23 +253,23 @@ function NewTabMenu() {
                     }
                     className="flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-1.5 font-mono text-[11px] text-accent-600 transition-colors hover:bg-accent-500/10 dark:text-accent-400"
                   >
-                    <Download size={12} /> install
+                    <Download size={12} /> {t("install")}
                   </button>
                 )}
                 {bypass && !installer && (
                   <button
-                    title={`Open with bypass permissions: ${a.command} ${bypass}`}
+                    title={t("Open with bypass permissions: {command}", { command: `${a.command} ${bypass}` })}
                     onClick={() => run(() => void useCenterTabs.getState().openAgent(a, true))}
                     className="flex shrink-0 items-center gap-1 rounded-[4px] px-1.5 py-1.5 font-mono text-[11px] text-neutral-500 transition-colors hover:bg-red-500/10 hover:text-red-500"
                   >
-                    <ShieldOff size={12} /> bypass
+                    <ShieldOff size={12} /> {t("bypass")}
                   </button>
                 )}
               </div>
             );
           })}
           <MenuDivider />
-          <MenuItem icon={<Settings size={13} />} label="Agent settings…" dim onClick={() => run(openAgentSettings)} />
+          <MenuItem icon={<Settings size={13} />} label={t("Agent settings…")} dim onClick={() => run(openAgentSettings)} />
         </div>
       )}
     </div>

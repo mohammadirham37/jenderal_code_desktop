@@ -27,6 +27,7 @@ import { languageOf } from "@/lib/format";
 import { IconButton } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { ADD_TO_CHAT_EVENT, beginPathDrag } from "@/lib/pathDrag";
+import { t } from "@/lib/i18n";
 
 function iconFor(name: string, isDir: boolean) {
   if (isDir) return <FolderIcon size={13} className="text-accent-600 dark:text-accent-400" />;
@@ -112,7 +113,7 @@ export function FileExplorer() {
     const name = value.trim().replace(/^\/+|\/+$/g, "");
     if (!d || !name) return;
     if (name.split("/").some((part) => part === ".." || part === ".")) {
-      setError("Names cannot contain . or .. segments");
+      setError(t("Names cannot contain . or .. segments"));
       return;
     }
     try {
@@ -141,8 +142,10 @@ export function FileExplorer() {
   const deleteItem = async (item = selected) => {
     setMenu(null);
     if (!item) return;
-    const what = item.isDir ? "folder" : "file";
-    if (!(await confirmAction(`Delete the ${what} ${item.path}? This cannot be undone.`))) return;
+    const question = item.isDir
+      ? t("Delete the folder {path}? This cannot be undone.", { path: item.path })
+      : t("Delete the file {path}? This cannot be undone.", { path: item.path });
+    if (!(await confirmAction(question))) return;
     try {
       await api.fsDelete(item.path);
       setSelected(null);
@@ -279,34 +282,34 @@ export function FileExplorer() {
       }}
     >
       <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Explorer</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{t("Explorer")}</span>
         <div className="flex items-center gap-0.5">
           <IconButton
-            title={showHidden ? "Hide hidden files" : "Show hidden files"}
+            title={showHidden ? t("Hide hidden files") : t("Show hidden files")}
             aria-pressed={showHidden}
             onClick={() => void useApp.getState().updateSettings({ show_hidden_files: !showHidden })}
             className={`h-6 w-6 ${showHidden ? "text-accent-600 dark:text-accent-400" : ""}`}
           >
             {showHidden ? <Eye size={12} /> : <EyeOff size={12} />}
           </IconButton>
-          <IconButton title="New file" onClick={() => startCreate("file")} className="h-6 w-6">
+          <IconButton title={t("New file")} onClick={() => startCreate("file")} className="h-6 w-6">
             <FilePlus size={12} />
           </IconButton>
-          <IconButton title="New folder" onClick={() => startCreate("folder")} className="h-6 w-6">
+          <IconButton title={t("New folder")} onClick={() => startCreate("folder")} className="h-6 w-6">
             <FolderPlus size={12} />
           </IconButton>
           <IconButton
-            title="Rename selected (F2)"
+            title={t("Rename selected (F2)")}
             disabled={!selected}
             onClick={() => selected && setDraft({ mode: "rename", path: selected.path, isDir: selected.isDir })}
             className="h-6 w-6"
           >
             <Pencil size={12} />
           </IconButton>
-          <IconButton title="Delete selected" disabled={!selected} onClick={() => void deleteItem()} className="h-6 w-6">
+          <IconButton title={t("Delete selected")} disabled={!selected} onClick={() => void deleteItem()} className="h-6 w-6">
             <Trash2 size={12} />
           </IconButton>
-          <IconButton title="Refresh" onClick={reloadAll} className="h-6 w-6">
+          <IconButton title={t("Refresh")} onClick={reloadAll} className="h-6 w-6">
             <RefreshCw size={12} />
           </IconButton>
         </div>
@@ -314,7 +317,7 @@ export function FileExplorer() {
       {error && (
         <button
           onClick={() => setError(null)}
-          title="Dismiss"
+          title={t("Dismiss")}
           className="border-b border-red-500/20 bg-red-500/10 px-2 py-1 text-left text-[11px] text-red-600 dark:text-red-400"
         >
           {error}
@@ -349,29 +352,29 @@ export function FileExplorer() {
               top: Math.min(menu.y, window.innerHeight - (menu.path ? 250 : 80)),
             }}
           >
-            {menuItem(<FilePlus size={12} />, "New file", () =>
+            {menuItem(<FilePlus size={12} />, t("New file"), () =>
               startCreate("file", menu.isDir ? menu.path : parentOf(menu.path)),
             )}
-            {menuItem(<FolderPlus size={12} />, "New folder", () =>
+            {menuItem(<FolderPlus size={12} />, t("New folder"), () =>
               startCreate("folder", menu.isDir ? menu.path : parentOf(menu.path)),
             )}
             {menu.path && (
               <>
                 <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-                {menuItem(<MessageSquarePlus size={12} />, "Add to chat", () => {
+                {menuItem(<MessageSquarePlus size={12} />, t("Add to chat"), () => {
                   setMenu(null);
                   window.dispatchEvent(
                     new CustomEvent(ADD_TO_CHAT_EVENT, { detail: { path: menu.path, isDir: menu.isDir } }),
                   );
                 })}
-                {menuItem(<Copy size={12} />, "Copy path", () => copy(absolute(menu.path)))}
-                {menuItem(<Copy size={12} />, "Copy relative path", () => copy(menu.path))}
+                {menuItem(<Copy size={12} />, t("Copy path"), () => copy(absolute(menu.path)))}
+                {menuItem(<Copy size={12} />, t("Copy relative path"), () => copy(menu.path))}
                 <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-                {menuItem(<Pencil size={12} />, "Rename", () => {
+                {menuItem(<Pencil size={12} />, t("Rename"), () => {
                   setMenu(null);
                   setDraft({ mode: "rename", path: menu.path, isDir: menu.isDir });
                 })}
-                {menuItem(<Trash2 size={12} />, "Delete", () => void deleteItem(menu), true)}
+                {menuItem(<Trash2 size={12} />, t("Delete"), () => void deleteItem(menu), true)}
               </>
             )}
           </div>

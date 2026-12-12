@@ -6,6 +6,7 @@ import { Cloud, CloudOff } from "lucide-react";
 import { useApp } from "@/stores/app";
 import { useCloud } from "@/stores/cloud";
 import { openCloudSettings } from "@/lib/cloud";
+import { t } from "@/lib/i18n";
 
 export function CloudBadge() {
   const { account, loaded, refresh } = useCloud();
@@ -23,18 +24,18 @@ export function CloudBadge() {
   if (!account) {
     return (
       <button
-        title="JenderalCode Cloud AI: not signed in. Sign in with Google to chat with irham-model-flash."
+        title={t("JenderalCode Cloud AI: not signed in. Sign in with Google to chat with {model}.", { model: "irham-model-flash" })}
         onClick={() => useApp.getState().setView("providers")}
         className={`${base} border-neutral-300 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800`}
       >
-        <CloudOff size={12} /> Cloud · sign in
+        <CloudOff size={12} /> {t("Cloud · sign in")}
       </button>
     );
   }
   const low = account.requests_left <= 10;
   return (
     <button
-      title={`JenderalCode Cloud AI: signed in as ${account.user.email} · ${account.requests_left} requests left`}
+      title={t("JenderalCode Cloud AI: signed in as {email} · {n} requests left", { email: account.user.email, n: account.requests_left })}
       onClick={openCloudSettings}
       className={`${base} ${
         low

@@ -17,6 +17,7 @@ import { api, events, type RemoteAgentActivity } from "@/lib/ipc";
 import { useApp } from "./app";
 import { CHAT_TAB, useCenterTabs, type CenterTab } from "./centerTabs";
 import { useChat } from "./chat";
+import { t } from "@/lib/i18n";
 
 /** Without output for this long, a working agent tab counts as finished. */
 const QUIET_MS = 3000;
@@ -199,7 +200,7 @@ export function projectActivity(
   const own = workspaceId === currentWorkspaceId ? tabs : (parked[workspaceId]?.tabs ?? []);
   const working = own.filter((t) => activity.busyTabs[t.id]).map((t) => t.title);
   for (const [sid, ws] of Object.entries(activity.busySessions)) {
-    if (ws === workspaceId) working.push(`Chat: ${sessionTitle(sid) ?? "agent"}`);
+    if (ws === workspaceId) working.push(t("Chat: {title}", { title: sessionTitle(sid) ?? t("agent") }));
   }
   return { working, done: !!activity.doneProjects[workspaceId] };
 }

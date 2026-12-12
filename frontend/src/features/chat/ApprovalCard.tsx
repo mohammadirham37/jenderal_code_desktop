@@ -4,6 +4,7 @@ import { Eye, ShieldAlert, FileDiff, Zap } from "lucide-react";
 import type { ApprovalRecord } from "@/lib/ipc";
 import { Button } from "@/components/ui";
 import { useChat } from "@/stores/chat";
+import { t } from "@/lib/i18n";
 
 const GRANT_FOR_KIND: Record<string, string> = {
   write_file: "write_files",
@@ -63,7 +64,7 @@ export function ApprovalCard({
       <div className="flex items-start gap-2">
         <ShieldAlert size={15} className="mt-0.5 shrink-0 text-amber-500" />
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold">Approval required</div>
+          <div className="text-xs font-semibold">{t("Approval required")}</div>
           <div className="mt-0.5 break-words text-xs text-neutral-600 dark:text-neutral-300">
             {approval.description}
           </div>
@@ -74,11 +75,11 @@ export function ApprovalCard({
             >
               {approval.preview.startsWith("diff --git") || approval.preview.includes("\n@@") ? (
                 <>
-                  <FileDiff size={11} /> View diff
+                  <FileDiff size={11} /> {t("View diff")}
                 </>
               ) : (
                 <>
-                  <Eye size={11} /> Preview
+                  <Eye size={11} /> {t("Preview")}
                 </>
               )}
             </button>
@@ -86,29 +87,29 @@ export function ApprovalCard({
           {!decided ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <Button variant="success" size="sm" disabled={busy} onClick={() => void answer(true)}>
-                Allow once
+                {t("Allow once")}
               </Button>
               {grantKind && (
                 <Button size="sm" disabled={busy} onClick={() => void answer(true, grantKind)}>
-                  {grantKind === "mcp_tools" ? "Allow MCP tools for this session" : "Allow for this session"}
+                  {grantKind === "mcp_tools" ? t("Allow MCP tools for this session") : t("Allow for this session")}
                 </Button>
               )}
               <Button
                 variant="primary"
                 size="sm"
                 disabled={busy}
-                title="Approve this and everything else for the rest of the session — no more prompts. Catastrophic commands and writes outside the project stay blocked."
+                title={t("Approve this and everything else for the rest of the session — no more prompts. Catastrophic commands and writes outside the project stay blocked.")}
                 onClick={() => void fullAccess()}
               >
-                <Zap size={11} /> Full access
+                <Zap size={11} /> {t("Full access")}
               </Button>
               <Button variant="danger" size="sm" disabled={busy} onClick={() => void answer(false)}>
-                Deny
+                {t("Deny")}
               </Button>
             </div>
           ) : (
             <div className="mt-2 text-[12px] text-neutral-500">
-              {approval.status === "approved" ? "✓ Approved" : "✗ Denied"}
+              {approval.status === "approved" ? `✓ ${t("Approved")}` : `✗ ${t("Denied")}`}
             </div>
           )}
         </div>

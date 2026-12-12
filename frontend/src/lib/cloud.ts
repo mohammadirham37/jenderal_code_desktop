@@ -4,6 +4,7 @@ import { api, type CloudPass } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
 import { useProviders } from "@/stores/providers";
 import { useCloud } from "@/stores/cloud";
+import { t } from "@/lib/i18n";
 
 export function openCloudSettings() {
   useApp.getState().setView("settings");
@@ -14,6 +15,7 @@ export function openCloudSettings() {
  *  prompting from another device at the same time (spec §1, device rule). */
 export const isDeviceConflict = (error: string | null | undefined) => !!error && /device_conflict/.test(error);
 
+/** English text; render it as `t(DEVICE_CONFLICT_TEXT)` (key in `locales/id/app.ts`). */
 export const DEVICE_CONFLICT_TEXT =
   "This JenderalCode Cloud AI account was in use on another device at the same time, so this device was signed out. " +
   "Don't use one free account on more than one device.";
@@ -52,7 +54,7 @@ export const isFreePass = (p: CloudPass) => p.free || p.plan_code === "free" || 
 
 export const passLeft = (p: CloudPass) => (p.exhausted ? 0 : Math.max(0, p.requests_total - p.requests_used));
 
-export const passTitle = (p: CloudPass) => (isFreePass(p) ? "Free" : p.plan_name);
+export const passTitle = (p: CloudPass) => (isFreePass(p) ? t("Free") : p.plan_name);
 
 /** Passes worth showing: with requests left, or waiting for their window to reset. */
 export const shownPasses = (passes: CloudPass[]) =>
@@ -74,9 +76,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
 
 /** "87/100 per 5 h · resets 14:30 · until 11 Jan", without what does not apply. */
 export function passDetail(p: CloudPass) {
-  const parts = [`${passLeft(p)}/${p.requests_total}${p.window_hours > 0 ? ` per ${p.window_hours} h` : ""}`];
-  if (p.window_hours > 0 && p.window_resets_at) parts.push(`resets ${clockTime(p.window_resets_at)}`);
-  if (!isFreePass(p)) parts.push(`until ${day(p.expires_at)}`);
+  const count = `${passLeft(p)}/${p.requests_total}`;
+  const parts = [p.window_hours > 0 ? t("{count} per {h} h", { count, h: p.window_hours }) : count];
+  if (p.window_hours > 0 && p.window_resets_at) parts.push(t("resets {time}", { time: clockTime(p.window_resets_at) }));
+  if (!isFreePass(p)) parts.push(t("until {date}", { date: day(p.expires_at) }));
   return parts.join(" · ");
 }
 

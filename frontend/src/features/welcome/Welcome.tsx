@@ -7,6 +7,7 @@ import { Button } from "@/components/ui";
 import { Logo, Wordmark } from "@/components/Logo";
 import { UpdateButton } from "@/components/UpdateButton";
 import { formatRelative } from "@/lib/format";
+import { t } from "@/lib/i18n";
 
 const MODES: { id: LayoutMode; title: string; desc: string }[] = [
   {
@@ -50,24 +51,25 @@ export function Welcome() {
           </div>
 
           <div style={{ "--i": 1 } as React.CSSProperties} className="eyebrow mb-3">
-            Local-first · any model · human-approved
+            {t("Local-first · any model · human-approved")}
           </div>
           <h1
             style={{ "--i": 2 } as React.CSSProperties}
             className="font-display text-[44px] leading-[0.98] font-semibold text-neutral-900 dark:text-neutral-50"
           >
-            Command
+            {t("Command|welcome")}
             <br />
-            your codebase<span className="text-accent-500">.</span>
+            {t("your codebase")}<span className="text-accent-500">.</span>
           </h1>
           <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-sm text-[14px] leading-relaxed text-neutral-500">
-            Point an agent at a folder on this machine. It reads, edits, runs and checks — and stops to ask before
-            anything you haven't allowed.
+            {t(
+              "Point an agent at a folder on this machine. It reads, edits, runs and checks, and stops to ask before anything you haven't allowed.",
+            )}
           </p>
 
           <div style={{ "--i": 4 } as React.CSSProperties} className="mt-7 flex flex-wrap gap-2">
             <Button variant="primary" onClick={guard(openFolderPicker)} className="px-3.5 py-2">
-              <FolderOpen size={14} /> Open project folder
+              <FolderOpen size={14} /> {t("Open project folder")}
             </Button>
             <Button onClick={() => useApp.getState().setView("providers")} className="px-3.5 py-2">
               <Plug size={14} /> Providers
@@ -79,7 +81,7 @@ export function Welcome() {
           )}
 
           <div style={{ "--i": 5 } as React.CSSProperties} className="mt-12">
-            <div className="eyebrow mb-3">Working layout</div>
+            <div className="eyebrow mb-3">{t("Working layout")}</div>
             <div className="grid grid-cols-2 gap-3">
               {MODES.map((m) => {
                 const active = layout === m.id;
@@ -96,10 +98,10 @@ export function Welcome() {
                   >
                     <LayoutSchematic mode={m.id} active={active} />
                     <div className="mt-3 flex items-center gap-2">
-                      <span className="font-display text-[16px] font-semibold">{m.title}</span>
+                      <span className="font-display text-[16px] font-semibold">{t(m.title)}</span>
                       {active && <span className="h-1.5 w-1.5 rounded-full bg-accent-500" />}
                     </div>
-                    <div className="mt-1 text-[12px] leading-snug text-neutral-500">{m.desc}</div>
+                    <div className="mt-1 text-[12px] leading-snug text-neutral-500">{t(m.desc)}</div>
                   </button>
                 );
               })}
@@ -110,15 +112,15 @@ export function Welcome() {
         {/* Right: recent projects manifest */}
         <section className="flex flex-col lg:pt-[92px]">
           <div className="mb-3 flex items-baseline justify-between">
-            <div className="eyebrow">Recent projects</div>
+            <div className="eyebrow">{t("Recent projects")}</div>
             <div className="font-mono text-[11px] text-neutral-500">{String(recent.length).padStart(2, "0")}</div>
           </div>
 
           {recent.length === 0 ? (
             <div className="dot-grid flex flex-1 flex-col items-start justify-end rounded-md border border-dashed border-neutral-300 p-6 dark:border-neutral-800">
-              <div className="font-display text-lg font-semibold">Nothing here yet.</div>
+              <div className="font-display text-lg font-semibold">{t("Nothing here yet.")}</div>
               <div className="mt-1 max-w-xs text-xs text-neutral-500">
-                Open a folder to start. Your code stays on this machine; only what you send goes to the model provider.
+                {t("Open a folder to start. Your code stays on this machine; only what you send goes to the model provider.")}
               </div>
             </div>
           ) : (
@@ -159,7 +161,7 @@ export function Welcome() {
                     </span>
                   </button>
                   <button
-                    title="Remove from list"
+                    title={t("Remove from list")}
                     onClick={guard(() => removeRecent(w.id))}
                     className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-500"
                   >
@@ -171,9 +173,8 @@ export function Welcome() {
           )}
 
           <div className="mt-auto pt-10 font-mono text-[11.5px] leading-relaxed text-neutral-500">
-            <Kbd>⌘K</Kbd> command palette &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> zoom &nbsp;·&nbsp; sign in with Google in
-            Provider Center to chat with{" "}
-            <span className="text-neutral-700 dark:text-neutral-300">irham-model-flash</span> without an API key.
+            <Kbd>⌘K</Kbd> {t("command palette")} &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> {t("zoom")} &nbsp;·&nbsp;{" "}
+            {t("sign in with Google in Provider Center to chat with {model} without an API key.", { model: "irham-model-flash" })}
           </div>
         </section>
       </div>

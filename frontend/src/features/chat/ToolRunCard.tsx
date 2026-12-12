@@ -30,6 +30,7 @@ import type { ToolRunRecord } from "@/lib/ipc";
 import { Badge } from "@/components/ui";
 import { QuestionCard } from "./QuestionCard";
 import { InlineDiff } from "./InlineDiff";
+import { t } from "@/lib/i18n";
 
 const TOOL_META: Record<string, { icon: typeof FileEdit; label: string }> = {
   fs_read: { icon: FileSearch, label: "Read file" },
@@ -57,6 +58,16 @@ const TOOL_META: Record<string, { icon: typeof FileEdit; label: string }> = {
 
 /** Tools whose successful runs show what they changed inline. */
 const FILE_CHANGE_TOOLS = new Set(["fs_write", "fs_edit", "fs_multi_edit", "apply_patch"]);
+
+const STATUS_LABEL: Record<ToolRunRecord["status"], string> = {
+  pending: "pending",
+  awaiting_approval: "awaiting approval",
+  running: "running",
+  success: "success",
+  denied: "denied",
+  error: "error",
+  cancelled: "cancelled",
+};
 
 /** `mcp__playwright__browser_click` → "playwright · browser_click". */
 function mcpMeta(name: string): { icon: typeof FileEdit; label: string } | null {
@@ -88,7 +99,7 @@ function patchFiles(patch: unknown): string | null {
   if (typeof patch !== "string") return null;
   const files = [...patch.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => m[1].trim());
   if (!files.length) return null;
-  return files.length === 1 ? files[0] : `${files[0]} +${files.length - 1} more`;
+  return files.length === 1 ? files[0] : t("{file} +{n} more", { file: files[0], n: files.length - 1 });
 }
 
 export function ToolRunCard(props: {
@@ -132,7 +143,7 @@ function ToolRunRow({
         onClick={() => setOpen(!open)}
       >
         <Icon size={12} className="shrink-0 text-neutral-500" />
-        <span className="font-medium">{meta.label}</span>
+        <span className="font-medium">{t(meta.label)}</span>
         {pathArg && (
           <span
             className="cursor-pointer truncate font-mono text-accent-600 dark:text-accent-400 hover:underline"
@@ -165,7 +176,7 @@ function ToolRunRow({
             }
           >
             <span className={visual.className}>{visual.icon}</span>
-            {run.status.replace("_", " ")}
+            {STATUS_LABEL[run.status] ? t(STATUS_LABEL[run.status]) : run.status.replace("_", " ")}
           </Badge>
           {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
         </span>
@@ -176,13 +187,13 @@ function ToolRunRow({
       )}
       {open && (
         <div className="border-t border-neutral-200 bg-neutral-50 px-3 py-2 text-[12px] dark:border-neutral-800 dark:bg-neutral-925">
-          <div className="mb-1 font-semibold text-neutral-500">Arguments</div>
+          <div className="mb-1 font-semibold text-neutral-500">{t("Arguments")}</div>
           <pre className="mb-2 max-h-40 overflow-auto rounded bg-neutral-200/60 p-2 font-mono text-[11px] dark:bg-neutral-800/60">
             {JSON.stringify(run.args, null, 2)}
           </pre>
           {run.result_summary && (
             <>
-              <div className="mb-1 font-semibold text-neutral-500">Result</div>
+              <div className="mb-1 font-semibold text-neutral-500">{t("Result")}</div>
               <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-neutral-200/60 p-2 font-mono text-[11px] dark:bg-neutral-800/60">
                 {run.result_summary}
               </pre>
@@ -190,7 +201,7 @@ function ToolRunRow({
           )}
           {run.error && (
             <>
-              <div className="mb-1 font-semibold text-red-500">Error</div>
+              <div className="mb-1 font-semibold text-red-500">{t("Error")}</div>
               <pre className="whitespace-pre-wrap rounded bg-red-500/10 p-2 font-mono text-[11px] text-red-400">
                 {run.error}
               </pre>
@@ -234,12 +245,12 @@ export function TodoDock({ runs }: { runs: ToolRunRecord[] }) {
       <div className="flex items-center gap-2 px-2.5 py-1">
         <button
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
-          title={collapsed ? "Show the agent's todo list" : "Collapse"}
+          title={collapsed ? t("Show the agent's todo list") : t("Collapse")}
           onClick={() => setCollapsed(!collapsed)}
         >
           {collapsed ? <ChevronRight size={11} className="shrink-0" /> : <ChevronDown size={11} className="shrink-0" />}
           <ListChecks size={12} className="shrink-0 text-accent-600 dark:text-accent-400" />
-          <span className="eyebrow shrink-0">Todos</span>
+          <span className="eyebrow shrink-0">{t("Todos")}</span>
           <span className="shrink-0 font-mono text-[11px] text-neutral-500">
             {done}/{todos.length}
           </span>
@@ -248,13 +259,13 @@ export function TodoDock({ runs }: { runs: ToolRunRecord[] }) {
           </span>
           {collapsed && (
             <span className="min-w-0 truncate text-[12.5px] text-neutral-600 dark:text-neutral-400">
-              {allDone ? "All done" : current?.content}
+              {allDone ? t("All done") : current?.content}
             </span>
           )}
         </button>
         {allDone && (
           <button
-            title="Dismiss"
+            title={t("Dismiss")}
             onClick={() => setDismissed(latest.runId)}
             className="shrink-0 rounded-[3px] p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
           >

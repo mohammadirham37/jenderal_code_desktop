@@ -10,6 +10,7 @@
 import { create } from "zustand";
 import { api, events, type AgentCli, type RemoteTerminalEvent } from "@/lib/ipc";
 import { onWorkspaceRemoved, useApp } from "./app";
+import { t } from "@/lib/i18n";
 
 export const CHAT_TAB = "chat";
 
@@ -201,7 +202,7 @@ export const useCenterTabs = create<CenterTabsState>((set, get) => {
     installAgent: (agent) => {
       const command = agent.install_command?.trim();
       if (!command) return Promise.resolve();
-      return open({ id: newTabId(), title: `Install ${agent.name}`, command, install: true, exited: false });
+      return open({ id: newTabId(), title: t("Install {name}", { name: agent.name }), command, install: true, exited: false });
     },
 
     restart: async (id) => {

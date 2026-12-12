@@ -5,6 +5,7 @@ import { useChat } from "@/stores/chat";
 import { useEditor } from "@/stores/editor";
 import { api } from "@/lib/ipc";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { t } from "@/lib/i18n";
 
 interface Command {
   id: string;
@@ -43,46 +44,46 @@ export function CommandPalette() {
     const go = (v: View, label: string): Command => ({
       id: `go-${v}`,
       label,
-      hint: "Go",
+      hint: t("Go"),
       run: () => setView(v),
     });
     const cmds: Command[] = [
-      go("welcome", "Go to Projects"),
-      go("workspace", "Go to Coding Workspace"),
-      go("providers", "Go to Provider Center"),
-      go("agents", "Go to Agent Studio"),
-      go("sessions", "Go to Sessions"),
-      go("settings", "Go to Settings"),
+      go("welcome", t("Go to Projects")),
+      go("workspace", t("Go to Coding Workspace")),
+      go("providers", t("Go to Provider Center")),
+      go("agents", t("Go to Agent Studio")),
+      go("sessions", t("Go to Sessions")),
+      go("settings", t("Go to Settings")),
       {
         id: "open-folder",
-        label: "Open project folder…",
-        hint: "Workspace",
+        label: t("Open project folder…"),
+        hint: t("Workspace"),
         run: openFolderPicker,
       },
       {
         id: "toggle-theme",
-        label: `Switch to ${settings.theme === "dark" ? "light" : "dark"} theme`,
-        hint: "Appearance",
+        label: settings.theme === "dark" ? t("Switch to light theme") : t("Switch to dark theme"),
+        hint: t("Appearance"),
         run: () => updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" }),
       },
       {
         id: "save-file",
-        label: "Save active file",
-        hint: "Editor",
+        label: t("Save active file"),
+        hint: t("Editor"),
         run: () => useEditor.getState().saveActive(),
       },
     ];
     if (workspace) {
       cmds.push({
         id: "quick-open",
-        label: "Go to file…",
+        label: t("Go to file…"),
         hint: navigator.platform.toUpperCase().includes("MAC") ? "⌘P" : "Ctrl+P",
         run: () => useApp.getState().setQuickOpen(true),
       });
       cmds.push({
         id: "new-session",
-        label: "New chat session",
-        hint: "Chat",
+        label: t("New chat session"),
+        hint: t("Chat"),
         run: async () => {
           await useChat.getState().newSession(workspace.id);
           setView("workspace");
@@ -90,8 +91,8 @@ export function CommandPalette() {
       });
       cmds.push({
         id: "toggle-layout",
-        label: layout === "chat" ? "Switch to Code layout (editor + chat)" : "Switch to Chat layout (chat-first)",
-        hint: "Layout",
+        label: layout === "chat" ? t("Switch to Code layout (editor + chat)") : t("Switch to Chat layout (chat-first)"),
+        hint: t("Layout"),
         run: () => {
           setLayout(layout === "chat" ? "code" : "chat");
           setView("workspace");
@@ -99,11 +100,11 @@ export function CommandPalette() {
       });
       cmds.push({
         id: "export-history",
-        label: "Export history as JSON…",
-        hint: "Data",
+        label: t("Export history as JSON…"),
+        hint: t("Data"),
         run: async () => {
           const target = await saveDialog({
-            title: "Export history",
+            title: t("Export history"),
             defaultPath: "jenderalcode-history.json",
             filters: [{ name: "JSON", extensions: ["json"] }],
           });
@@ -154,7 +155,7 @@ export function CommandPalette() {
               runCommand(filtered[selected]);
             }
           }}
-          placeholder="Type a command…"
+          placeholder={t("Type a command…")}
           className="w-full border-b border-neutral-200 dark:border-neutral-800 bg-transparent px-4 py-3 text-sm focus:outline-none"
         />
         <div className="max-h-72 overflow-y-auto p-1">
@@ -172,7 +173,7 @@ export function CommandPalette() {
             </button>
           ))}
           {filtered.length === 0 && (
-            <div className="px-3 py-6 text-center text-xs text-neutral-500">No commands found</div>
+            <div className="px-3 py-6 text-center text-xs text-neutral-500">{t("No commands found")}</div>
           )}
         </div>
       </div>

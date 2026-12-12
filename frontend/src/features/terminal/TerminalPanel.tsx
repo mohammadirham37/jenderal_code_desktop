@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Plus, X } from "lucide-react";
 import { useApp } from "@/stores/app";
 import { IconButton } from "@/components/ui";
+import { t } from "@/lib/i18n";
 import { XtermView } from "./XtermView";
 import { usePanelTerminals, type ProjectTerminals } from "./panelTerminals";
 
@@ -22,6 +23,8 @@ export function TerminalPanel({ visible }: { visible: boolean }) {
     if (visible && ws && tabs.length === 0) void create(ws);
   }, [visible, ws, tabs.length, create]);
 
+  const closeLabel = t("Close");
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-8 shrink-0 items-center border-b border-neutral-200 dark:border-neutral-800">
@@ -38,6 +41,7 @@ export function TerminalPanel({ visible }: { visible: boolean }) {
             {t.title}
             <button
               className="rounded p-0.5 hover:bg-neutral-300/60 dark:hover:bg-neutral-700"
+              title={closeLabel}
               onClick={(e) => {
                 e.stopPropagation();
                 if (ws) void close(ws, t.id);
@@ -47,7 +51,7 @@ export function TerminalPanel({ visible }: { visible: boolean }) {
             </button>
           </div>
         ))}
-        <IconButton title="New terminal" className="ml-1 h-6 w-6" onClick={() => ws && void create(ws)}>
+        <IconButton title={t("New terminal")} className="ml-1 h-6 w-6" onClick={() => ws && void create(ws)}>
           <Plus size={12} />
         </IconButton>
       </div>

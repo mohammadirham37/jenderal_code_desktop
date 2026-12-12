@@ -24,6 +24,7 @@ import { useEditor } from "@/stores/editor";
 import { useApp } from "@/stores/app";
 import { IconButton } from "@/components/ui";
 import { useResizable } from "./useResizable";
+import { t } from "@/lib/i18n";
 
 type ContextTab = "changes" | "files" | "editor" | "browser" | "terminal" | "git";
 
@@ -98,7 +99,7 @@ export function ChatLayout() {
         <CenterColumn
           leading={
             <IconButton
-              title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+              title={sidebarOpen ? t("Hide sidebar") : t("Show sidebar")}
               onClick={() => setSidebarOpen(!sidebarOpen)}
             >
               {sidebarOpen ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
@@ -106,7 +107,7 @@ export function ChatLayout() {
           }
           trailing={
             <IconButton
-              title={contextOpen ? "Hide context panel" : "Show context panel"}
+              title={contextOpen ? t("Hide context panel") : t("Show context panel")}
               onClick={() => setContextOpen(!contextOpen)}
             >
               {contextOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
@@ -129,14 +130,14 @@ export function ChatLayout() {
             <button
               key={id}
               onClick={() => showTab(id)}
-              title={label}
+              title={t(label)}
               className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 font-mono text-[11.5px] tracking-wide uppercase transition-colors ${
                 tab === id
                   ? "border-accent-500 text-neutral-900 dark:text-neutral-100"
                   : "border-transparent text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
               }`}
             >
-              <Icon size={12} /> {label}
+              <Icon size={12} /> {t(label)}
             </button>
           ))}
         </div>

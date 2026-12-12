@@ -9,6 +9,7 @@ import { useRemote } from "@/stores/remote";
 import { Button, Spinner, Toggle, inputClass } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { openCloudSettings } from "@/lib/cloud";
+import { t } from "@/lib/i18n";
 
 const STATE_LABEL: Record<RemoteState, string> = {
   off: "Off",
@@ -29,7 +30,7 @@ function dotClass(state: RemoteState) {
 }
 
 function formatWhen(ms?: number | null) {
-  return ms ? new Date(ms).toLocaleString() : "never";
+  return ms ? new Date(ms).toLocaleString() : t("never");
 }
 
 export function RemoteSettings() {
@@ -59,7 +60,9 @@ export function RemoteSettings() {
     if (
       on &&
       !(await confirmAction(
-        "Allow Full access & terminal from paired phones?\n\nA phone can then switch sessions to Full access (the agent runs every command without asking), open terminals on this computer, edit files and run git commits. Anyone holding a paired, unlocked phone could control this computer.",
+        t("Allow Full access & terminal from paired phones?") +
+          "\n\n" +
+          t("A phone can then switch sessions to Full access (the agent runs every command without asking), open terminals on this computer, edit files and run git commits. Anyone holding a paired, unlocked phone could control this computer."),
       ))
     )
       return;
@@ -103,7 +106,7 @@ export function RemoteSettings() {
   };
 
   const revoke = async (id: string, name: string) => {
-    if (!(await confirmAction(`Remove "${name}"? It can no longer control this desktop.`))) return;
+    if (!(await confirmAction(t("Remove \"{name}\"? It can no longer control this desktop.", { name })))) return;
     try {
       useRemote.getState().setStatus(await api.remoteRevokeDevice(id));
     } catch (e) {
@@ -114,7 +117,7 @@ export function RemoteSettings() {
   const forget = async () => {
     if (
       !(await confirmAction(
-        "Unregister this desktop from the relay?\n\nAll paired phones are removed. You can pair again later.",
+        t("Unregister this desktop from the relay?") + "\n\n" + t("All paired phones are removed. You can pair again later."),
       ))
     )
       return;
@@ -132,10 +135,10 @@ export function RemoteSettings() {
       <MobileAppCard />
 
       <div className="flex items-center gap-3">
-        <Toggle checked={settings.remote_enabled} onChange={(v) => void setEnabled(v)} label="Allow remote control" />
+        <Toggle checked={settings.remote_enabled} onChange={(v) => void setEnabled(v)} label={t("Allow remote control")} />
         <span className="ml-auto flex items-center gap-1.5 font-mono text-[11.5px] text-neutral-500">
           <span className={`h-1.5 w-1.5 rounded-full ${dotClass(state)}`} />
-          {STATE_LABEL[state]}
+          {t(STATE_LABEL[state])}
         </span>
       </div>
       {status?.error && (
@@ -145,7 +148,7 @@ export function RemoteSettings() {
       )}
 
       <div className="flex items-center gap-2 text-[12px] text-neutral-500">
-        <span className="eyebrow">Relay</span>
+        <span className="eyebrow">{t("Relay")}</span>
         <span className="font-mono text-neutral-700 dark:text-neutral-300">{status?.relay_url ?? "…"}</span>
       </div>
 
@@ -153,27 +156,28 @@ export function RemoteSettings() {
         <Toggle
           checked={settings.remote_allow_full_access}
           onChange={(v) => void setAllowFull(v)}
-          label="Allow Full access & terminal from phone"
+          label={t("Allow Full access & terminal from phone")}
         />
         <p className="mt-1 text-[12px] text-neutral-500">
-          Off: phones can chat, answer approvals and view files, diffs and git, but cannot use Full access, open
-          terminals, edit files or run git writes. On: all of that from the phone.
+          {t(
+            "Off: phones can chat, answer approvals and view files, diffs and git, but cannot use Full access, open terminals, edit files or run git writes. On: all of that from the phone.",
+          )}
         </p>
       </div>
 
       <div className="flex items-center gap-2">
         <Button size="sm" variant="primary" disabled={!canPair || busy} onClick={() => void startPairing()}>
-          {busy && !pairing ? <Spinner className="h-3 w-3" /> : <QrCode size={12} />} Pair a phone
+          {busy && !pairing ? <Spinner className="h-3 w-3" /> : <QrCode size={12} />} {t("Pair a phone")}
         </Button>
-        {!settings.remote_enabled && <span className="text-[12px] text-neutral-500">Turn remote control on to pair.</span>}
+        {!settings.remote_enabled && <span className="text-[12px] text-neutral-500">{t("Turn remote control on to pair.")}</span>}
         {settings.remote_enabled && state === "signed_out" && (
           <Button size="sm" onClick={openCloudSettings}>
-            Sign in to JenderalCode Cloud AI
+            {t("Sign in to JenderalCode Cloud AI")}
           </Button>
         )}
       </div>
       <p className="text-[12px] text-neutral-500">
-        The phone must be signed in with the same Google account as JenderalCode Cloud AI on this desktop.
+        {t("The phone must be signed in with the same Google account as JenderalCode Cloud AI on this desktop.")}
       </p>
 
       {devices.length > 0 && (
@@ -183,19 +187,19 @@ export function RemoteSettings() {
               <Smartphone size={14} className="shrink-0 text-neutral-500" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="truncate font-medium">{d.name || "Phone"}</span>
+                  <span className="truncate font-medium">{d.name || t("Phone")}</span>
                   <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${d.online ? "bg-accent-500" : "bg-neutral-400"}`} />
                 </div>
                 <div className="truncate font-mono text-[11px] text-neutral-500">
-                  {d.user_email} · {d.online ? "online" : `last seen ${formatWhen(d.last_seen)}`}
+                  {d.user_email} · {d.online ? t("online") : t("last seen {when}", { when: formatWhen(d.last_seen) })}
                 </div>
                 {!d.account_matches && state !== "signed_out" && (
                   <div className="text-[11px] text-amber-600 dark:text-amber-500">
-                    Another Google account than JenderalCode Cloud AI: ignored
+                    {t("Another Google account than JenderalCode Cloud AI: ignored")}
                   </div>
                 )}
               </div>
-              <Button size="sm" variant="ghost" title="Remove this phone" onClick={() => void revoke(d.device_id, d.name)}>
+              <Button size="sm" variant="ghost" title={t("Remove this phone")} onClick={() => void revoke(d.device_id, d.name)}>
                 <Trash2 size={12} />
               </Button>
             </li>
@@ -209,7 +213,7 @@ export function RemoteSettings() {
 
       {(devices.length > 0 || state === "stopped") && (
         <button className="text-[12px] text-neutral-500 underline-offset-2 hover:underline" onClick={() => void forget()}>
-          Unregister this desktop from the relay
+          {t("Unregister this desktop from the relay")}
         </button>
       )}
 
@@ -240,7 +244,7 @@ function useMobileDownload() {
 function DownloadQr({ dl, size }: { dl: MobileDownload; size: "sm" | "md" }) {
   return (
     <img
-      alt="QR code: download JenderalCode Mobile"
+      alt={t("QR code: download JenderalCode Mobile")}
       className={`${size === "sm" ? "h-28 w-28" : "h-36 w-36"} shrink-0 rounded-[4px] bg-white p-1`}
       src={`data:image/svg+xml;utf8,${encodeURIComponent(dl.qr_svg)}`}
     />
@@ -256,18 +260,18 @@ function MobileAppCard() {
     <div className="ticks flex gap-4 rounded-[5px] border border-neutral-200 px-3 py-3 dark:border-neutral-800">
       <DownloadQr dl={dl} size="md" />
       <div className="min-w-0 flex-1">
-        <div className="eyebrow mb-1">Phone app</div>
-        <div className="font-medium">JenderalCode Mobile for Android</div>
+        <div className="eyebrow mb-1">{t("Phone app")}</div>
+        <div className="font-medium">{t("JenderalCode Mobile for Android")}</div>
         <p className="mt-1 text-[12px] text-neutral-500">
-          Scan the code with your phone&apos;s camera to download the app, install it, then pair it here with
-          &nbsp;<span className="font-medium">Pair a phone</span>. The app updates itself from then on.
+          {t("Scan the code with your phone's camera to download the app, install it, then pair it here with")}
+          &nbsp;<span className="font-medium">{t("Pair a phone")}</span>. {t("The app updates itself from then on.")}
         </p>
         <div className="mt-1.5 truncate font-mono text-[11.5px] text-neutral-500" title={dl.apk_url}>
           {dl.apk_url}
         </div>
         <div className="mt-2">
           <Button size="sm" onClick={() => void api.remoteOpenMobileDownload().catch(() => {})}>
-            <ExternalLink size={12} /> Open download page
+            <ExternalLink size={12} /> {t("Open download page")}
           </Button>
         </div>
       </div>
@@ -278,8 +282,8 @@ function MobileAppCard() {
 function useCountdown(until: number) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
   }, []);
   return Math.max(0, Math.round((until - now) / 1000));
 }
@@ -311,36 +315,36 @@ function PairingDialog({
         className="ticks w-full max-w-sm animate-rise rounded-md border border-neutral-300 bg-white p-5 shadow-2xl dark:border-neutral-700 dark:bg-neutral-900"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="eyebrow mb-3">Pair a phone</div>
+        <div className="eyebrow mb-3">{t("Pair a phone")}</div>
         {!mine && (
           <>
             <img
-              alt="Pairing QR code"
+              alt={t("Pairing QR code")}
               className="mx-auto h-60 w-60 rounded-[4px] bg-white p-1"
               src={`data:image/svg+xml;utf8,${encodeURIComponent(pairing.qr_svg)}`}
             />
             <p className="mt-3 text-center text-xs text-neutral-600 dark:text-neutral-400">
-              Scan with the JenderalCode app. {left > 0 ? `Expires in ${left}s.` : "Expired."}
+              {t("Scan with the JenderalCode app.")} {left > 0 ? t("Expires in {n}s.", { n: left }) : t("Expired.")}
             </p>
             <p className="mt-1 text-center text-[12px] text-neutral-500">
-              No app yet?{" "}
+              {t("No app yet?")}{" "}
               <button
                 className="inline-flex items-center gap-0.5 text-accent-600 underline-offset-2 hover:underline dark:text-accent-300"
                 onClick={() => setShowDownload((v) => !v)}
               >
-                <Download size={11} /> {showDownload ? "Hide download code" : "Scan to download the app"}
+                <Download size={11} /> {showDownload ? t("Hide download code") : t("Scan to download the app")}
               </button>
             </p>
             {showDownload && dl && (
               <div className="mt-3 flex flex-col items-center gap-1 border-t border-neutral-200 pt-3 dark:border-neutral-800">
                 <DownloadQr dl={dl} size="sm" />
-                <span className="text-[11.5px] text-neutral-500">Download JenderalCode Mobile, then scan the pairing code above.</span>
+                <span className="text-[11.5px] text-neutral-500">{t("Download JenderalCode Mobile, then scan the pairing code above.")}</span>
               </div>
             )}
             {left === 0 && (
               <div className="mt-3 flex justify-center">
                 <Button size="sm" onClick={onRetry}>
-                  New code
+                  {t("New code")}
                 </Button>
               </div>
             )}
@@ -349,20 +353,21 @@ function PairingDialog({
         {mine?.state === "approved" && (
           <>
             <p className="text-xs text-neutral-600 dark:text-neutral-400">
-              <span className="font-medium text-neutral-900 dark:text-neutral-100">{mine.mobile_name || "A phone"}</span>{" "}
-              ({mine.user_email}) wants to control this desktop. Check that the phone shows the same code:
+              <span className="font-medium text-neutral-900 dark:text-neutral-100">{mine.mobile_name || t("A phone")}</span>{" "}
+              ({mine.user_email}) {t("wants to control this desktop. Check that the phone shows the same code:")}
             </p>
             <div className="my-4 text-center font-mono text-3xl tracking-[0.2em] text-accent-600 dark:text-accent-300">{sas}</div>
             <p className="mb-4 text-[12px] text-neutral-500">
-              Only allow it if the codes match. The phone can then send messages and answer approvals in your projects.
-              Sessions with full access stay desktop-only.
+              {t(
+                "Only allow it if the codes match. The phone can then send messages and answer approvals in your projects. Sessions with full access stay desktop-only.",
+              )}
             </p>
             <div className="flex justify-end gap-2">
               <Button size="sm" disabled={busy} onClick={() => onConfirm(false)}>
-                Codes differ — reject
+                {t("Codes differ — reject")}
               </Button>
               <Button size="sm" variant="primary" disabled={busy} onClick={() => onConfirm(true)}>
-                Allow
+                {t("Allow")}
               </Button>
             </div>
           </>
@@ -370,14 +375,14 @@ function PairingDialog({
         {(mine?.state === "expired" || mine?.state === "error") && (
           <>
             <p className="text-xs text-neutral-600 dark:text-neutral-400">
-              {mine.state === "expired" ? "The code expired before the phone confirmed it." : `Pairing failed: ${mine.error}`}
+              {mine.state === "expired" ? t("The code expired before the phone confirmed it.") : t("Pairing failed: {error}", { error: String(mine.error) })}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button size="sm" onClick={onClose}>
-                Close
+                {t("Close")}
               </Button>
               <Button size="sm" variant="primary" onClick={onRetry}>
-                Try again
+                {t("Try again")}
               </Button>
             </div>
           </>

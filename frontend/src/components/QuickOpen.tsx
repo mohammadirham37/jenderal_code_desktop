@@ -6,6 +6,7 @@ import { FileText } from "lucide-react";
 import { useApp } from "@/stores/app";
 import { useEditor } from "@/stores/editor";
 import { api } from "@/lib/ipc";
+import { t } from "@/lib/i18n";
 
 const isMac = navigator.platform.toUpperCase().includes("MAC");
 
@@ -119,7 +120,7 @@ export function QuickOpen() {
               close();
             }
           }}
-          placeholder="Search files by name…"
+          placeholder={t("Search files by name…")}
           spellCheck={false}
           className="w-full border-b border-neutral-200 bg-transparent px-4 py-3 text-sm focus:outline-none dark:border-neutral-800"
         />
@@ -146,7 +147,7 @@ export function QuickOpen() {
           })}
           {results.length === 0 && (
             <div className="px-3 py-6 text-center text-xs text-neutral-500">
-              {query.trim() ? "No matching files" : "No files"}
+              {query.trim() ? t("No matching files") : t("No files")}
             </div>
           )}
         </div>

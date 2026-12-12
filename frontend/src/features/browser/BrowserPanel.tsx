@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Copy, Globe, Loader2, RotateCw, X } from "lucide
 import { api, events } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
 import { IconButton } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 const QUICK = ["localhost:3000", "localhost:5173", "localhost:8000", "localhost:8080"];
 
@@ -147,15 +148,15 @@ export function BrowserPanel({ id, workspaceId }: { id: string; workspaceId: str
           inputRef.current?.blur();
         }}
       >
-        <IconButton type="button" title="Back" disabled={!current} onClick={() => action("back")}>
+        <IconButton type="button" title={t("Back")} disabled={!current} onClick={() => action("back")}>
           <ArrowLeft size={13} />
         </IconButton>
-        <IconButton type="button" title="Forward" disabled={!current} onClick={() => action("forward")}>
+        <IconButton type="button" title={t("Forward")} disabled={!current} onClick={() => action("forward")}>
           <ArrowRight size={13} />
         </IconButton>
         <IconButton
           type="button"
-          title={loading ? "Stop" : "Reload"}
+          title={loading ? t("Stop") : t("Reload")}
           disabled={!current}
           onClick={() => action(loading ? "stop" : "reload")}
         >
@@ -172,14 +173,14 @@ export function BrowserPanel({ id, workspaceId }: { id: string; workspaceId: str
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             onFocus={(e) => e.target.select()}
-            placeholder="localhost:3000 or https://…"
+            placeholder={t("{example} or https://…", { example: "localhost:3000" })}
             spellCheck={false}
             className="w-full rounded-md border border-neutral-200 bg-neutral-50 py-1 pl-6 pr-2 font-mono text-[12px] focus:border-accent-500/60 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-neutral-800 dark:bg-neutral-925"
           />
         </div>
         <IconButton
           type="button"
-          title="Copy URL"
+          title={t("Copy URL")}
           disabled={!current}
           onClick={() => current && void navigator.clipboard.writeText(current)}
         >
@@ -191,9 +192,9 @@ export function BrowserPanel({ id, workspaceId }: { id: string; workspaceId: str
         {!current && (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <Globe size={28} className="text-neutral-400" />
-            <div className="text-sm font-medium">Preview your app</div>
+            <div className="text-sm font-medium">{t("Preview your app")}</div>
             <div className="max-w-xs text-xs text-neutral-500">
-              Enter a URL above — for example the dev server the agent just started.
+              {t("Enter a URL above, for example the dev server the agent just started.")}
             </div>
             <div className="flex flex-wrap justify-center gap-1.5">
               {QUICK.map((q) => (

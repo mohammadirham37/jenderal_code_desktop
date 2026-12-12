@@ -7,6 +7,7 @@ import { api, type McpOverview, type McpServerConfig, type McpServerStatus } fro
 import { useApp } from "@/stores/app";
 import { Badge, Button, IconButton, Spinner, Toggle, inputClass } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
+import { t, tn } from "@/lib/i18n";
 
 const PRESETS: { label: string; config: McpServerConfig; hint: string }[] = [
   {
@@ -93,7 +94,7 @@ export function McpSettings() {
       // Trust is stored server-side: refresh the settings copy so a later
       // settings save does not drop it.
       useApp.setState({ settings: await api.getSettings() });
-    }, trusted ? "Project servers trusted." : "Project servers stopped.");
+    }, trusted ? t("Project servers trusted.") : t("Project servers stopped."));
 
   const restart = async (name: string) => {
     setSyncing(true);
@@ -126,7 +127,7 @@ export function McpSettings() {
       {/* Global servers */}
       <div>
         <div className="mb-1.5 flex items-center gap-2">
-          <span className="eyebrow">Your servers</span>
+          <span className="eyebrow">{t("Your servers")}</span>
           {overview.global_path && (
             <span className="min-w-0 truncate font-mono text-[11px] text-neutral-500" title={overview.global_path}>
               {overview.global_path}
@@ -134,21 +135,21 @@ export function McpSettings() {
           )}
           <span className="ml-auto flex items-center gap-1">
             {syncing && <Spinner className="h-3 w-3" />}
-            <Button size="sm" disabled={syncing || !workspace} onClick={() => void sync()} title="Start or reconnect servers">
-              <RotateCw size={11} /> Refresh
+            <Button size="sm" disabled={syncing || !workspace} onClick={() => void sync()} title={t("Start or reconnect servers")}>
+              <RotateCw size={11} /> {t("Refresh")}
             </Button>
             <Button size="sm" variant="primary" onClick={() => setEditing({ original: null, config: blank() })}>
-              <Plus size={11} /> Add server
+              <Plus size={11} /> {t("Add server")}
             </Button>
           </span>
         </div>
         {overview.global_error && <div className="mb-1.5 text-[12px] text-red-500">{overview.global_error}</div>}
         {global.length === 0 && !editing && (
           <div className="rounded-[5px] border border-dashed border-neutral-300 px-3 py-3 text-[12px] text-neutral-500 dark:border-neutral-700">
-            No MCP servers yet. Add one, e.g.{" "}
+            {t("No MCP servers yet. Add one, e.g.")}{" "}
             {PRESETS.slice(0, 2).map((p, i) => (
               <span key={p.label}>
-                {i > 0 && " or "}
+                {i > 0 && ` ${t("or")} `}
                 <button
                   className="text-accent-600 hover:underline dark:text-accent-400"
                   onClick={() => setEditing({ original: null, config: p.config })}
@@ -173,8 +174,8 @@ export function McpSettings() {
               onRestart={() => void restart(c.name)}
               onEdit={() => setEditing({ original: c.name, config: c })}
               onDelete={async () => {
-                if (await confirmAction(`Remove MCP server "${c.name}"?`)) {
-                  void saveGlobal(global.filter((x) => x.name !== c.name), `Removed ${c.name}.`);
+                if (await confirmAction(t("Remove MCP server \"{name}\"?", { name: c.name }))) {
+                  void saveGlobal(global.filter((x) => x.name !== c.name), t("Removed {name}.", { name: c.name }));
                 }
               }}
             />
@@ -188,12 +189,12 @@ export function McpSettings() {
             onSave={(config) => {
               const rest = global.filter((x) => x.name !== editing.original);
               if (rest.some((x) => x.name === config.name)) {
-                setMessage({ text: `A server named "${config.name}" already exists.`, error: true });
+                setMessage({ text: t("A server named \"{name}\" already exists.", { name: config.name }), error: true });
                 return;
               }
               const next = editing.original === null ? [...rest, config] : global.map((x) => (x.name === editing.original ? config : x));
               setEditing(null);
-              void saveGlobal(next, `Saved ${config.name}.`);
+              void saveGlobal(next, t("Saved {name}.", { name: config.name }));
             }}
           />
         )}
@@ -203,13 +204,22 @@ export function McpSettings() {
       {workspace && (
         <div>
           <div className="mb-1.5 flex items-center gap-2">
-            <span className="eyebrow">This project</span>
+            <span className="eyebrow">{t("This project")}</span>
             <span className="min-w-0 truncate font-mono text-[11px] text-neutral-500">{project?.path ?? ".mcp.json"}</span>
           </div>
           {!project ? (
             <div className="text-[12px] text-neutral-500">
-              No <code className="font-mono">.mcp.json</code> in this project. Tools such as Laravel Boost (
-              <code className="font-mono">php artisan boost:install</code>) create one.
+              {t("No {file} in this project. Tools such as Laravel Boost ({command}) create one.")
+                .split(/(\{file\}|\{command\})/)
+                .map((part, i) =>
+                  part === "{file}" ? (
+                    <code key={i} className="font-mono">.mcp.json</code>
+                  ) : part === "{command}" ? (
+                    <code key={i} className="font-mono">php artisan boost:install</code>
+                  ) : (
+                    part
+                  ),
+                )}
             </div>
           ) : (
             <>
@@ -219,9 +229,8 @@ export function McpSettings() {
                   <ShieldAlert size={13} className="mt-0.5 shrink-0 text-amber-500" />
                   <div className="min-w-0 flex-1">
                     <div className="text-neutral-700 dark:text-neutral-300">
-                      This project's <code className="font-mono">.mcp.json</code> wants to run these commands. A
-                      repository can put any command here, so they run only after you trust this exact file
-                      (editing it asks again).
+                      {t("This project's")} <code className="font-mono">.mcp.json</code>{" "}
+                      {t("wants to run these commands. A repository can put any command here, so they run only after you trust this exact file (editing it asks again).")}
                     </div>
                     <ul className="mt-1 space-y-0.5 font-mono text-[11.5px] text-neutral-600 dark:text-neutral-400">
                       {project.servers.map((s) => (
@@ -231,7 +240,7 @@ export function McpSettings() {
                       ))}
                     </ul>
                     <Button size="sm" variant="primary" className="mt-2" onClick={() => void trust(true)}>
-                      Trust and run
+                      {t("Trust and run")}
                     </Button>
                   </div>
                 </div>
@@ -253,7 +262,7 @@ export function McpSettings() {
                     className="text-[12px] text-neutral-500 hover:text-red-500"
                     onClick={() => void trust(false)}
                   >
-                    Stop trusting this file
+                    {t("Stop trusting this file")}
                   </button>
                 </div>
               )}
@@ -292,14 +301,14 @@ function ServerRow({
   const tone = state === "ready" ? "green" : state === "failed" ? "red" : state === "starting" ? "amber" : "neutral";
   const label =
     state === "ready"
-      ? `${status!.tools.length} tool${status!.tools.length === 1 ? "" : "s"}`
+      ? tn(status!.tools.length, "{n} tool", "{n} tools")
       : state === "replaced"
-        ? "replaced by project"
+        ? t("replaced by project")
         : state === "idle"
           ? hasProject
-            ? "not started"
-            : "open a project"
-          : state;
+            ? t("not started")
+            : t("open a project")
+          : t(state);
   return (
     <div className="rounded-[5px] border border-neutral-200 dark:border-neutral-800">
       <div className="flex items-center gap-2 px-2.5 py-1.5">
@@ -313,17 +322,17 @@ function ServerRow({
           {label}
         </Badge>
         {enabled && hasProject && (
-          <IconButton title="Restart" onClick={onRestart}>
+          <IconButton title={t("Restart")} onClick={onRestart}>
             <RotateCw size={11} />
           </IconButton>
         )}
         {onEdit && (
-          <IconButton title="Edit" onClick={onEdit}>
+          <IconButton title={t("Edit")} onClick={onEdit}>
             <Pencil size={11} />
           </IconButton>
         )}
         {onDelete && (
-          <IconButton title="Remove" onClick={onDelete}>
+          <IconButton title={t("Remove")} onClick={onDelete}>
             <Trash2 size={11} />
           </IconButton>
         )}
@@ -338,17 +347,17 @@ function ServerRow({
           )}
           {status?.tools.length ? (
             <ul className="space-y-1">
-              {status.tools.map((t) => (
-                <li key={t.name}>
-                  <span className="font-mono text-[11.5px] text-accent-700 dark:text-accent-300">{t.tool}</span>
-                  {t.description && (
-                    <span className="ml-1.5 text-neutral-500">{t.description.split("\n")[0].slice(0, 160)}</span>
+              {status.tools.map((tool) => (
+                <li key={tool.name}>
+                  <span className="font-mono text-[11.5px] text-accent-700 dark:text-accent-300">{tool.tool}</span>
+                  {tool.description && (
+                    <span className="ml-1.5 text-neutral-500">{tool.description.split("\n")[0].slice(0, 160)}</span>
                   )}
                 </li>
               ))}
             </ul>
           ) : (
-            !status?.error && <div className="text-neutral-500">No tools listed yet.</div>
+            !status?.error && <div className="text-neutral-500">{t("No tools listed yet.")}</div>
           )}
         </div>
       )}
@@ -407,9 +416,9 @@ function ServerForm({
       url: c.url.trim(),
       cwd: c.cwd?.trim() || null,
     };
-    if (!/^[A-Za-z0-9_.-]+$/.test(config.name)) return setError("Name: letters, digits, '-', '_' or '.' only.");
-    if (stdio && !config.command) return setError("Enter the command that starts the server.");
-    if (!stdio && !/^https?:\/\/.+/.test(config.url)) return setError("Enter the server's http(s) URL.");
+    if (!/^[A-Za-z0-9_.-]+$/.test(config.name)) return setError(t("Name: letters, digits, '-', '_' or '.' only."));
+    if (stdio && !config.command) return setError(t("Enter the command that starts the server."));
+    if (!stdio && !/^https?:\/\/.+/.test(config.url)) return setError(t("Enter the server's http(s) URL."));
     onSave(config);
   };
 
@@ -421,28 +430,28 @@ function ServerForm({
           {PRESETS.map((p) => (
             <button
               key={p.label}
-              title={p.hint}
+              title={t(p.hint)}
               onClick={() => pick(p.config)}
               className="rounded-[4px] border border-neutral-300 px-2 py-0.5 text-[12px] hover:border-accent-500 hover:text-accent-600 dark:border-neutral-700 dark:hover:text-accent-400"
             >
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
         </div>
       )}
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <label>
-          <span className={label}>Name</span>
+          <span className={label}>{t("Name")}</span>
           <input className={inputClass} value={c.name} placeholder="playwright" onChange={(e) => setC({ ...c, name: e.target.value })} />
         </label>
         <label>
-          <span className={label}>Type</span>
+          <span className={label}>{t("Type")}</span>
           <select
             className={inputClass}
             value={c.transport}
             onChange={(e) => setC({ ...c, transport: e.target.value as McpServerConfig["transport"] })}
           >
-            <option value="stdio">Command (stdio)</option>
+            <option value="stdio">{t("Command (stdio)")}</option>
             <option value="http">HTTP</option>
           </select>
         </label>
@@ -450,21 +459,21 @@ function ServerForm({
       {stdio ? (
         <>
           <label className="mt-2 block">
-            <span className={label}>Command</span>
+            <span className={label}>{t("Command")}</span>
             <input className={`${inputClass} font-mono`} value={c.command} placeholder="npx" onChange={(e) => setC({ ...c, command: e.target.value })} />
           </label>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <label>
-              <span className={label}>Arguments (one per line)</span>
+              <span className={label}>{t("Arguments (one per line)")}</span>
               <textarea className={`${inputClass} h-20 font-mono`} value={args} onChange={(e) => setArgs(e.target.value)} />
             </label>
             <label>
-              <span className={label}>Environment (KEY=value per line)</span>
+              <span className={label}>{t("Environment (KEY=value per line)")}</span>
               <textarea className={`${inputClass} h-20 font-mono`} value={env} onChange={(e) => setEnv(e.target.value)} />
             </label>
           </div>
           <label className="mt-2 block">
-            <span className={label}>Working directory (relative to the project; empty = project root)</span>
+            <span className={label}>{t("Working directory (relative to the project; empty = project root)")}</span>
             <input className={`${inputClass} font-mono`} value={c.cwd ?? ""} onChange={(e) => setC({ ...c, cwd: e.target.value })} />
           </label>
         </>
@@ -475,22 +484,21 @@ function ServerForm({
             <input className={`${inputClass} font-mono`} value={c.url} onChange={(e) => setC({ ...c, url: e.target.value })} />
           </label>
           <label className="mt-2 block">
-            <span className={label}>Headers (Name: value per line, e.g. Authorization: Bearer …)</span>
+            <span className={label}>{t("Headers (Name: value per line, e.g. Authorization: Bearer …)")}</span>
             <textarea className={`${inputClass} h-16 font-mono`} value={headers} onChange={(e) => setHeaders(e.target.value)} />
           </label>
         </>
       )}
       <div className="mt-2 text-[11.5px] text-neutral-500">
-        Stored in your home folder (readable only by you). Your shell's API keys are not passed to servers; put the
-        ones a server needs under Environment.
+        {t("Stored in your home folder (readable only by you). Your shell's API keys are not passed to servers; put the ones a server needs under Environment.")}
       </div>
       {error && <div className="mt-2 text-[12px] text-red-500">{error}</div>}
       <div className="mt-3 flex justify-end gap-2">
         <Button size="sm" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button size="sm" variant="primary" onClick={submit}>
-          Save
+          {t("Save")}
         </Button>
       </div>
     </div>

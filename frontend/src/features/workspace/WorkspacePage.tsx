@@ -14,6 +14,7 @@ import { useResizable } from "./useResizable";
 import { useApp, type LayoutMode } from "@/stores/app";
 import { IconButton } from "@/components/ui";
 import { UpdateButton } from "@/components/UpdateButton";
+import { t } from "@/lib/i18n";
 
 export function WorkspacePage() {
   const workspace = useApp((s) => s.workspace);
@@ -59,7 +60,7 @@ function LayoutSwitch() {
           key={id}
           role="tab"
           aria-selected={layout === id}
-          title={hint}
+          title={t(hint)}
           onClick={() => setLayout(id)}
           className={`flex items-center gap-1.5 rounded-[3px] px-2.5 py-1 font-mono text-[11px] tracking-wider uppercase transition-colors ${
             layout === id
@@ -126,9 +127,9 @@ function CodeLayout() {
               <GitBranch size={11} /> Git
             </button>
             <button className={tabClass("browser")} onClick={() => showTab("browser")}>
-              <Globe size={11} /> Browser
+              <Globe size={11} /> {t("Browser")}
             </button>
-            <IconButton className="ml-auto self-center" title="Hide bottom panel" onClick={() => setBottomOpen(false)}>
+            <IconButton className="ml-auto self-center" title={t("Hide bottom panel")} onClick={() => setBottomOpen(false)}>
               <PanelBottomClose size={13} />
             </IconButton>
           </div>
@@ -153,7 +154,7 @@ function CodeLayout() {
               <GitBranch size={11} /> Git
             </button>
             <button className={tabClass("browser")} onClick={() => showTab("browser")}>
-              <Globe size={11} /> Browser
+              <Globe size={11} /> {t("Browser")}
             </button>
           </div>
         )}

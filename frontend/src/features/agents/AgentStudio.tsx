@@ -22,6 +22,7 @@ import { useProviders } from "@/stores/providers";
 import { Badge, Button, EmptyState, Field, Modal, inputClass } from "@/components/ui";
 import { api, type AgentProfile, type AgentToolInfo, type PolicyMode } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
+import { t, tn } from "@/lib/i18n";
 
 const POLICY_HINT: Record<PolicyMode, string> = {
   safe: "Ask before every file write, deletion, and command (recommended).",
@@ -86,11 +87,11 @@ export function AgentStudio() {
   const save = async () => {
     if (!editing) return;
     if (!editing.name.trim()) {
-      setError("Name is required.");
+      setError(t("Name is required."));
       return;
     }
     if (editing.allowed_tools && editing.allowed_tools.length === 0) {
-      setError("Pick at least one tool, or allow all of them.");
+      setError(t("Pick at least one tool, or allow all of them."));
       return;
     }
     await saveAgentProfile({ ...editing, name: editing.name.trim() });
@@ -99,7 +100,7 @@ export function AgentStudio() {
   };
 
   const duplicate = (p: AgentProfile) => {
-    setEditing({ ...p, id: crypto.randomUUID(), name: `${p.name} copy`, built_in: false, mode: p.mode, created_at: 0 });
+    setEditing({ ...p, id: crypto.randomUUID(), name: t("{name} copy", { name: p.name }), built_in: false, mode: p.mode, created_at: 0 });
     setError(null);
   };
 
@@ -115,14 +116,14 @@ export function AgentStudio() {
           <Bot size={16} className="text-accent-500" /> Agent Studio
         </h1>
         <span className="font-mono text-[11px] text-neutral-500">
-          {profiles.length} profiles · {Math.max(0, catalog.length - 1)} tools
+          {tn(profiles.length, "{n} profile", "{n} profiles")} · {tn(Math.max(0, catalog.length - 1), "{n} tool", "{n} tools")}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <div className="relative hidden sm:block">
             <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-neutral-500" />
             <input
               className={`${inputClass} h-7 w-52 pl-7`}
-              placeholder="Search profiles…"
+              placeholder={t("Search profiles…")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -135,13 +136,13 @@ export function AgentStudio() {
               setError(null);
             }}
           >
-            <Plus size={12} /> New profile
+            <Plus size={12} /> {t("New profile")}
           </Button>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {profiles.length === 0 && <EmptyState icon={<Bot size={30} />} title="No agent profiles" />}
+        {profiles.length === 0 && <EmptyState icon={<Bot size={30} />} title={t("No agent profiles")} />}
         <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((p, i) => (
             <ProfileCard
@@ -156,7 +157,7 @@ export function AgentStudio() {
               onDuplicate={() => duplicate(p)}
               onUse={() => void useInChat(p)}
               onDelete={async () => {
-                if (await confirmAction(`Delete profile ${p.name}?`)) await deleteAgentProfile(p.id);
+                if (await confirmAction(t("Delete profile {name}?", { name: p.name }))) await deleteAgentProfile(p.id);
               }}
             />
           ))}
@@ -165,7 +166,7 @@ export function AgentStudio() {
 
       <Modal
         open={editing !== null}
-        title={editing?.built_in ? `Edit ${editing.name}` : editing?.created_at ? "Edit profile" : "New agent profile"}
+        title={editing?.built_in ? t("Edit {name}", { name: editing.name }) : editing?.created_at ? t("Edit profile") : t("New agent profile")}
         onClose={() => setEditing(null)}
         wide
       >
@@ -221,12 +222,12 @@ function ProfileCard({
         <Badge tone={mode.tone}>{p.mode}</Badge>
         {p.built_in && (
           <Badge tone="neutral">
-            <Lock size={8} /> built-in
+            <Lock size={8} /> {t("built-in")}
           </Badge>
         )}
       </div>
       <p className="mb-3 line-clamp-3 text-[12px] leading-relaxed text-neutral-500">
-        {p.system_prompt || <span className="italic">No system prompt</span>}
+        {p.system_prompt || <span className="italic">{t("No system prompt")}</span>}
       </p>
 
       <div className="mb-3 space-y-1.5 text-[11px] text-neutral-500">
@@ -235,10 +236,10 @@ function ProfileCard({
             {p.policy_mode === "yolo" ? <Zap size={10} /> : <ShieldCheck size={10} />} {p.policy_mode}
           </span>
           <span className="flex items-center gap-1">
-            <Cpu size={10} /> {p.model_id ?? "session's model"}
+            <Cpu size={10} /> {p.model_id ?? t("session's model")}
           </span>
           <span className="flex items-center gap-1">
-            <Wrench size={10} /> {tools ? `${tools.length} tools` : "all tools"}
+            <Wrench size={10} /> {tools ? tn(tools.length, "{n} tool", "{n} tools") : t("all tools")}
           </span>
         </div>
         {groups.length > 0 && (
@@ -248,7 +249,7 @@ function ProfileCard({
                 key={g}
                 className="rounded-[3px] border border-neutral-200 px-1.5 py-px font-mono text-[10px] dark:border-neutral-800"
               >
-                {g} {n}
+                {t(g)} {n}
               </span>
             ))}
           </div>
@@ -256,17 +257,17 @@ function ProfileCard({
       </div>
 
       <div className="mt-auto flex flex-wrap gap-1.5">
-        <Button size="sm" variant="primary" onClick={onUse} title="Use this profile in the open chat">
-          <MessageSquarePlus size={11} /> Use in chat
+        <Button size="sm" variant="primary" onClick={onUse} title={t("Use this profile in the open chat")}>
+          <MessageSquarePlus size={11} /> {t("Use in chat")}
         </Button>
         <Button size="sm" onClick={onEdit}>
-          <Pencil size={11} /> Edit
+          <Pencil size={11} /> {t("Edit")}
         </Button>
-        <Button size="sm" onClick={onDuplicate} title="Duplicate as a new profile">
+        <Button size="sm" onClick={onDuplicate} title={t("Duplicate as a new profile")}>
           <Copy size={11} />
         </Button>
         {!p.built_in && (
-          <Button variant="danger" size="sm" onClick={onDelete} title="Delete profile">
+          <Button variant="danger" size="sm" onClick={onDelete} title={t("Delete profile")}>
             <Trash2 size={11} />
           </Button>
         )}
@@ -320,7 +321,7 @@ function ProfileEditor({
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Name">
+        <Field label={t("Name")}>
           <input
             className={inputClass}
             value={editing.name}
@@ -328,33 +329,33 @@ function ProfileEditor({
             onChange={(e) => onChange({ ...editing, name: e.target.value })}
           />
         </Field>
-        <Field label="Mode" hint={MODE_INFO[editing.mode].hint}>
+        <Field label={t("Mode")} hint={t(MODE_INFO[editing.mode].hint)}>
           <select
             className={inputClass}
             value={editing.mode}
             disabled={editing.built_in}
             onChange={(e) => onChange({ ...editing, mode: e.target.value as AgentProfile["mode"] })}
           >
-            <option value="build">Build — implement features</option>
-            <option value="plan">Plan — read-only planning</option>
-            <option value="review">Review — read-only inspection</option>
-            <option value="custom">Custom</option>
+            <option value="build">{t("Build: implement features")}</option>
+            <option value="plan">{t("Plan: read-only planning")}</option>
+            <option value="review">{t("Review: read-only inspection")}</option>
+            <option value="custom">{t("Custom")}</option>
           </select>
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Permission policy" hint={POLICY_HINT[editing.policy_mode]}>
+        <Field label={t("Permission policy")} hint={t(POLICY_HINT[editing.policy_mode])}>
           <select
             className={inputClass}
             value={editing.policy_mode}
             onChange={(e) => onChange({ ...editing, policy_mode: e.target.value as PolicyMode })}
           >
-            <option value="safe">Safe — ask for everything</option>
-            <option value="balanced">Balanced — auto-apply file edits</option>
-            <option value="yolo">Full access — never ask</option>
+            <option value="safe">{t("Safe: ask for everything")}</option>
+            <option value="balanced">{t("Balanced: auto-apply file edits")}</option>
+            <option value="yolo">{t("Full access: never ask")}</option>
           </select>
         </Field>
-        <Field label="Default model" hint="Picking this profile in chat switches the chat to this model.">
+        <Field label={t("Default model")} hint={t("Picking this profile in chat switches the chat to this model.")}>
           <select
             className={inputClass}
             value={modelValue}
@@ -363,7 +364,7 @@ function ProfileEditor({
               onChange({ ...editing, provider_id: provider, model_id: model });
             }}
           >
-            <option value="">Keep the chat's model</option>
+            <option value="">{t("Keep the chat's model")}</option>
             {enabled.map((p) => (
               <optgroup key={p.id} label={p.name}>
                 {providers.modelsOf(p.id).map((m) => (
@@ -374,14 +375,14 @@ function ProfileEditor({
               </optgroup>
             ))}
             {modelValue && !enabled.some((p) => p.id === editing.provider_id) && (
-              <option value={modelValue}>{editing.model_id} (provider disabled)</option>
+              <option value={modelValue}>{t("{model} (provider disabled)", { model: editing.model_id ?? "" })}</option>
             )}
           </select>
         </Field>
       </div>
       <Field
-        label="System prompt"
-        hint={`Appended with workspace context (file tree, git status, project instructions). ${editing.system_prompt.length} characters.`}
+        label={t("System prompt")}
+        hint={t("Appended with project context (file tree, git status, project instructions). {n} characters.", { n: editing.system_prompt.length })}
       >
         <textarea
           className={`${inputClass} h-40 resize-y font-mono`}
@@ -392,26 +393,26 @@ function ProfileEditor({
 
       <div className="mb-3">
         <div className="mb-1.5 flex items-center gap-2">
-          <span className="text-[12px] font-medium">Tools</span>
+          <span className="text-[12px] font-medium">{t("Tools")}</span>
           <span className="font-mono text-[11px] text-neutral-500">
-            {all ? "all" : `${selected.size}/${toolNames.length}`}
+            {all ? t("all") : `${selected.size}/${toolNames.length}`}
           </span>
           <div className="ml-auto flex gap-1">
             <Button size="sm" onClick={() => onChange({ ...editing, allowed_tools: null })} disabled={all}>
-              Allow all
+              {t("Allow all")}
             </Button>
             <Button
               size="sm"
               onClick={() => setTools(new Set(catalog.filter((t) => t.read_only).map((t) => t.name)))}
-              title="Only tools that never change anything"
+              title={t("Only tools that never change anything")}
             >
-              Read-only
+              {t("Read-only")}
             </Button>
           </div>
         </div>
         {readOnlyMode && (
           <p className="mb-2 text-[11px] text-sky-500">
-            {MODE_INFO[editing.mode].label} mode blocks write tools and commands even if they are ticked here.
+            {t("{mode} mode blocks write tools and commands even if they are ticked here.", { mode: t(MODE_INFO[editing.mode].label) })}
           </p>
         )}
         <div className="max-h-72 space-y-2 overflow-y-auto rounded-md border border-neutral-200 p-2 dark:border-neutral-800">
@@ -421,7 +422,7 @@ function ProfileEditor({
               <div key={group}>
                 <button
                   className="eyebrow mb-1 flex w-full items-center gap-2 text-left hover:text-neutral-800 dark:hover:text-neutral-200"
-                  title="Toggle the whole group"
+                  title={t("Toggle the whole group")}
                   onClick={() => {
                     const next = new Set(selected);
                     for (const t of tools) {
@@ -431,18 +432,18 @@ function ProfileEditor({
                     setTools(next);
                   }}
                 >
-                  {group}
+                  {t(group)}
                   <span className="font-mono normal-case tracking-normal">
                     {on}/{tools.length}
                   </span>
                 </button>
                 <div className="grid gap-1 sm:grid-cols-2">
-                  {tools.map((t) => {
-                    const checked = selected.has(t.name);
-                    const blocked = readOnlyMode && !t.read_only;
+                  {tools.map((tool) => {
+                    const checked = selected.has(tool.name);
+                    const blocked = readOnlyMode && !tool.read_only;
                     return (
                       <label
-                        key={t.name}
+                        key={tool.name}
                         className={`flex cursor-pointer items-start gap-2 rounded-[4px] border px-2 py-1.5 ${
                           checked
                             ? "border-accent-500/50 bg-accent-500/5"
@@ -453,14 +454,14 @@ function ProfileEditor({
                           type="checkbox"
                           className="mt-0.5 accent-[var(--color-accent-500)]"
                           checked={checked}
-                          onChange={() => toggle(t.name)}
+                          onChange={() => toggle(tool.name)}
                         />
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5 font-mono text-[11.5px]">
-                            {t.name}
-                            {t.read_only && <span className="text-[10px] text-neutral-500">read-only</span>}
+                            {tool.name}
+                            {tool.read_only && <span className="text-[10px] text-neutral-500">{t("read-only")}</span>}
                           </span>
-                          <span className="block text-[11px] leading-snug text-neutral-500">{t.description}</span>
+                          <span className="block text-[11px] leading-snug text-neutral-500">{tool.name === MCP_TOOL.name ? t(tool.description) : tool.description}</span>
                         </span>
                       </label>
                     );
@@ -474,9 +475,9 @@ function ProfileEditor({
 
       {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
       <div className="mt-2 flex justify-end gap-2">
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel}>{t("Cancel")}</Button>
         <Button variant="primary" onClick={onSave}>
-          Save profile
+          {t("Save profile")}
         </Button>
       </div>
     </>

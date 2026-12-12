@@ -14,6 +14,7 @@ import { useApp } from "@/stores/app";
 import { useChat } from "@/stores/chat";
 import { useEditor } from "@/stores/editor";
 import { EmptyState, IconButton } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 type Kind = "added" | "modified" | "deleted" | "renamed" | "untracked";
 
@@ -182,15 +183,17 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-neutral-200 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
-        <span className="relative flex h-1.5 w-1.5" title="Updates live">
+        <span className="relative flex h-1.5 w-1.5" title={t("Updates live")}>
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
         </span>
         <span>
-          {changes.length} changed{agentCount > 0 && ` · ${agentCount} by agent`}
+          {agentCount > 0
+            ? t("{n} changed · {m} by agent", { n: changes.length, m: agentCount })
+            : t("{n} changed", { n: changes.length })}
         </span>
         {isGit && (
-          <IconButton className="ml-auto h-6 w-6" title="Refresh" onClick={() => void refresh()}>
+          <IconButton className="ml-auto h-6 w-6" title={t("Refresh")} onClick={() => void refresh()}>
             <RefreshCw size={11} className={refreshing ? "animate-spin" : ""} />
           </IconButton>
         )}
@@ -199,11 +202,11 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
       {changes.length === 0 ? (
         <EmptyState
           icon={<FileDiff size={26} />}
-          title={isGit && gitFiles === null ? "Loading changes…" : "No changes"}
+          title={isGit && gitFiles === null ? t("Loading changes…") : t("No changes")}
           hint={
             isGit
-              ? "Uncommitted changes in this project appear here as they happen — from the agent, the terminal, or your own edits."
-              : "Files changed by the agent or on disk appear here as they happen."
+              ? t("Uncommitted changes in this project appear here as they happen — from the agent, the terminal, or your own edits.")
+              : t("Files changed by the agent or on disk appear here as they happen.")
           }
         />
       ) : (
@@ -215,7 +218,7 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
                 key={c.path}
                 onClick={() => void open(c)}
                 className="group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800/60"
-                title={`${c.path} — click to view ${isGit ? "diff" : "file"}`}
+                title={isGit ? t("{path} — click to view diff", { path: c.path }) : t("{path} — click to view file", { path: c.path })}
               >
                 <Icon size={13} className={`shrink-0 ${TONE[c.kind]}`} />
                 <span
@@ -224,7 +227,7 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
                   {c.path}
                 </span>
                 {c.byAgent && (
-                  <span title="Changed by the agent in this conversation" className="shrink-0 text-accent-600 dark:text-accent-400">
+                  <span title={t("Changed by the agent in this conversation")} className="shrink-0 text-accent-600 dark:text-accent-400">
                     <Bot size={11} />
                   </span>
                 )}

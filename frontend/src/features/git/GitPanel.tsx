@@ -17,6 +17,7 @@ import { Button, EmptyState, IconButton, Spinner, inputClass } from "@/component
 import { formatRelative } from "@/lib/format";
 import { confirmAction } from "@/lib/confirm";
 import { useCloud } from "@/stores/cloud";
+import { t } from "@/lib/i18n";
 
 const KIND_LABEL: Record<string, string> = {
   modified: "M",
@@ -98,7 +99,7 @@ export function GitPanel() {
   };
 
   const discard = async (path: string) => {
-    if (!await confirmAction(`Discard changes in ${path}? This cannot be undone.`)) return;
+    if (!await confirmAction(t("Discard changes in {path}? This cannot be undone.", { path }))) return;
     await api.gitDiscard(path);
     await refresh();
   };
@@ -121,7 +122,7 @@ export function GitPanel() {
     setNotice(null);
     try {
       await api.gitPush();
-      setNotice(`Pushed ${branch ?? "the branch"}.`);
+      setNotice(branch ? t("Pushed {branch}.", { branch }) : t("Pushed the branch."));
       await refresh();
     } catch (e) {
       setError(String(e));
@@ -140,7 +141,7 @@ export function GitPanel() {
       if (!staged) {
         const toStage = selected.size ? Array.from(selected) : [];
         if (!toStage.length) {
-          setError("Stage changes or select files to commit.");
+          setError(t("Stage changes or select files to commit."));
           return;
         }
         await api.gitStage(toStage);
@@ -166,11 +167,11 @@ export function GitPanel() {
 
   const viewAllDiff = async () => {
     const diff = await api.gitDiffAll();
-    await openDiff("git:all", "Working tree vs HEAD", diff);
+    await openDiff("git:all", t("Working tree vs HEAD"), diff);
   };
 
   if (error && status.length === 0 && branch === null) {
-    return <EmptyState title="Not a git repository" hint={error ?? undefined} />;
+    return <EmptyState title={t("Not a git repository")} hint={error ?? undefined} />;
   }
 
   const grouped = {
@@ -185,26 +186,26 @@ export function GitPanel() {
       <div className="flex w-1/2 min-w-0 flex-col border-r border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
           <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-            <GitBranch size={11} /> {branch ?? "detached"}
+            <GitBranch size={11} /> {branch ?? t("detached")}
           </span>
           <div className="flex items-center gap-0.5">
-            <IconButton title="View full diff" className="h-6 w-6" onClick={() => void viewAllDiff()}>
+            <IconButton title={t("View full diff")} className="h-6 w-6" onClick={() => void viewAllDiff()}>
               <FileDiff size={12} />
             </IconButton>
-            <IconButton title="Refresh" className="h-6 w-6" onClick={() => void refresh()}>
+            <IconButton title={t("Refresh")} className="h-6 w-6" onClick={() => void refresh()}>
               <RefreshCw size={12} />
             </IconButton>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-1">
           {status.length === 0 && (
-            <div className="p-4 text-center text-xs text-neutral-500">Working tree clean</div>
+            <div className="p-4 text-center text-xs text-neutral-500">{t("Working tree clean")}</div>
           )}
           {(
             [
-              ["Staged changes", grouped.staged],
-              ["Changes", grouped.unstaged],
-              ["Untracked", grouped.untracked],
+              [t("Staged changes"), grouped.staged],
+              [t("Changes"), grouped.unstaged],
+              [t("Untracked"), grouped.untracked],
             ] as const
           ).map(([label, files]) =>
             files.length ? (
@@ -239,7 +240,7 @@ export function GitPanel() {
                       {f.path}
                     </span>
                     <button
-                      title="Discard changes"
+                      title={t("Discard changes")}
                       className="hidden rounded p-0.5 text-neutral-500 hover:text-red-500 group-hover:block"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -267,7 +268,7 @@ export function GitPanel() {
             <textarea
               className={`${inputClass} min-h-[52px] resize-y pr-8`}
               rows={2}
-              placeholder={`Commit message… (${navigator.platform.toUpperCase().includes("MAC") ? "⌘" : "Ctrl+"}Enter to commit)`}
+              placeholder={t("Commit message… ({key}Enter to commit)", { key: navigator.platform.toUpperCase().includes("MAC") ? "⌘" : "Ctrl+" })}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               onKeyDown={(e) => {
@@ -280,7 +281,7 @@ export function GitPanel() {
             {cloudReady && (
               <IconButton
                 className="absolute right-1 top-1"
-                title="Write the commit message with JenderalCode Cloud AI (from the staged changes, or all changes when nothing is staged)"
+                title={t("Write the commit message with JenderalCode Cloud AI (from the staged changes, or all changes when nothing is staged)")}
                 onClick={() => void writeMessage()}
                 disabled={writing}
               >
@@ -295,7 +296,7 @@ export function GitPanel() {
             <Button size="sm" onClick={() => void commit(true)} disabled={busy || pushing || !message.trim()}>
               <ArrowUpFromLine size={11} /> Commit &amp; Push
             </Button>
-            <Button size="sm" className="ml-auto" title="Push the current branch" onClick={() => void push()} disabled={busy || pushing}>
+            <Button size="sm" className="ml-auto" title={t("Push the current branch")} onClick={() => void push()} disabled={busy || pushing}>
               {pushing ? <Spinner /> : <ArrowUpFromLine size={11} />} Push
             </Button>
           </div>
@@ -314,7 +315,7 @@ export function GitPanel() {
             <button
               key={b.name}
               onClick={async () => {
-                if (!b.current && await confirmAction(`Checkout branch ${b.name}?`)) {
+                if (!b.current && await confirmAction(t("Checkout branch {name}?", { name: b.name }))) {
                   await api.gitCheckoutBranch(b.name);
                   await refresh();
                 }
@@ -325,12 +326,12 @@ export function GitPanel() {
             >
               <GitBranch size={11} />
               {b.name}
-              {b.current && <span className="ml-auto text-[10px] uppercase">current</span>}
+              {b.current && <span className="ml-auto text-[10px] uppercase">{t("current")}</span>}
             </button>
           ))}
         </div>
         <div className="border-y border-neutral-200 px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
-          Recent commits
+          {t("Recent commits")}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-1">
           {log.map((c) => (
@@ -344,7 +345,7 @@ export function GitPanel() {
               </div>
             </div>
           ))}
-          {log.length === 0 && <div className="p-3 text-center text-xs text-neutral-500">No commits</div>}
+          {log.length === 0 && <div className="p-3 text-center text-xs text-neutral-500">{t("No commits")}</div>}
         </div>
       </div>
     </div>

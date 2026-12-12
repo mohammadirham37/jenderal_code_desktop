@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Check, CircleHelp, X } from "lucide-react";
 import { api, type AgentQuestion, type ToolRunRecord } from "@/lib/ipc";
 import { Button } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 function parseQuestions(value: unknown): AgentQuestion[] {
   if (!Array.isArray(value)) return [];
@@ -82,17 +83,17 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
     >
       <div className="mb-2 flex items-center gap-2">
         <CircleHelp size={13} className="shrink-0 text-accent-600 dark:text-accent-400" />
-        <span className="eyebrow">{pending ? "The agent asks" : "Question"}</span>
+        <span className="eyebrow">{pending ? t("The agent asks") : t("Question")}</span>
         {!pending && (
           <span className="ml-auto text-[11px] text-neutral-500">
             {dismissed
-              ? "Dismissed"
+              ? t("Dismissed")
               : run.status === "success"
-                ? "Answered"
+                ? t("Answered")
                 : run.status === "cancelled"
-                  ? "Cancelled"
+                  ? t("Cancelled")
                   : run.status === "error"
-                    ? "Invalid question"
+                    ? t("Invalid question")
                     : run.status.replace("_", " ")}
           </span>
         )}
@@ -146,7 +147,7 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && complete && !busy) void send(answers);
                     }}
-                    placeholder={q.options.length ? "Other…" : "Your answer…"}
+                    placeholder={q.options.length ? t("Other…") : t("Your answer…")}
                     className="mt-1.5 w-full rounded-[4px] border border-neutral-200 bg-white px-2 py-1 text-[12.5px] outline-none focus:border-accent-500 dark:border-neutral-800 dark:bg-neutral-900"
                   />
                 </>
@@ -162,13 +163,13 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
       {pending && (
         <div className="mt-3 flex items-center gap-1.5">
           <Button variant="primary" size="sm" disabled={busy || !complete} onClick={() => void send(answers)}>
-            <Check size={11} /> Submit
+            <Check size={11} /> {t("Submit")}
           </Button>
           <Button variant="ghost" size="sm" disabled={busy} onClick={() => void send(null)}>
-            <X size={11} /> Dismiss
+            <X size={11} /> {t("Dismiss")}
           </Button>
           {questions.some((q) => q.multiple) && (
-            <span className="ml-auto text-[11px] text-neutral-500">Square boxes allow several answers</span>
+            <span className="ml-auto text-[11px] text-neutral-500">{t("Square boxes allow several answers")}</span>
           )}
         </div>
       )}

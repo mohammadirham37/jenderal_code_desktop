@@ -24,6 +24,7 @@ import type { ModelInfo, ProviderConfig, ProviderKind } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
 import { CLOUD_PROVIDER_ID } from "@/lib/cloud";
 import { CloudProviderCard } from "./CloudProviderCard";
+import { t } from "@/lib/i18n";
 
 const KIND_LABEL: Record<ProviderKind, string> = {
   openai_compatible: "OpenAI-compatible",
@@ -65,11 +66,11 @@ export function ProviderCenter() {
   const save = async () => {
     if (!editing) return;
     if (!editing.name.trim()) {
-      setError("Name is required.");
+      setError(t("Name is required."));
       return;
     }
     if (editing.kind !== "mock" && !editing.base_url.trim()) {
-      setError("Base URL is required.");
+      setError(t("Base URL is required."));
       return;
     }
     try {
@@ -114,16 +115,16 @@ export function ProviderCenter() {
                       <div className="flex items-center gap-2 text-sm font-medium">
                         {p.name}
                         <Badge tone={p.enabled ? "green" : "neutral"}>
-                          {p.enabled ? "enabled" : "disabled"}
+                          {p.enabled ? t("enabled") : t("disabled")}
                         </Badge>
                         {p.credential_ref && (
                           <Badge tone="blue">
-                            <KeyRound size={8} /> key stored
+                            <KeyRound size={8} /> {t("key stored")}
                           </Badge>
                         )}
                       </div>
                       <div className="text-[12px] text-neutral-500">
-                        {KIND_LABEL[p.kind]}
+                        {t(KIND_LABEL[p.kind])}
                         {p.base_url ? ` · ${p.base_url}` : ""}
                       </div>
                     </div>
@@ -137,7 +138,7 @@ export function ProviderCenter() {
                     onClick={() => void store.test(p.id)}
                     disabled={store.testing[p.id]}
                   >
-                    {store.testing[p.id] ? <Spinner /> : <Zap size={11} />} Test & refresh
+                    {store.testing[p.id] ? <Spinner /> : <Zap size={11} />} {t("Test & refresh")}
                   </Button>
                   <Button
                     size="sm"
@@ -147,7 +148,7 @@ export function ProviderCenter() {
                       setError(null);
                     }}
                   >
-                    <Pencil size={11} /> Edit
+                    <Pencil size={11} /> {t("Edit")}
                   </Button>
                   <Button
                     size="sm"
@@ -156,14 +157,14 @@ export function ProviderCenter() {
                       setCustomModel("");
                     }}
                   >
-                    Models ({models.length})
+                    {t("Models ({n})", { n: models.length })}
                   </Button>
                   {p.kind !== "mock" && (
                     <Button
                       variant="danger"
                       size="sm"
                       onClick={async () => {
-                        if (await confirmAction(`Delete provider ${p.name}? Its stored key will be removed too.`))
+                        if (await confirmAction(t("Delete provider {name}? Its stored key will be removed too.", { name: p.name })))
                           await store.remove(p.id);
                       }}
                     >
@@ -177,7 +178,7 @@ export function ProviderCenter() {
                     className={`mb-2 rounded-md px-2 py-1.5 text-[12px] ${test.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}
                   >
                     {test.ok
-                      ? `✓ Connected in ${test.latency_ms}ms · ${test.model_count} model(s) available`
+                      ? `✓ ${t("Connected in {ms}ms · {n} model(s) available", { ms: String(test.latency_ms), n: String(test.model_count) })}`
                       : `✗ ${test.error}`}
                   </div>
                 )}
@@ -190,14 +191,14 @@ export function ProviderCenter() {
                       ))}
                       {models.length === 0 && (
                         <div className="py-2 text-center text-[12px] text-neutral-500">
-                          No models — run “Test & refresh” or add one manually.
+                          {t("No models. Run “Test & refresh” or add one manually.")}
                         </div>
                       )}
                     </div>
                     <div className="mt-2 flex gap-1">
                       <input
                         className={inputClass}
-                        placeholder="model name, e.g. gpt-4o-mini"
+                        placeholder={t("model name, e.g. gpt-4o-mini")}
                         value={customModel}
                         onChange={(e) => setCustomModel(e.target.value)}
                       />
@@ -206,14 +207,14 @@ export function ProviderCenter() {
                         placeholder="$/Min"
                         value={customPriceIn}
                         onChange={(e) => setCustomPriceIn(e.target.value)}
-                        title="Input price per 1M tokens (USD, optional)"
+                        title={t("Input price per 1M tokens (USD, optional)")}
                       />
                       <input
                         className={`${inputClass} w-24`}
                         placeholder="$/Mout"
                         value={customPriceOut}
                         onChange={(e) => setCustomPriceOut(e.target.value)}
-                        title="Output price per 1M tokens (USD, optional)"
+                        title={t("Output price per 1M tokens (USD, optional)")}
                       />
                       <Button
                         size="sm"
@@ -229,7 +230,7 @@ export function ProviderCenter() {
                           setCustomModel("");
                         }}
                       >
-                        Add
+                        {t("Add")}
                       </Button>
                     </div>
                   </div>
@@ -243,12 +244,12 @@ export function ProviderCenter() {
       {/* Editor modal */}
       <Modal
         open={editing !== null}
-        title={editing?.created_at ? "Edit provider" : "Add provider"}
+        title={editing?.created_at ? t("Edit provider") : t("Add provider")}
         onClose={() => setEditing(null)}
       >
         {editing && (
           <>
-            <Field label="Preset">
+            <Field label={t("Preset")}>
               <div className="flex flex-wrap gap-1">
                 {store.presets.map((preset) => (
                   <button
@@ -272,14 +273,14 @@ export function ProviderCenter() {
                 ))}
               </div>
             </Field>
-            <Field label="Name">
+            <Field label={t("Name")}>
               <input
                 className={inputClass}
                 value={editing.name}
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
               />
             </Field>
-            <Field label="Adapter type">
+            <Field label={t("Adapter type")}>
               <select
                 className={inputClass}
                 value={editing.kind}
@@ -291,7 +292,7 @@ export function ProviderCenter() {
               </select>
             </Field>
             {editing.kind !== "mock" && (
-              <Field label="Base URL" hint="e.g. https://api.openai.com/v1 (local: http://localhost:11434/v1)">
+              <Field label="Base URL" hint={t("e.g. {example} (local: {local})", { example: "https://api.openai.com/v1", local: "http://localhost:11434/v1" })}>
                 <input
                   className={inputClass}
                   value={editing.base_url}
@@ -300,26 +301,26 @@ export function ProviderCenter() {
               </Field>
             )}
             <Field
-              label="API key"
+              label={t("API key")}
               hint={
                 editing.credential_ref
-                  ? "A key is already stored (see Settings → Privacy for the storage location). Type a new one to replace it; empty to remove."
-                  : "Stored outside the database — in the local credentials file or the OS keychain, per Settings → Privacy. Never in logs."
+                  ? t("A key is already stored (see Settings → Privacy for the storage location). Type a new one to replace it; empty to remove.")
+                  : t("Stored outside the database: in the local credentials file or the OS keychain, per Settings → Privacy. Never in logs.")
               }
             >
               <input
                 type="password"
                 className={inputClass}
                 value={apiKey}
-                placeholder={editing.credential_ref ? "•••••• (unchanged)" : "sk-…"}
+                placeholder={editing.credential_ref ? t("•••••• (unchanged)") : "sk-…"}
                 onChange={(e) => setApiKey(e.target.value)}
               />
             </Field>
             {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
             <div className="mt-2 flex justify-end gap-2">
-              <Button onClick={() => setEditing(null)}>Cancel</Button>
+              <Button onClick={() => setEditing(null)}>{t("Cancel")}</Button>
               <Button variant="primary" onClick={() => void save()}>
-                Save provider
+                {t("Save provider")}
               </Button>
             </div>
           </>
@@ -335,12 +336,13 @@ function ModelRow({ model, onDelete }: { model: ModelInfo; onDelete: () => void 
     <div className="group flex items-center gap-2 px-1 py-1 text-[12px]">
       <RefreshCw size={9} className={model.custom ? "text-amber-400" : "text-neutral-600"} />
       <span className="min-w-0 flex-1 truncate font-mono">{model.name}</span>
-      {caps.tool_calling && <Badge tone="accent">tools</Badge>}
-      {caps.vision && <Badge tone="blue">vision</Badge>}
-      {model.custom && <Badge tone="amber">custom</Badge>}
+      {caps.tool_calling && <Badge tone="accent">{t("tools")}</Badge>}
+      {caps.vision && <Badge tone="blue">{t("vision")}</Badge>}
+      {model.custom && <Badge tone="amber">{t("custom")}</Badge>}
       <button
         className="hidden text-neutral-500 hover:text-red-500 group-hover:block"
         onClick={onDelete}
+        title={t("Delete model")}
       >
         <Trash2 size={10} />
       </button>

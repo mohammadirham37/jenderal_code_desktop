@@ -11,6 +11,7 @@ import type { WorkspaceInfo } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
 import { useCenterTabs } from "@/stores/centerTabs";
 import { projectActivity, useAgentActivity } from "@/stores/agentActivity";
+import { t } from "@/lib/i18n";
 
 export function ChatSidebar() {
   const workspace = useApp((s) => s.workspace);
@@ -24,7 +25,7 @@ export function ChatSidebar() {
           className="flex w-full items-center justify-between rounded-[5px] bg-accent-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-accent-700 dark:bg-accent-400 dark:text-neutral-950 dark:hover:bg-accent-300"
         >
           <span className="flex items-center gap-1.5">
-            <Plus size={13} /> New conversation
+            <Plus size={13} /> {t("New conversation")}
           </span>
           <kbd className="font-mono text-[11px] opacity-60">⌘K</kbd>
         </button>
@@ -32,7 +33,7 @@ export function ChatSidebar() {
           onClick={() => setHistoryOpen(true)}
           className="flex w-full items-center gap-1.5 rounded-[5px] border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-700 transition-colors hover:border-neutral-300 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300 dark:hover:border-neutral-700"
         >
-          <History size={13} className="text-neutral-500" /> Conversation history
+          <History size={13} className="text-neutral-500" /> {t("Conversation history")}
         </button>
       </div>
       <ProjectList />
@@ -63,9 +64,9 @@ function ProjectList() {
     const isOpen = w.id === workspace?.id;
     const live = isOpen ? useCenterTabs.getState().tabs.filter((t) => !t.exited) : running(w.id);
     const parts = [
-      isOpen ? `Close ${w.name} and remove it from the list?` : `Remove ${w.name} from the list?`,
-      live.length ? `Still running: ${live.map((t) => t.title).join(", ")}. They will be stopped.` : "",
-      "Its files and chat history are kept; open the folder again to bring it back.",
+      isOpen ? t("Close {name} and remove it from the list?", { name: w.name }) : t("Remove {name} from the list?", { name: w.name }),
+      live.length ? t("Still running: {names}. They will be stopped.", { names: live.map((x) => x.title).join(", ") }) : "",
+      t("Its files and chat history are kept; open the folder again to bring it back."),
     ];
     if ((isOpen || live.length) && !(await confirmAction(parts.filter(Boolean).join("\n\n")))) return;
     if (isOpen) await useApp.getState().closeWorkspace();
@@ -94,8 +95,8 @@ function ProjectList() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between px-3 pb-1 pt-2">
-        <span className="eyebrow">Projects</span>
-        <IconButton title="Open folder…" className="h-6 w-6" onClick={() => void useApp.getState().openFolderPicker()}>
+        <span className="eyebrow">{t("Projects")}</span>
+        <IconButton title={t("Open folder…")} className="h-6 w-6" onClick={() => void useApp.getState().openFolderPicker()}>
           <FolderPlus size={13} />
         </IconButton>
       </div>
@@ -109,14 +110,14 @@ function ProjectList() {
               if (e.key === "Escape") setQuery("");
               if (e.key === "Enter" && projects.length > 0) void open(projects[0]);
             }}
-            placeholder="Search projects…"
-            aria-label="Search projects"
+            placeholder={t("Search projects…")}
+            aria-label={t("Search projects")}
             className="h-7 w-full rounded-[5px] border border-neutral-200 bg-transparent pl-7 pr-6 text-[12px] outline-none placeholder:text-neutral-500 focus:border-accent-500 dark:border-neutral-800"
           />
           {query && (
             <button
               className="absolute right-1.5 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
-              title="Clear"
+              title={t("Clear")}
               onClick={() => setQuery("")}
             >
               <X size={12} />
@@ -125,9 +126,9 @@ function ProjectList() {
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
-        {recent.length === 0 && <div className="px-2 py-6 text-center text-[12px] text-neutral-500">No projects yet</div>}
+        {recent.length === 0 && <div className="px-2 py-6 text-center text-[12px] text-neutral-500">{t("No projects yet")}</div>}
         {recent.length > 0 && projects.length === 0 && (
-          <div className="px-2 py-6 text-center text-[12px] text-neutral-500">No project matches “{query}”</div>
+          <div className="px-2 py-6 text-center text-[12px] text-neutral-500">{t("No project matches “{query}”", { query })}</div>
         )}
         {projects.map((w) => {
           const active = w.id === workspace?.id;
@@ -153,20 +154,20 @@ function ProjectList() {
                 <span className={`min-w-0 flex-1 truncate text-xs ${active ? "font-medium" : ""}`}>{w.name}</span>
                 {act.working.length > 0 ? (
                   <span
-                    title={`Working: ${act.working.join(", ")}`}
+                    title={t("Working: {names}", { names: act.working.join(", ") })}
                     className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-accent-700 group-hover:hidden dark:text-accent-300"
                   >
                     <Loader2 size={11} className="animate-spin" />
                     {act.working.length > 1 && act.working.length}
                   </span>
                 ) : act.done ? (
-                  <span title="Agent finished" className="shrink-0 text-accent-600 group-hover:hidden dark:text-accent-400">
+                  <span title={t("Agent finished")} className="shrink-0 text-accent-600 group-hover:hidden dark:text-accent-400">
                     <CheckCircle2 size={11} />
                   </span>
                 ) : null}
                 {!active && !act.working.length && !act.done && running(w.id).length > 0 && (
                   <span
-                    title={`Still running: ${running(w.id).map((t) => t.title).join(", ")}`}
+                    title={t("Still running: {names}", { names: running(w.id).map((x) => x.title).join(", ") })}
                     className="flex shrink-0 items-center gap-1 rounded-[3px] bg-accent-500/10 px-1 font-mono text-[11px] text-accent-700 group-hover:hidden dark:text-accent-300"
                   >
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-500" />
@@ -174,8 +175,8 @@ function ProjectList() {
                   </span>
                 )}
                 <button
-                  title="Project actions"
-                  aria-label={`Actions for ${w.name}`}
+                  title={t("Project actions")}
+                  aria-label={t("Actions for {name}", { name: w.name })}
                   className={`shrink-0 rounded p-0.5 text-neutral-500 hover:bg-neutral-300/60 dark:hover:bg-neutral-700 ${
                     menu?.w.id === w.id ? "block" : "hidden group-hover:block"
                   }`}
@@ -205,7 +206,7 @@ function ProjectList() {
               onClick={() => void remove(menu.w)}
               className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-red-600 hover:bg-red-500/10 dark:text-red-400"
             >
-              <Trash2 size={12} /> Remove from list
+              <Trash2 size={12} /> {t("Remove from list")}
             </button>
           </div>
         </>
@@ -253,20 +254,20 @@ function HistoryModal({ open, onClose }: { open: boolean; onClose: () => void })
   };
 
   return (
-    <Modal open={open} title={`Conversations · ${workspace?.name ?? ""}`} onClose={onClose}>
+    <Modal open={open} title={t("Conversations · {name}", { name: workspace?.name ?? "" })} onClose={onClose}>
       <div className="relative mb-3">
         <Search size={12} className="absolute left-2.5 top-2 text-neutral-400" />
         <input
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search conversations"
+          placeholder={t("Search conversations")}
           className="w-full rounded-[5px] border border-neutral-200 bg-white py-1.5 pl-7 pr-2 text-xs focus:border-accent-500 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950"
         />
       </div>
       {list.length === 0 && (
         <div className="py-6 text-center text-[12px] text-neutral-500">
-          {query ? "No matching conversations" : "No conversations yet"}
+          {query ? t("No matching conversations") : t("No conversations yet")}
         </div>
       )}
       <div className="-mx-1">
@@ -302,11 +303,11 @@ function HistoryModal({ open, onClose }: { open: boolean; onClose: () => void })
                   <MessageSquare size={12} className={`shrink-0 ${active ? "text-accent-600 dark:text-accent-400" : "text-neutral-400"}`} />
                   <span className={`min-w-0 flex-1 truncate text-xs ${active ? "font-medium" : ""}`}>{s.title}</span>
                   <span className="shrink-0 font-mono text-[11px] text-neutral-500 group-hover:hidden">
-                    {formatRelative(s.updated_at)} · {s.message_count} msg
+                    {formatRelative(s.updated_at)} · {t("{n} msg", { n: s.message_count })}
                   </span>
                   <span className="hidden shrink-0 items-center group-hover:flex">
                     <button
-                      title="Rename"
+                      title={t("Rename")}
                       className="rounded p-0.5 text-neutral-500 hover:bg-neutral-300/60 dark:hover:bg-neutral-700"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -317,11 +318,11 @@ function HistoryModal({ open, onClose }: { open: boolean; onClose: () => void })
                       <Pencil size={11} />
                     </button>
                     <button
-                      title="Delete"
+                      title={t("Delete")}
                       className="rounded p-0.5 text-neutral-500 hover:bg-red-500/20 hover:text-red-500"
                       onClick={async (e) => {
                         e.stopPropagation();
-                        if (await confirmAction(`Delete conversation "${s.title}"?`)) void useChat.getState().removeSession(s.id);
+                        if (await confirmAction(t("Delete conversation \"{title}\"?", { title: s.title }))) void useChat.getState().removeSession(s.id);
                       }}
                     >
                       <Trash2 size={11} />

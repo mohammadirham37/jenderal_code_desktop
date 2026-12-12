@@ -17,6 +17,7 @@ import {
   shownPasses,
   signInToCloud,
 } from "@/lib/cloud";
+import { t } from "@/lib/i18n";
 
 export function CloudChip() {
   const { sessions, activeSessionId, status } = useChat(
@@ -39,11 +40,11 @@ export function CloudChip() {
   useEffect(() => {
     if (!onCloud || requests === 0) return;
     const wait = Math.max(0, 2000 - (Date.now() - lastRefresh.current));
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       lastRefresh.current = Date.now();
       void useCloud.getState().refresh();
     }, wait);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [onCloud, requests]);
 
   if (!onCloud) return null;
@@ -54,10 +55,10 @@ export function CloudChip() {
   const label = !loaded
     ? "…"
     : !account
-      ? "signed out"
+      ? t("signed out")
       : account.requests_left === 0 && reset
-        ? `0 left · back ${clockTime(reset)}`
-        : `${account.requests_left} left`;
+        ? t("0 left · back {time}", { time: clockTime(reset) })
+        : t("{n} left", { n: account.requests_left });
 
   return (
     <div className="relative">
@@ -65,7 +66,7 @@ export function CloudChip() {
         className={`flex items-center gap-1 rounded-md px-1.5 py-1 font-mono text-[11px] tabular-nums hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
           !account || low ? "text-amber-500" : "text-neutral-500"
         }`}
-        title="JenderalCode Cloud AI: requests left"
+        title={t("JenderalCode Cloud AI: requests left")}
         onClick={() => {
           setOpen((o) => !o);
           void refresh();
@@ -84,7 +85,7 @@ export function CloudChip() {
                 <div className="truncate font-medium">{account.user.email}</div>
                 <div className="mt-2 flex items-baseline gap-1.5">
                   <span className="font-mono text-[20px] font-semibold tabular-nums">{account.requests_left}</span>
-                  <span className="text-neutral-500">requests left</span>
+                  <span className="text-neutral-500">{t("requests left")}</span>
                 </div>
                 {active.length > 0 ? (
                   <div className="mt-2 space-y-2">
@@ -108,7 +109,7 @@ export function CloudChip() {
                     ))}
                   </div>
                 ) : (
-                  <p className="mt-2 text-neutral-500">No requests left. Buy a plan, or wait for the free requests to come back.</p>
+                  <p className="mt-2 text-neutral-500">{t("No requests left. Buy a plan, or wait for the free requests to come back.")}</p>
                 )}
                 <button
                   className="mt-3 w-full rounded border border-neutral-200 py-1 font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
@@ -117,13 +118,13 @@ export function CloudChip() {
                     openCloudSettings();
                   }}
                 >
-                  Plans & usage
+                  {t("Plans & usage")}
                 </button>
               </>
             ) : (
               <>
                 <p className="text-neutral-500">
-                  {error ? `Could not reach JenderalCode Cloud AI: ${error}` : "Not signed in. Sign in with Google to use this model."}
+                  {error ? t("Could not reach JenderalCode Cloud AI: {error}", { error }) : t("Not signed in. Sign in with Google to use this model.")}
                 </p>
                 {!error && (
                   <button
@@ -133,7 +134,7 @@ export function CloudChip() {
                       void signInToCloud().then((a) => useCloud.getState().set(a)).catch(() => {});
                     }}
                   >
-                    Sign in with Google
+                    {t("Sign in with Google")}
                   </button>
                 )}
               </>

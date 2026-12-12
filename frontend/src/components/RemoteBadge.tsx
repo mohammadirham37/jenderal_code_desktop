@@ -3,6 +3,7 @@
 import { ShieldOff, Smartphone } from "lucide-react";
 import { useApp } from "@/stores/app";
 import { useRemote } from "@/stores/remote";
+import { t } from "@/lib/i18n";
 
 export function RemoteBadge() {
   const status = useRemote((s) => s.status);
@@ -13,9 +14,9 @@ export function RemoteBadge() {
   const live = status.state === "online";
   const title =
     (live
-      ? `Remote control is on: ${phonesOnline} of ${status.devices.length} phone(s) online`
-      : "Remote control is on, but the relay cannot be reached") +
-    (status.allow_full_access ? ". Phones may use Full access, terminals and file/git writes." : "");
+      ? t("Remote control is on: {online} of {total} phone(s) online", { online: phonesOnline, total: status.devices.length })
+      : t("Remote control is on, but the relay cannot be reached")) +
+    (status.allow_full_access ? t(". Phones may use Full access, terminals and file/git writes.") : "");
   return (
     <button
       title={title}

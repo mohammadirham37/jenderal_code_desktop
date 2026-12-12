@@ -1,6 +1,7 @@
 /** Small set of consistent UI primitives. */
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { X } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "success";
 
@@ -101,7 +102,7 @@ export function Modal({
       >
         <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-4 py-3">
           <h2 className="font-display text-[16px] font-semibold">{title}</h2>
-          <IconButton onClick={onClose} aria-label="Close">
+          <IconButton onClick={onClose} aria-label={t("Close")}>
             <X size={14} />
           </IconButton>
         </div>

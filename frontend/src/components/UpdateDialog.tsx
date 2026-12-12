@@ -3,6 +3,7 @@ import { Download, RotateCw } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useUpdater } from "@/stores/updater";
 import { Button, Modal, Spinner } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 const mb = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 
@@ -23,24 +24,25 @@ export function UpdateDialog() {
   const pct = u.total ? Math.min(100, Math.round((u.downloaded / u.total) * 100)) : null;
 
   return (
-    <Modal open={u.open && !!u.update} title="Update available" onClose={close}>
+    <Modal open={u.open && !!u.update} title={t("Update available")} onClose={close}>
       {u.update && (
         <div className="space-y-3 text-xs">
           <div className="flex items-baseline gap-2">
             <span className="font-display text-lg font-semibold">v{u.update.version}</span>
-            {u.current && <span className="font-mono text-[12px] text-neutral-500">you have v{u.current}</span>}
+            {u.current && <span className="font-mono text-[12px] text-neutral-500">{t("you have v{version}", { version: u.current })}</span>}
           </div>
           {u.update.body?.trim() && (
             <div>
-              <div className="eyebrow mb-1">What's new</div>
+              <div className="eyebrow mb-1">{t("What's new")}</div>
               <div className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-[5px] border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-neutral-925 dark:text-neutral-300">
                 {u.update.body.trim()}
               </div>
             </div>
           )}
           <p className="text-[12px] text-neutral-500">
-            The app restarts to finish. Running agent turns and terminals stop; your project, chat and terminal
-            tabs come back after the restart (agent CLIs continue their last conversation).
+            {t(
+              "The app restarts to finish. Running agent turns and terminals stop; your project, chat and terminal tabs come back after the restart (agent CLIs continue their last conversation).",
+            )}
           </p>
           {u.status === "downloading" && (
             <div>
@@ -51,14 +53,15 @@ export function UpdateDialog() {
                 />
               </div>
               <div className="mt-1 font-mono text-[11.5px] text-neutral-500">
-                Downloading {mb(u.downloaded)}
-                {u.total ? ` of ${mb(u.total)} (${pct}%)` : ""}
+                {u.total
+                  ? t("Downloading {done} of {total} ({pct}%)", { done: mb(u.downloaded), total: mb(u.total), pct: pct ?? 0 })
+                  : t("Downloading {done}", { done: mb(u.downloaded) })}
               </div>
             </div>
           )}
           {u.status === "restarting" && (
             <div className="flex items-center gap-2 text-neutral-500">
-              <Spinner className="h-3 w-3" /> Installed, restarting…
+              <Spinner className="h-3 w-3" /> {t("Installed, restarting…")}
             </div>
           )}
           {u.status === "error" && u.error && (
@@ -68,11 +71,11 @@ export function UpdateDialog() {
           )}
           <div className="flex justify-end gap-2 pt-1">
             <Button size="sm" disabled={busy} onClick={close}>
-              Later
+              {t("Later")}
             </Button>
             <Button size="sm" variant="primary" disabled={busy} onClick={() => void useUpdater.getState().install()}>
               {u.status === "error" ? <RotateCw size={12} /> : <Download size={12} />}
-              {u.status === "error" ? "Try again" : "Install and restart"}
+              {u.status === "error" ? t("Try again") : t("Install and restart")}
             </Button>
           </div>
         </div>

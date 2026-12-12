@@ -35,6 +35,7 @@ import { Button, EmptyState } from "@/components/ui";
 import { snippetExtension } from "./snippets";
 import { lspExtension } from "./lspExtension";
 import { editorBridge, formatView } from "./editorBridge";
+import { t } from "@/lib/i18n";
 
 function keyOf(t: Tab): string {
   return t.kind === "file" ? `file:${t.path}` : t.key;
@@ -177,7 +178,7 @@ export function EditorPane() {
     setFormatting(true);
     try {
       const by = await formatView(view, workspaceId, activePath);
-      if (by) setFormatNote({ text: `Formatted (${by})`, error: false });
+      if (by) setFormatNote({ text: t("Formatted ({by})", { by }), error: false });
     } catch (e) {
       setFormatNote({ text: cleanError(String(e)), error: true });
     } finally {
@@ -211,6 +212,8 @@ export function EditorPane() {
     [activeLang, viewTheme, wordWrap, fileExtensions],
   );
 
+  const closeLabel = t("Close");
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Tab bar + language picker */}
@@ -238,6 +241,7 @@ export function EditorPane() {
                 )}
                 <button
                   className="ml-1 rounded p-0.5 text-neutral-500 opacity-0 hover:bg-neutral-300/70 group-hover:opacity-100 dark:hover:bg-neutral-700"
+                  title={closeLabel}
                   onClick={(e) => {
                     e.stopPropagation();
                     closeTab(keyOf(t));
@@ -262,7 +266,7 @@ export function EditorPane() {
               </span>
             )}
             <button
-              title="Format document (Shift+Alt+F)"
+              title={t("Format document (Shift+Alt+F)")}
               onClick={() => void runFormat()}
               disabled={formatting}
               className="flex items-center rounded p-1 text-neutral-500 hover:bg-neutral-100 disabled:opacity-60 dark:hover:bg-neutral-800"
@@ -270,7 +274,7 @@ export function EditorPane() {
               {formatting ? <Loader2 size={13} className="animate-spin" /> : <AlignLeft size={13} />}
             </button>
             <button
-              title="Editor language (auto-detected from file extension — override if needed)"
+              title={t("Editor language (detected from the file extension; change it if needed)")}
               onClick={() => setLangMenu(!langMenu)}
               className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium uppercase tracking-wide text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
@@ -292,7 +296,7 @@ export function EditorPane() {
                         l === activeLang ? "text-accent-600 dark:text-accent-400" : ""
                       }`}
                     >
-                      {l === "text" ? "Plain Text" : l}
+                      {l === "text" ? t("Plain Text") : l}
                     </button>
                   ))}
                 </div>
@@ -308,15 +312,16 @@ export function EditorPane() {
         <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 bg-amber-50/60 px-3 py-1.5 text-[12px] dark:border-neutral-800 dark:bg-amber-500/5">
           <ShieldAlert size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
           <span className="min-w-0 flex-1 text-neutral-700 dark:text-neutral-300">
-            Code intelligence and formatting run this project's own tooling (build scripts, npm packages, formatter
-            config). Trust the project only if you trust its code.
+            {t(
+              "Code intelligence and formatting run this project's own tooling (build scripts, npm packages, formatter config). Trust the project only if you trust its code.",
+            )}
           </span>
           <Button size="sm" variant="primary" disabled={trusting} onClick={() => void trustProject()}>
             {trusting && <Loader2 size={11} className="animate-spin" />}
-            Trust project
+            {t("Trust project")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => useLspTrust.getState().dismiss(workspaceId)}>
-            Not now
+            {t("Not now")}
           </Button>
         </div>
       )}
@@ -327,8 +332,8 @@ export function EditorPane() {
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {!active && (
           <EmptyState
-            title="No file open"
-            hint="Select a file in the explorer, or ask the agent to read one."
+            title={t("No file open")}
+            hint={t("Select a file in the explorer, or ask the agent to read one.")}
           />
         )}
         {active?.kind === "file" && (
