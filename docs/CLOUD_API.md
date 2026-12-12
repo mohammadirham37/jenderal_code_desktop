@@ -184,8 +184,12 @@ One paid plan at a time: while a paid pass is in force (a windowed pass until
 it ends, any other until its requests are used up) the router answers `409
 plan_active`. An unpaid order for the same plan that is still valid for at
 least 10 minutes is returned again (`200`, same order) instead of a new one,
-so the user never gets two QR codes to pay. At most 3 pending orders per user
-(older ones are expired first). SumoPod's create-payment response carries no
+so the user never gets two QR codes to pay. At most 1 pending order per user
+(a new one expires the old one). A pending order expires after 1 hour even
+though SumoPod's QR stays payable for 24 hours, and paying one order expires
+the user's other pending orders; a payment that still arrives for an expired
+order is credited anyway. The desktop's order list offers "Pay" on a pending
+order to show its QR again. SumoPod's create-payment response carries no
 QR, so the router reads `qris` from the checkout page's QR; when that fails
 `qris` is empty and the desktop offers `payment_url`.
 

@@ -250,6 +250,20 @@ export function CloudSettings() {
                   <span className="font-mono text-neutral-500">{o.id}</span>
                   <span className="flex-1">{when(o.created_at)}</span>
                   <span className="font-mono">{rupiah(o.amount_idr)}</span>
+                  {o.status === "pending" && (
+                    <Button
+                      size="sm"
+                      title="Show this order's QR code again"
+                      onClick={() =>
+                        void api
+                          .cloudOrder(o.id)
+                          .then(setOrder)
+                          .catch((e) => setError(String(e)))
+                      }
+                    >
+                      Pay
+                    </Button>
+                  )}
                   <OrderStatus status={o.status} />
                 </div>
               ))}
@@ -360,6 +374,9 @@ function PaymentDialog({ initial, onClose }: { initial: CloudOrder; onClose: () 
               </Button>
             )}
             <p className="mt-2 text-center font-mono text-[11px] text-neutral-500">{order.id}</p>
+            <p className="mt-1 text-center text-[11px] text-neutral-500">
+              Closed it by mistake? Use Pay next to this order under Orders, or Buy again: you get this same QR.
+            </p>
           </>
         ) : (
           <div className="py-6 text-center">
