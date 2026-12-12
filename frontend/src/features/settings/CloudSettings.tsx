@@ -1,4 +1,4 @@
-/** JenderalCode Cloud: Google sign-in, requests left, plans and QRIS
+/** JenderalCode Cloud AI: Google sign-in, requests left, plans and QRIS
  *  payment (docs/CLOUD_API.md). Everything goes through the backend's
  *  `cloud_*` commands; the QR is rendered locally from the order's QRIS. */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -79,7 +79,7 @@ export function CloudSettings() {
   };
 
   const signOut = async () => {
-    if (!(await confirmAction("Sign out of JenderalCode Cloud on this computer?"))) return;
+    if (!(await confirmAction("Sign out of JenderalCode Cloud AI on this computer?"))) return;
     await api.cloudSignOut().catch(() => {});
     setAccount(null);
     useCloud.getState().set(null);
@@ -113,7 +113,7 @@ export function CloudSettings() {
         <p className="mb-3 text-[13px] text-neutral-600 dark:text-neutral-400">
           Use JenderalCode's own model without your own API key: sign in with your Google account, get free requests
           every 5 hours, buy a plan with QRIS when you need more, and pick{" "}
-          <span className="font-mono">JenderalCode Cloud</span> in the model menu.
+          <span className="font-mono">JenderalCode Cloud AI</span> in the model menu.
         </p>
         <div className="flex items-center gap-2">
           <Button variant="primary" onClick={() => void signIn()} disabled={signingIn}>
@@ -342,7 +342,7 @@ function PaymentDialog({ initial, onClose }: { initial: CloudOrder; onClose: () 
             <CheckCircle2 size={36} className="mb-2 text-accent-500" />
             <div className="text-[14px] font-semibold">Payment received</div>
             <p className="mt-1 text-[12px] text-neutral-500">
-              Your plan is active. Pick <span className="font-mono">JenderalCode Cloud</span> in the model menu.
+              Your plan is active. Pick <span className="font-mono">JenderalCode Cloud AI</span> in the model menu.
             </p>
             <Button variant="primary" className="mt-4" onClick={onClose}>
               Done

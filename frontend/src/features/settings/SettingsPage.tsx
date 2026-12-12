@@ -127,10 +127,10 @@ export function SettingsPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <div className="mx-auto max-w-5xl space-y-8">
-          {/* JenderalCode Cloud */}
+          {/* JenderalCode Cloud AI */}
           <section id="cloud">
             <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-              <Cloud size={13} /> JenderalCode Cloud
+              <Cloud size={13} /> JenderalCode Cloud AI
             </h2>
             <CloudSettings />
           </section>

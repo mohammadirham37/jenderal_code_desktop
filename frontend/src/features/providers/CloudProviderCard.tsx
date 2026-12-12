@@ -1,4 +1,4 @@
-/** JenderalCode Cloud at the top of Provider Center: sign in with Google to
+/** JenderalCode Cloud AI at the top of Provider Center: sign in with Google to
  *  chat with irham-model-flash, no API key needed (docs/CLOUD_API.md). The
  *  provider itself is managed by the backend, so it has no Edit/Delete. */
 import { useCallback, useEffect, useState } from "react";
@@ -50,7 +50,7 @@ export function CloudProviderCard() {
   };
 
   const signOut = async () => {
-    if (!(await confirmAction("Sign out of JenderalCode Cloud on this computer?"))) return;
+    if (!(await confirmAction("Sign out of JenderalCode Cloud AI on this computer?"))) return;
     await api.cloudSignOut().catch(() => {});
     setAccount(null);
     useCloud.getState().set(null);
@@ -63,7 +63,7 @@ export function CloudProviderCard() {
         <Cloud size={15} className="mt-0.5 shrink-0 text-accent-600 dark:text-accent-400" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            JenderalCode Cloud
+            JenderalCode Cloud AI
             <Badge tone={account ? "green" : "neutral"}>{account ? "signed in" : "signed out"}</Badge>
           </div>
           <div className="mt-0.5 font-mono text-[12px] text-neutral-500">{CLOUD_DEFAULT_MODEL}</div>

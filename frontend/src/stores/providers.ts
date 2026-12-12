@@ -56,7 +56,7 @@ export const useProviders = create<ProvidersState>((set, get) => ({
         api.providerPresets(),
       ]);
       // The built-in Mock provider stays in the DB for tests and offline demos
-      // but is not offered to users; JenderalCode Cloud takes its place.
+      // but is not offered to users; JenderalCode Cloud AI takes its place.
       const mock = new Set(providers.filter((p) => p.kind === "mock").map((p) => p.id));
       set({
         providers: providers.filter((p) => !mock.has(p.id)),

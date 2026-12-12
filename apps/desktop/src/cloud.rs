@@ -1,7 +1,7 @@
-//! JenderalCode Cloud (spec: `docs/CLOUD_API.md`): Google sign-in through
+//! JenderalCode Cloud AI (spec: `docs/CLOUD_API.md`): Google sign-in through
 //! the system browser (loopback redirect + PKCE, mediated by the router),
 //! account and plan info, and QRIS orders. The device token the router
-//! issues is the API key of the built-in "JenderalCode Cloud" provider, kept
+//! issues is the API key of the built-in "JenderalCode Cloud AI" provider, kept
 //! in the credential store like any other provider key.
 
 use std::sync::Mutex;
@@ -22,13 +22,15 @@ use crate::state::AppState;
 /// The router; fixed like the relay (not user-editable).
 pub const CLOUD_URL: &str = "https://chat.jenderalpanel.com";
 pub const CLOUD_PROVIDER_ID: &str = "jenderalcode-cloud";
-const CLOUD_PROVIDER_NAME: &str = "JenderalCode Cloud";
+/// Model used for one-off helpers (commit messages).
+pub const CLOUD_DEFAULT_MODEL: &str = "irham-model-flash";
+const CLOUD_PROVIDER_NAME: &str = "JenderalCode Cloud AI";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 /// Credential-store entry holding the signed-in Google email. Remote control
 /// only accepts phones signed in with this same email.
 pub const CLOUD_EMAIL_ACCOUNT: &str = "cloud:email";
 
-/// The email of the signed-in JenderalCode Cloud account, if any.
+/// The email of the signed-in JenderalCode Cloud AI account, if any.
 pub async fn signed_in_email<C: CredentialStore + ?Sized>(creds: &C) -> Option<String> {
     creds.get(CLOUD_EMAIL_ACCOUNT).await.ok().flatten().filter(|e| !e.trim().is_empty())
 }
@@ -271,13 +273,13 @@ async fn api_error(resp: reqwest::Response) -> String {
     }
 }
 
-/// The built-in chat needs a JenderalCode Cloud sign-in (agent-CLI terminals
+/// The built-in chat needs a JenderalCode Cloud AI sign-in (agent-CLI terminals
 /// don't); checked locally, without a network call.
 pub(crate) async fn require_signed_in(state: &AppState) -> CmdResult<()> {
     token(state)
         .await
         .map(|_| ())
-        .map_err(|_| "cloud_signed_out: sign in to JenderalCode Cloud (Settings → JenderalCode Cloud) to use the chat".to_string())
+        .map_err(|_| "cloud_signed_out: sign in to JenderalCode Cloud AI (Settings → JenderalCode Cloud AI) to use the chat".to_string())
 }
 
 async fn token(state: &AppState) -> CmdResult<String> {
@@ -406,7 +408,7 @@ async fn respond(mut sock: tokio::net::TcpStream, title: &str, text: &str) {
 }
 
 /// Sign in with Google: opens the browser, waits for the loopback redirect,
-/// exchanges the code, and sets up the "JenderalCode Cloud" provider.
+/// exchanges the code, and sets up the "JenderalCode Cloud AI" provider.
 #[tauri::command]
 pub async fn cloud_sign_in(state: State<'_, AppState>) -> CmdResult<CloudAccount> {
     let verifier = random_url_safe(48)?;
@@ -488,7 +490,7 @@ pub fn cloud_cancel_sign_in() {
     }
 }
 
-/// Adds (or re-enables) the "JenderalCode Cloud" provider with `token` and
+/// Adds (or re-enables) the "JenderalCode Cloud AI" provider with `token` and
 /// makes sure the plan models are selectable even before a purchase (the
 /// router lists only models covered by an active pass).
 async fn install_provider(state: &AppState, token: &str) -> CmdResult<()> {
@@ -512,7 +514,7 @@ async fn install_provider(state: &AppState, token: &str) -> CmdResult<()> {
         .map(|p| p.into_iter().flat_map(|p| p.models).collect())
         .unwrap_or_default();
     if models.is_empty() {
-        models.push("irham-model-flash".into());
+        models.push(CLOUD_DEFAULT_MODEL.into());
     }
     models.sort();
     models.dedup();

@@ -313,6 +313,76 @@ impl GitRepo {
         Ok(hash.trim().to_string())
     }
 
+    /// `git diff --stat` of the staged changes, or of everything vs HEAD.
+    pub fn diff_stat(&self, staged: bool) -> Result<String> {
+        if staged {
+            self.git_ro(&["diff", "--cached", "--stat", "--no-color"])
+        } else {
+            self.git_ro(&["diff", "HEAD", "--stat", "--no-color"])
+        }
+    }
+
+    /// Push the current branch; without an upstream it is pushed to `origin`
+    /// and tracked (`-u`). Runs without a terminal prompt (credentials come
+    /// from the user's helpers/agent), with `path_env` as PATH so helpers
+    /// installed in the login shell are found, and is killed after `timeout`.
+    pub fn push(&self, path_env: Option<&str>, timeout: std::time::Duration) -> Result<String> {
+        let remotes = self.git_ro(&["remote"])?;
+        if remotes.trim().is_empty() {
+            anyhow::bail!("this repository has no remote to push to");
+        }
+        let has_upstream = self
+            .git_ro(&["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+            .is_ok();
+        let mut args: Vec<&str> = vec!["push"];
+        if !has_upstream {
+            if !remotes.lines().any(|r| r.trim() == "origin") {
+                anyhow::bail!("this branch has no upstream and there is no remote named origin");
+            }
+            args.extend(["-u", "origin", "HEAD"]);
+        }
+        let mut cmd = Stdcommand("git");
+        cmd.args(&args)
+            .current_dir(&self.root)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GCM_INTERACTIVE", "never")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        if let Some(p) = path_env {
+            cmd.env("PATH", p);
+        }
+        let mut child = cmd.spawn().context("running git push")?;
+        let read = |pipe: Option<Box<dyn std::io::Read + Send>>| {
+            std::thread::spawn(move || {
+                let mut buf = String::new();
+                if let Some(mut p) = pipe {
+                    let _ = p.read_to_string(&mut buf);
+                }
+                buf
+            })
+        };
+        let out = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
+        let err = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
+        let deadline = std::time::Instant::now() + timeout;
+        let status = loop {
+            if let Some(st) = child.try_wait()? {
+                break st;
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                anyhow::bail!("git push timed out (does the remote ask for a password? set up a credential helper or SSH key)");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        };
+        let text = format!("{}{}", out.join().unwrap_or_default(), err.join().unwrap_or_default());
+        if !status.success() {
+            anyhow::bail!("git push: {}", text.trim());
+        }
+        Ok(text.trim().to_string())
+    }
+
     pub fn branches(&self) -> Result<Vec<BranchInfo>> {
         let out = self.git_ro(&["branch", "--format=%(HEAD)%(refname:short)"])?;
         let mut branches = Vec::new();
@@ -548,5 +618,28 @@ mod tests {
         let branches = repo.branches().unwrap();
         assert!(branches.iter().any(|b| b.current));
         assert!(repo.current_branch().unwrap().is_some());
+    }
+
+    #[test]
+    fn push_sets_upstream_then_pushes() {
+        let (_g, repo) = repo();
+        let t = std::time::Duration::from_secs(30);
+        assert!(repo.push(None, t).unwrap_err().to_string().contains("no remote"));
+        let bare = std::env::temp_dir().join(format!("jcode-bare-{}-{}", std::process::id(), chrono_like::nanos()));
+        let _bg = tempfile_like::TempDirGuard { path: bare.clone() };
+        Stdcommand("git").args(["init", "-q", "--bare"]).arg(&bare).output().unwrap();
+        Stdcommand("git").args(["remote", "add", "origin"]).arg(&bare).current_dir(repo.root()).output().unwrap();
+        std::fs::write(repo.root().join("a.txt"), "a").unwrap();
+        repo.stage(&["a.txt"]).unwrap();
+        let first = repo.commit("first").unwrap();
+        repo.push(None, t).unwrap();
+        std::fs::write(repo.root().join("a.txt"), "b").unwrap();
+        repo.stage(&["a.txt"]).unwrap();
+        let second = repo.commit("second").unwrap();
+        assert_ne!(first, second);
+        repo.push(None, t).unwrap(); // upstream now set: plain push
+        let remote_head = Stdcommand("git").args(["rev-parse", "HEAD"]).current_dir(&bare).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&remote_head.stdout).trim(), second);
+        assert!(repo.diff_stat(false).unwrap().is_empty());
     }
 }

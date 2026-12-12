@@ -241,11 +241,11 @@ export interface RemoteDevice {
   created_at: number;
   last_seen?: number | null;
   online: boolean;
-  /** False: the phone uses another Google account than JenderalCode Cloud here, so it is ignored. */
+  /** False: the phone uses another Google account than JenderalCode Cloud AI here, so it is ignored. */
   account_matches: boolean;
 }
 
-/** `signed_out`: not signed in to JenderalCode Cloud, which remote control requires
+/** `signed_out`: not signed in to JenderalCode Cloud AI, which remote control requires
  *  (the phone must use the same Google account). */
 export type RemoteState =
   | "off"
@@ -784,6 +784,8 @@ export const api = {
   gitUnstage: (paths: string[]) => invoke<void>("git_unstage", { paths }),
   gitDiscard: (path: string) => invoke<void>("git_discard", { path }),
   gitCommit: (message: string) => invoke<string>("git_commit", { message }),
+  gitPush: () => invoke<string>("git_push"),
+  gitAiCommitMessage: () => invoke<string>("git_ai_commit_message"),
   gitBranches: () => invoke<BranchInfo[]>("git_branches"),
   gitCheckoutBranch: (name: string) => invoke<void>("git_checkout_branch", { name }),
   gitCreateBranch: (name: string) => invoke<void>("git_create_branch", { name }),
@@ -808,7 +810,7 @@ export const api = {
     invoke<{ url: string; apk_url: string; qr_svg: string }>("remote_mobile_download"),
   /** Open that page in the system browser (fixed URL). */
   remoteOpenMobileDownload: () => invoke<void>("remote_open_mobile_download"),
-  // JenderalCode Cloud (docs/CLOUD_API.md)
+  // JenderalCode Cloud AI (docs/CLOUD_API.md)
   cloudSignIn: () => invoke<CloudAccount>("cloud_sign_in"),
   cloudCancelSignIn: () => invoke<void>("cloud_cancel_sign_in"),
   cloudSignOut: () => invoke<void>("cloud_sign_out"),
@@ -923,7 +925,7 @@ export const events = {
     listen<{ terminal_id: string; cols: number; rows: number }>("terminal://resized", (ev) => cb(ev.payload)),
 };
 
-// ---- JenderalCode Cloud (docs/CLOUD_API.md) ----
+// ---- JenderalCode Cloud AI (docs/CLOUD_API.md) ----
 
 export interface CloudUser {
   id: number;

@@ -272,6 +272,8 @@ fn main() {
             commands::git_unstage,
             commands::git_discard,
             commands::git_commit,
+            commands::git_push,
+            commands::git_ai_commit_message,
             commands::git_branches,
             commands::git_checkout_branch,
             commands::git_create_branch,

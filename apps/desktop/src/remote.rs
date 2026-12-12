@@ -54,9 +54,9 @@ pub const MOBILE_APK_URL: &str =
 
 const KEY_ACCOUNT: &str = "remote:key";
 const DEVICE_ACCOUNT: &str = "remote:device";
-const SIGN_IN_FIRST: &str = "Sign in to JenderalCode Cloud first (Settings → JenderalCode Cloud): \
+const SIGN_IN_FIRST: &str = "Sign in to JenderalCode Cloud AI first (Settings → JenderalCode Cloud AI): \
      the phone must use the same Google account.";
-const OTHER_ACCOUNT: &str = "The paired phones use another Google account than JenderalCode Cloud on this desktop. \
+const OTHER_ACCOUNT: &str = "The paired phones use another Google account than JenderalCode Cloud AI on this desktop. \
      Sign in with the same account on both, or pair the phone again.";
 /// Phones get coarser deltas than the webview (mobile networks).
 const DELTA_INTERVAL: Duration = Duration::from_millis(100);
@@ -85,7 +85,7 @@ pub struct RemoteDevice {
     pub last_seen: Option<i64>,
     pub online: bool,
     /// False when the phone is signed in with another Google account than
-    /// JenderalCode Cloud on this desktop: it is ignored until that matches.
+    /// JenderalCode Cloud AI on this desktop: it is ignored until that matches.
     pub account_matches: bool,
 }
 
@@ -142,7 +142,7 @@ struct Inner {
     term_attach: HashMap<String, HashSet<String>>,
     pairing_task: Option<tauri::async_runtime::JoinHandle<()>>,
     pending: Option<PendingPairing>,
-    /// Email of the JenderalCode Cloud sign-in, as of the last
+    /// Email of the JenderalCode Cloud AI sign-in, as of the last
     /// (re)connect: only phones signed in with it are accepted.
     cloud_email: Option<String>,
 }
@@ -828,7 +828,7 @@ impl RemoteController {
                 Ok(json!({ "workspaces": ws, "activity": self.activity() }))
             }
             "activity.get" => Ok(json!({ "activity": self.activity() })),
-            // JenderalCode Cloud account of this desktop (§6.11); read-only.
+            // JenderalCode Cloud AI account of this desktop (§6.11); read-only.
             "cloud.account" => {
                 use tauri::Manager;
                 let Some(state) = self.app.try_state::<AppState>() else {

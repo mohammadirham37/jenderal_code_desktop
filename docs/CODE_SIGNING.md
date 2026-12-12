@@ -48,10 +48,11 @@ Connections the user starts or enables:
   others): the prompts, conversation and project file content the agent
   sends go to that provider under its own privacy policy. API keys stay on
   the computer.
-- **JenderalCode Cloud** (optional sign-in with Google): requests go to the
+- **JenderalCode Cloud AI** (optional sign-in with Google): requests go to the
   JenderalCode router, which stores the account email and per-request usage
   counts (model, tokens, time) for limits and billing; QRIS payments are
-  handled by SumoPod.
+  handled by SumoPod. The Git panel's AI button sends the change summary and
+  diff to the same router, only when the user clicks it.
 - **Remote control from a phone** (off by default): messages pass through
   the JenderalCode relay end-to-end encrypted; the relay sees only device
   identifiers and timing.

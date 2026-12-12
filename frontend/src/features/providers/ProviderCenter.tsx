@@ -47,7 +47,7 @@ interface Draft {
 
 export function ProviderCenter() {
   const store = useProviders();
-  // JenderalCode Cloud has its own card above (managed by the backend: no Edit/Delete).
+  // JenderalCode Cloud AI has its own card above (managed by the backend: no Edit/Delete).
   const ownProviders = store.providers.filter((p) => p.id !== CLOUD_PROVIDER_ID);
   const [editing, setEditing] = useState<Draft | null>(null);
   const [apiKey, setApiKey] = useState("");

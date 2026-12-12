@@ -903,6 +903,44 @@ pub async fn git_commit(state: State<'_, AppState>, message: String) -> CmdResul
     .await
 }
 
+/// Push the current branch (sets the upstream to origin when missing).
+#[tauri::command]
+pub async fn git_push(state: State<'_, AppState>) -> CmdResult<String> {
+    with_repo(&state, move |repo| {
+        repo.push(jcode_tool_terminal::user_path::user_path(), std::time::Duration::from_secs(120))
+            .map_err(err)
+    })
+    .await
+}
+
+/// A commit message for the staged changes (or, with nothing staged, for
+/// every uncommitted change), written by JenderalCode Cloud AI.
+#[tauri::command]
+pub async fn git_ai_commit_message(state: State<'_, AppState>) -> CmdResult<String> {
+    crate::cloud::require_signed_in(&state).await?;
+    let request = with_repo(&state, move |repo| {
+        let staged_diff = repo.diff(None, true).map_err(err)?;
+        let staged = !staged_diff.trim().is_empty();
+        let (stat, diff) = if staged {
+            (repo.diff_stat(true).map_err(err)?, staged_diff)
+        } else {
+            (repo.diff_stat(false).unwrap_or_default(), repo.diff_head(None).map_err(err)?)
+        };
+        if diff.trim().is_empty() {
+            return Err("there are no changes to commit".to_string());
+        }
+        let branch = repo.current_branch().ok().flatten();
+        let recent: Vec<String> = repo.log(10).unwrap_or_default().into_iter().map(|c| c.subject).collect();
+        Ok(jcode_agent_runtime::commit_message::commit_request(branch.as_deref(), &recent, staged, &stat, &diff))
+    })
+    .await?;
+    state
+        .runtime
+        .commit_message(crate::cloud::CLOUD_PROVIDER_ID, crate::cloud::CLOUD_DEFAULT_MODEL, request)
+        .await
+        .map_err(err)
+}
+
 #[tauri::command]
 pub async fn git_branches(state: State<'_, AppState>) -> CmdResult<Vec<jcode_tool_git::BranchInfo>> {
     with_repo(&state, move |repo| {

@@ -1,4 +1,4 @@
-/** JenderalCode Cloud account as last fetched (requests left, passes, email),
+/** JenderalCode Cloud AI account as last fetched (requests left, passes, email),
  *  shared by the chat chip, Provider Center and Settings. */
 import { create } from "zustand";
 import { api, type CloudAccount } from "@/lib/ipc";

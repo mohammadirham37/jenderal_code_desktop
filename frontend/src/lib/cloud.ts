@@ -1,4 +1,4 @@
-/** Open Settings at the JenderalCode Cloud section (e.g. from a chat error
+/** Open Settings at the JenderalCode Cloud AI section (e.g. from a chat error
  *  saying the plan ran out). */
 import { api, type CloudPass } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
@@ -15,7 +15,7 @@ export function openCloudSettings() {
 export const isDeviceConflict = (error: string | null | undefined) => !!error && /device_conflict/.test(error);
 
 export const DEVICE_CONFLICT_TEXT =
-  "This JenderalCode Cloud account was in use on another device at the same time, so this device was signed out. " +
+  "This JenderalCode Cloud AI account was in use on another device at the same time, so this device was signed out. " +
   "Don't use one free account on more than one device.";
 
 /** The router already revoked the token: asking for the account makes the
@@ -25,7 +25,7 @@ export async function forgetRevokedCloudToken() {
   await useProviders.getState().load();
 }
 
-/** Built-in JenderalCode Cloud provider id (Rust `cloud::CLOUD_PROVIDER_ID`). */
+/** Built-in JenderalCode Cloud AI provider id (Rust `cloud::CLOUD_PROVIDER_ID`). */
 export const CLOUD_PROVIDER_ID = "jenderalcode-cloud";
 export const CLOUD_DEFAULT_MODEL = "irham-model-flash";
 

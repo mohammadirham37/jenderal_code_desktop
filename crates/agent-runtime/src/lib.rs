@@ -1,6 +1,7 @@
 //! Agent runtime: the tool-calling loop, permission orchestration,
 //! approvals, cancellation, usage tracking, and event emission (PRD §8, §12).
 
+pub mod commit_message;
 pub mod context;
 pub mod enhance;
 pub mod executor;

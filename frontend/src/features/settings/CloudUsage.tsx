@@ -1,4 +1,4 @@
-/** This month's JenderalCode Cloud usage: totals, requests per day (bar
+/** This month's JenderalCode Cloud AI usage: totals, requests per day (bar
  *  chart with hover details and a table view) and requests per model.
  *  Data from `cloud_usage` (GET /api/desktop/usage, days in WIB, no cost). */
 import { useState } from "react";

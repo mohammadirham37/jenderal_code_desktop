@@ -133,7 +133,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
   const openFile = useEditor((s) => s.openFile);
   const openDiff = useEditor((s) => s.openDiff);
 
-  // The built-in chat needs a JenderalCode Cloud sign-in (agent-CLI tabs don't).
+  // The built-in chat needs a JenderalCode Cloud AI sign-in (agent-CLI tabs don't).
   const cloud = useCloud(useShallow((s) => ({ account: s.account, loaded: s.loaded, error: s.error })));
   useEffect(() => {
     if (!useCloud.getState().loaded) void useCloud.getState().refresh();
@@ -747,14 +747,14 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
   );
 }
 
-/** Shown in place of the composer while JenderalCode Cloud is not signed in:
+/** Shown in place of the composer while JenderalCode Cloud AI is not signed in:
  *  the built-in agent needs it, agent-CLI tabs (Claude Code, Codex…) don't. */
 function CloudSignInGate() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="ticks rounded-md border border-neutral-300 bg-white px-4 py-4 text-center dark:border-neutral-700 dark:bg-neutral-925">
-      <div className="eyebrow text-accent-600 dark:text-accent-400">JenderalCode Cloud</div>
+      <div className="eyebrow text-accent-600 dark:text-accent-400">JenderalCode Cloud AI</div>
       <p className="mx-auto mt-1.5 max-w-md text-[13px] text-neutral-600 dark:text-neutral-300">
         Sign in with Google to chat with the built-in agent. Agent CLIs such as Claude Code or Codex keep working in
         their own tabs (the + button above).

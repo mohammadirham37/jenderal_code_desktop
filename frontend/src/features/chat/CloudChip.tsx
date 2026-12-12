@@ -1,7 +1,7 @@
-/** JenderalCode Cloud in the composer toolbar (shown when the session uses the
+/** JenderalCode Cloud AI in the composer toolbar (shown when the session uses the
  *  Cloud provider): requests left at a glance; the popover shows the signed-in
  *  email, each active pass with its usage and expiry, and links to plans. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Cloud } from "lucide-react";
 import { useChat } from "@/stores/chat";
@@ -32,6 +32,20 @@ export function CloudChip() {
     if (onCloud && status === "idle") void refresh();
   }, [onCloud, status, refresh]);
 
+  // Each model request of a running turn reports usage (chat://usage): update
+  // the count as it happens, at most every 2 s, with a trailing refresh.
+  const requests = useChat((s) => s.usage?.requests ?? 0);
+  const lastRefresh = useRef(0);
+  useEffect(() => {
+    if (!onCloud || requests === 0) return;
+    const wait = Math.max(0, 2000 - (Date.now() - lastRefresh.current));
+    const t = setTimeout(() => {
+      lastRefresh.current = Date.now();
+      void useCloud.getState().refresh();
+    }, wait);
+    return () => clearTimeout(t);
+  }, [onCloud, requests]);
+
   if (!onCloud) return null;
 
   const active = shownPasses(account?.passes ?? []);
@@ -51,7 +65,7 @@ export function CloudChip() {
         className={`flex items-center gap-1 rounded-md px-1.5 py-1 font-mono text-[11px] tabular-nums hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
           !account || low ? "text-amber-500" : "text-neutral-500"
         }`}
-        title="JenderalCode Cloud: requests left"
+        title="JenderalCode Cloud AI: requests left"
         onClick={() => {
           setOpen((o) => !o);
           void refresh();
@@ -64,7 +78,7 @@ export function CloudChip() {
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
           <div className="absolute bottom-full right-0 z-40 mb-1 w-72 rounded-md border border-neutral-200 bg-white p-3 text-[12px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900">
-            <div className="eyebrow mb-1">JenderalCode Cloud</div>
+            <div className="eyebrow mb-1">JenderalCode Cloud AI</div>
             {account ? (
               <>
                 <div className="truncate font-medium">{account.user.email}</div>
@@ -109,7 +123,7 @@ export function CloudChip() {
             ) : (
               <>
                 <p className="text-neutral-500">
-                  {error ? `Could not reach JenderalCode Cloud: ${error}` : "Not signed in. Sign in with Google to use this model."}
+                  {error ? `Could not reach JenderalCode Cloud AI: ${error}` : "Not signed in. Sign in with Google to use this model."}
                 </p>
                 {!error && (
                   <button

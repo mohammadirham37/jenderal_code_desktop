@@ -1,6 +1,8 @@
 /** Git panel: status, staging, commit, branches, log, diff view. */
 import { useCallback, useEffect, useState } from "react";
 import {
+  ArrowUpFromLine,
+  Bot,
   Check,
   GitBranch,
   GitCommitHorizontal,
@@ -14,6 +16,7 @@ import { useEditor } from "@/stores/editor";
 import { Button, EmptyState, IconButton, Spinner, inputClass } from "@/components/ui";
 import { formatRelative } from "@/lib/format";
 import { confirmAction } from "@/lib/confirm";
+import { useCloud } from "@/stores/cloud";
 
 const KIND_LABEL: Record<string, string> = {
   modified: "M",
@@ -36,6 +39,14 @@ export function GitPanel() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [pushing, setPushing] = useState(false);
+  // The AI commit message needs JenderalCode Cloud AI.
+  const cloudReady = useCloud((s) => !!s.account);
+  useEffect(() => {
+    if (!useCloud.getState().loaded) void useCloud.getState().refresh();
+  }, []);
   const openDiff = useEditor((s) => s.openDiff);
 
   const refresh = useCallback(async () => {
@@ -92,9 +103,37 @@ export function GitPanel() {
     await refresh();
   };
 
-  const commit = async () => {
+  const writeMessage = async () => {
+    setWriting(true);
+    setError(null);
+    try {
+      setMessage(await api.gitAiCommitMessage());
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setWriting(false);
+    }
+  };
+
+  const push = async () => {
+    setPushing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.gitPush();
+      setNotice(`Pushed ${branch ?? "the branch"}.`);
+      await refresh();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setPushing(false);
+    }
+  };
+
+  const commit = async (thenPush = false) => {
     if (!message.trim()) return;
     setBusy(true);
+    setNotice(null);
     try {
       // Commit staged changes; if nothing staged, stage selections first.
       const staged = status.some((f) => f.index !== "unmodified" && f.index !== "untracked");
@@ -111,6 +150,7 @@ export function GitPanel() {
       setSelected(new Set());
       setError(null);
       await refresh();
+      if (thenPush) await push();
     } catch (e) {
       setError(String(e));
     } finally {
@@ -223,18 +263,44 @@ export function GitPanel() {
               Unstage
             </Button>
           </div>
-          <div className="flex gap-1">
-            <input
-              className={inputClass}
-              placeholder="Commit message…"
+          <div className="relative">
+            <textarea
+              className={`${inputClass} min-h-[52px] resize-y pr-8`}
+              rows={2}
+              placeholder={`Commit message… (${navigator.platform.toUpperCase().includes("MAC") ? "⌘" : "Ctrl+"}Enter to commit)`}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void commit()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void commit();
+                }
+              }}
             />
-            <Button variant="primary" size="sm" onClick={() => void commit()} disabled={busy || !message.trim()}>
+            {cloudReady && (
+              <IconButton
+                className="absolute right-1 top-1"
+                title="Write the commit message with JenderalCode Cloud AI (from the staged changes, or all changes when nothing is staged)"
+                onClick={() => void writeMessage()}
+                disabled={writing}
+              >
+                {writing ? <Spinner className="h-3 w-3" /> : <Bot size={13} />}
+              </IconButton>
+            )}
+          </div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            <Button variant="primary" size="sm" onClick={() => void commit()} disabled={busy || pushing || !message.trim()}>
               {busy ? <Spinner /> : <Check size={11} />} Commit
             </Button>
+            <Button size="sm" onClick={() => void commit(true)} disabled={busy || pushing || !message.trim()}>
+              <ArrowUpFromLine size={11} /> Commit &amp; Push
+            </Button>
+            <Button size="sm" className="ml-auto" title="Push the current branch" onClick={() => void push()} disabled={busy || pushing}>
+              {pushing ? <Spinner /> : <ArrowUpFromLine size={11} />} Push
+            </Button>
           </div>
+          {notice && <p className="mt-1 text-[11px] text-accent-600 dark:text-accent-400">{notice}</p>}
+          {error && <p className="mt-1 whitespace-pre-wrap break-words text-[11px] text-red-500">{error}</p>}
         </div>
       </div>
 

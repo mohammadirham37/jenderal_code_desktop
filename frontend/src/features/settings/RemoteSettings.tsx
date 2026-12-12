@@ -13,7 +13,7 @@ import { openCloudSettings } from "@/lib/cloud";
 const STATE_LABEL: Record<RemoteState, string> = {
   off: "Off",
   no_relay: "No relay set",
-  signed_out: "Sign in to JenderalCode Cloud",
+  signed_out: "Sign in to JenderalCode Cloud AI",
   unpaired: "No phone paired",
   connecting: "Connecting…",
   online: "Connected to the relay",
@@ -168,12 +168,12 @@ export function RemoteSettings() {
         {!settings.remote_enabled && <span className="text-[12px] text-neutral-500">Turn remote control on to pair.</span>}
         {settings.remote_enabled && state === "signed_out" && (
           <Button size="sm" onClick={openCloudSettings}>
-            Sign in to JenderalCode Cloud
+            Sign in to JenderalCode Cloud AI
           </Button>
         )}
       </div>
       <p className="text-[12px] text-neutral-500">
-        The phone must be signed in with the same Google account as JenderalCode Cloud on this desktop.
+        The phone must be signed in with the same Google account as JenderalCode Cloud AI on this desktop.
       </p>
 
       {devices.length > 0 && (
@@ -191,7 +191,7 @@ export function RemoteSettings() {
                 </div>
                 {!d.account_matches && state !== "signed_out" && (
                   <div className="text-[11px] text-amber-600 dark:text-amber-500">
-                    Another Google account than JenderalCode Cloud: ignored
+                    Another Google account than JenderalCode Cloud AI: ignored
                   </div>
                 )}
               </div>

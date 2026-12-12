@@ -1,4 +1,4 @@
-/** Title-bar badge: whether JenderalCode Cloud is signed in (email in the
+/** Title-bar badge: whether JenderalCode Cloud AI is signed in (email in the
  *  tooltip, requests left on the badge). Signed out it leads to the
  *  Google sign-in in Provider Center; signed in to the plans in Settings. */
 import { useEffect } from "react";
@@ -23,7 +23,7 @@ export function CloudBadge() {
   if (!account) {
     return (
       <button
-        title="JenderalCode Cloud: not signed in. Sign in with Google to chat with irham-model-flash."
+        title="JenderalCode Cloud AI: not signed in. Sign in with Google to chat with irham-model-flash."
         onClick={() => useApp.getState().setView("providers")}
         className={`${base} border-neutral-300 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800`}
       >
@@ -34,7 +34,7 @@ export function CloudBadge() {
   const low = account.requests_left <= 10;
   return (
     <button
-      title={`JenderalCode Cloud: signed in as ${account.user.email} · ${account.requests_left} requests left`}
+      title={`JenderalCode Cloud AI: signed in as ${account.user.email} · ${account.requests_left} requests left`}
       onClick={openCloudSettings}
       className={`${base} ${
         low
