@@ -792,13 +792,96 @@ fn truncate_middle_for_model(s: &str) -> String {
     format!("{}\n\n... [{} bytes omitted] ...\n\n{}", &s[..head], tail - head, &s[tail..])
 }
 
+/// Cap for the diff stored on a tool run and shown inline in the chat.
+pub const MAX_RUN_DIFF_BYTES: usize = 64 * 1024;
+/// Line cap for the same diff.
+pub const MAX_RUN_DIFF_LINES: usize = 1_500;
+
+/// The before/after state of one file a tool changed.
+pub struct FileChange<'a> {
+    /// Workspace-relative path before the change.
+    pub old_path: &'a str,
+    /// Path after the change (differs for a move).
+    pub new_path: &'a str,
+    /// `None` for a new file, or a deleted file that was not text.
+    pub before: Option<&'a str>,
+    /// `None` for a deleted file.
+    pub after: Option<&'a str>,
+}
+
+/// Git-style unified diff of what a tool wrote, one `diff --git` section
+/// per changed file (the chat's parser splits files on that header), capped
+/// by [`cap_run_diff`]. `None` when no file changed.
+pub fn run_diff(changes: &[FileChange<'_>]) -> Option<String> {
+    let mut out = String::new();
+    for c in changes {
+        let mut meta = String::new();
+        match (c.before, c.after) {
+            (None, None) => {
+                meta.push_str("deleted file mode 100644\n");
+                meta.push_str(&format!("Binary files a/{} and /dev/null differ\n", c.old_path));
+            }
+            (None, Some(_)) => meta.push_str("new file mode 100644\n"),
+            (Some(_), None) => meta.push_str("deleted file mode 100644\n"),
+            (Some(_), Some(_)) => {}
+        }
+        if c.old_path != c.new_path {
+            meta.push_str(&format!("rename from {}\nrename to {}\n", c.old_path, c.new_path));
+        }
+        let body = if c.before.is_none() && c.after.is_none() {
+            String::new()
+        } else {
+            let before = c.before.unwrap_or_default();
+            let after = c.after.unwrap_or_default();
+            if before == after {
+                String::new()
+            } else {
+                jcode_tool_filesystem::unified_diff(before, after, c.new_path)
+            }
+        };
+        if meta.is_empty() && body.is_empty() {
+            continue;
+        }
+        out.push_str(&format!("diff --git a/{} b/{}\n", c.old_path, c.new_path));
+        out.push_str(&meta);
+        out.push_str(&body);
+        if !out.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    (!out.is_empty()).then(|| cap_run_diff(out))
+}
+
+/// Keep whole lines up to [`MAX_RUN_DIFF_BYTES`] / [`MAX_RUN_DIFF_LINES`];
+/// a cut diff ends with a `\ diff truncated: …` line (a `\` line is
+/// metadata for unified-diff parsers, like "No newline at end of file").
+pub fn cap_run_diff(diff: String) -> String {
+    let total = diff.lines().count();
+    if diff.len() <= MAX_RUN_DIFF_BYTES && total <= MAX_RUN_DIFF_LINES {
+        return diff;
+    }
+    let mut out = String::new();
+    let mut kept = 0;
+    for line in diff.lines() {
+        if kept >= MAX_RUN_DIFF_LINES || out.len() + line.len() + 1 > MAX_RUN_DIFF_BYTES {
+            break;
+        }
+        out.push_str(line);
+        out.push('\n');
+        kept += 1;
+    }
+    out.push_str(&format!("\\ diff truncated: {} more line(s) not shown\n", total - kept));
+    out
+}
+
 /// Outcome of a successful tool execution.
 pub struct ToolOutcome {
     /// Short summary for the UI tool-run card.
     pub summary: String,
     /// Content sent back to the model.
     pub result_for_model: String,
-    /// Diff shown in the diff viewer (write/edit tools).
+    /// What a file-changing tool wrote ([`run_diff`]); stored on the tool
+    /// run and shown inline in the chat.
     pub diff: Option<String>,
 }
 
@@ -1241,13 +1324,22 @@ fn execute_patch(ctx: &ToolContext, patch: &str) -> Result<ToolOutcome> {
         }
     }
     let diff = patch_diff(&changes);
+    let files: Vec<FileChange<'_>> = changes
+        .iter()
+        .map(|c| FileChange {
+            old_path: &c.path,
+            new_path: c.dest.as_deref().unwrap_or(&c.path),
+            before: c.before.as_deref(),
+            after: c.after.as_deref(),
+        })
+        .collect();
     Ok(ToolOutcome {
         summary: format!("Patched {} file(s): {}", changes.len(), parts.join(", ")),
         result_for_model: truncate_for_model(&format!(
             "Successfully applied the patch:\n{}\nResulting diff:\n{diff}",
             patch_report(&changes, false)
         )),
-        diff: Some(diff),
+        diff: run_diff(&files),
     })
 }
 
@@ -1357,12 +1449,24 @@ fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolO
             let content = get_str(args, "content")?;
             ctx.ensure_fresh(&path)?;
             ctx.checkpoint(&path)?;
+            // `None`: a new file; `Some(None)`: an existing file that is
+            // not text (no diff then).
+            let before = ws.resolve(&path).ok().filter(|p| p.is_file()).map(|_| ws.read_file(&path).ok());
             let out = ws.write_file(&path, &content)?;
             ctx.record_seen(&path);
+            let diff = match &before {
+                Some(None) => None,
+                _ => run_diff(&[FileChange {
+                    old_path: &out.path,
+                    new_path: &out.path,
+                    before: before.as_ref().and_then(|b| b.as_deref()),
+                    after: Some(&content),
+                }]),
+            };
             Ok(ToolOutcome {
                 summary: format!("Wrote {} ({} bytes)", out.path, content.len()),
                 result_for_model: format!("Successfully wrote {}.", out.path),
-                diff: Some(out.diff),
+                diff,
             })
         }
         "fs_edit" => {
@@ -1370,14 +1474,25 @@ fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolO
             let old = get_str(args, "old_string")?;
             let new = get_str(args, "new_string")?;
             let replace_all = args.get("replace_all").and_then(|v| v.as_bool()).unwrap_or(false);
-            let (old, new) = match ws.read_file(&path) {
-                Ok(before) => strip_copied_line_numbers(&before, old, new),
-                Err(_) => (old, new),
+            let before = ws.read_file(&path).ok();
+            let (old, new) = match &before {
+                Some(before) => strip_copied_line_numbers(before, old, new),
+                None => (old, new),
             };
             ctx.ensure_fresh(&path)?;
             ctx.checkpoint(&path)?;
             let out = ws.edit_file(&path, &old, &new, replace_all)?;
             ctx.record_seen(&path);
+            let after = ws.read_file(&path).ok();
+            let diff = match (&before, &after) {
+                (Some(b), Some(a)) => run_diff(&[FileChange {
+                    old_path: &out.path,
+                    new_path: &out.path,
+                    before: Some(b),
+                    after: Some(a),
+                }]),
+                _ => None,
+            };
             let fuzzy = out.strategy.filter(|s| *s != jcode_tool_filesystem::MatchStrategy::Exact);
             let note = fuzzy.map(|s| format!(" ({})", s.describe())).unwrap_or_default();
             // Show the model what actually changed, so it can verify the
@@ -1389,7 +1504,7 @@ fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolO
             Ok(ToolOutcome {
                 summary: format!("Edited {} ({} replacement(s)){note}", out.path, out.occurrences),
                 result_for_model,
-                diff: Some(out.diff),
+                diff,
             })
         }
         "fs_multi_edit" => {
@@ -1407,7 +1522,12 @@ fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolO
                     "Successfully applied {count} edit(s) to {}. Resulting diff:\n{}",
                     out.path, out.diff
                 )),
-                diff: Some(out.diff),
+                diff: run_diff(&[FileChange {
+                    old_path: &out.path,
+                    new_path: &out.path,
+                    before: Some(&before),
+                    after: Some(&after),
+                }]),
             })
         }
         "skill" => {
@@ -2131,7 +2251,14 @@ for line in sys.stdin:
 
         let out = run(&c, "apply_patch", args).await.unwrap();
         assert_eq!(out.summary, "Patched 4 file(s): 1 added, 1 modified, 1 moved, 1 deleted");
-        assert!(out.diff.as_deref().unwrap().contains("+pub fn n() {}"));
+        let d = out.diff.as_deref().unwrap();
+        assert!(d.contains("+pub fn n() {}"));
+        // One git-style section per file, adds/moves/deletes marked.
+        assert!(d.contains("diff --git a/src/new.rs b/src/new.rs\nnew file mode 100644\n"), "{d}");
+        assert!(d.contains("diff --git a/src/lib.rs b/src/lib.rs\n--- a/src/lib.rs"), "{d}");
+        assert!(d.contains("diff --git a/mv.txt b/moved/mv.txt\nrename from mv.txt\nrename to moved/mv.txt\n"), "{d}");
+        assert!(d.contains("diff --git a/old.txt b/old.txt\ndeleted file mode 100644\n") && d.contains("-bye"), "{d}");
+        assert_eq!(d.matches("diff --git ").count(), 4);
         let ws = &c.workspace;
         assert_eq!(ws.read_file("src/new.rs").unwrap(), "pub fn n() {}\n");
         assert_eq!(ws.read_file("src/lib.rs").unwrap(), "fn a() {\n    1\n}\n\nfn b() {\n    20\n}\n");
@@ -2143,6 +2270,67 @@ for line in sys.stdin:
         assert_eq!(keys, ["moved/mv.txt", "mv.txt", "old.txt", "src/lib.rs", "src/new.rs"]);
         // The agent's own writes count as reads for follow-up patches.
         run(&c, "apply_patch", patch("*** Update File: src/new.rs\n-pub fn n() {}\n+pub fn m() {}\n")).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn file_tools_store_what_they_wrote_as_a_git_style_diff() {
+        let (_t, c) = ctx();
+        // New file.
+        let out = run(&c, "fs_write", json!({"path": "a.txt", "content": "one\ntwo\n"})).await.unwrap();
+        let d = out.diff.unwrap();
+        assert!(d.starts_with("diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1,2 @@\n+one\n+two\n"), "{d}");
+        // Overwrite: before -> after, no "new file".
+        let out = run(&c, "fs_write", json!({"path": "a.txt", "content": "one\n2\n"})).await.unwrap();
+        let d = out.diff.unwrap();
+        assert!(!d.contains("new file") && d.contains("-two\n+2\n"), "{d}");
+        // Same content again: nothing changed, no diff.
+        let out = run(&c, "fs_write", json!({"path": "a.txt", "content": "one\n2\n"})).await.unwrap();
+        assert!(out.diff.is_none());
+        // fs_edit: the diff is of the file, with real line numbers.
+        let out = run(&c, "fs_edit", json!({"path": "a.txt", "old_string": "2", "new_string": "three"})).await.unwrap();
+        let d = out.diff.unwrap();
+        assert!(d.starts_with("diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,2 @@\n one\n-2\n+three\n"), "{d}");
+        // fs_multi_edit.
+        let out = run(
+            &c,
+            "fs_multi_edit",
+            json!({"path": "a.txt", "edits": [
+                {"old_string": "one", "new_string": "uno"},
+                {"old_string": "three", "new_string": "tres"}
+            ]}),
+        )
+        .await
+        .unwrap();
+        let d = out.diff.unwrap();
+        assert!(d.contains("-one\n-three\n+uno\n+tres\n"), "{d}");
+        // A failed edit has no outcome at all.
+        assert!(run(&c, "fs_edit", json!({"path": "a.txt", "old_string": "nope", "new_string": "x"})).await.is_err());
+        // Read-only tools carry no diff.
+        assert!(run(&c, "fs_read", json!({"path": "a.txt"})).await.unwrap().diff.is_none());
+    }
+
+    #[test]
+    fn run_diff_is_capped_on_whole_lines() {
+        let before: String = (0..3_000).map(|i| format!("line {i}\n")).collect();
+        let d = run_diff(&[FileChange { old_path: "big.txt", new_path: "big.txt", before: Some(&before), after: Some("") }])
+            .unwrap();
+        assert!(d.len() <= MAX_RUN_DIFF_BYTES + 100);
+        let lines: Vec<&str> = d.lines().collect();
+        assert_eq!(lines.len(), MAX_RUN_DIFF_LINES + 1);
+        let last = lines.last().unwrap();
+        assert!(last.starts_with("\\ diff truncated: ") && last.ends_with(" more line(s) not shown"), "{last}");
+        assert!(lines[lines.len() - 2].starts_with("-line "));
+        // Byte cap with long lines.
+        let wide: String = (0..200).map(|i| format!("{i}{}\n", "x".repeat(1_000))).collect();
+        let d = run_diff(&[FileChange { old_path: "w", new_path: "w", before: None, after: Some(&wide) }]).unwrap();
+        assert!(d.len() <= MAX_RUN_DIFF_BYTES + 100 && d.contains("\\ diff truncated"));
+        // Small diffs are untouched.
+        let d = run_diff(&[FileChange { old_path: "s", new_path: "s", before: Some("a\n"), after: Some("b\n") }]).unwrap();
+        assert!(!d.contains("truncated"));
+        // Unchanged files are skipped; a non-text delete is still listed.
+        assert!(run_diff(&[FileChange { old_path: "s", new_path: "s", before: Some("a"), after: Some("a") }]).is_none());
+        let d = run_diff(&[FileChange { old_path: "img.png", new_path: "img.png", before: None, after: None }]).unwrap();
+        assert_eq!(d, "diff --git a/img.png b/img.png\ndeleted file mode 100644\nBinary files a/img.png and /dev/null differ\n");
     }
 
     #[tokio::test]

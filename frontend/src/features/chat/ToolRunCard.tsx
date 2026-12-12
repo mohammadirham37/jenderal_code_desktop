@@ -29,6 +29,7 @@ import {
 import type { ToolRunRecord } from "@/lib/ipc";
 import { Badge } from "@/components/ui";
 import { QuestionCard } from "./QuestionCard";
+import { InlineDiff } from "./InlineDiff";
 
 const TOOL_META: Record<string, { icon: typeof FileEdit; label: string }> = {
   fs_read: { icon: FileSearch, label: "Read file" },
@@ -53,6 +54,9 @@ const TOOL_META: Record<string, { icon: typeof FileEdit; label: string }> = {
   git_diff: { icon: GitBranch, label: "Git diff" },
   git_log: { icon: GitBranch, label: "Git log" },
 };
+
+/** Tools whose successful runs show what they changed inline. */
+const FILE_CHANGE_TOOLS = new Set(["fs_write", "fs_edit", "fs_multi_edit", "apply_patch"]);
 
 /** `mcp__playwright__browser_click` → "playwright · browser_click". */
 function mcpMeta(name: string): { icon: typeof FileEdit; label: string } | null {
@@ -100,6 +104,7 @@ export function ToolRunCard(props: {
 function ToolRunRow({
   run,
   onOpenPath,
+  onOpenDiff,
 }: {
   run: ToolRunRecord;
   onOpenPath?: (path: string) => void;
@@ -166,6 +171,9 @@ function ToolRunRow({
         </span>
       </button>
       {todos && <TodoList todos={todos} />}
+      {run.status === "success" && FILE_CHANGE_TOOLS.has(run.tool_name) && (
+        <InlineDiff run={run} onOpenDiff={onOpenDiff} />
+      )}
       {open && (
         <div className="border-t border-neutral-200 bg-neutral-50 px-3 py-2 text-[12px] dark:border-neutral-800 dark:bg-neutral-925">
           <div className="mb-1 font-semibold text-neutral-500">Arguments</div>

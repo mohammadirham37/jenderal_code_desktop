@@ -1303,6 +1303,7 @@ impl AgentRuntime {
             approval_id: None,
             created_at: now_ms(),
             finished_at: None,
+            diff: None,
         };
         db.insert_tool_run(&run)?;
         sink.tool_run(session_id, &run).await;
@@ -1506,6 +1507,9 @@ impl AgentRuntime {
         emit_tool_update(sink, session_id, run_id, ToolRunStatus::Running, db).await;
         match executor::execute(name, args, tool_ctx, cancel).await {
             Ok(outcome) => {
+                if outcome.diff.is_some() {
+                    db.set_tool_run_diff(run_id, outcome.diff.as_deref()).ok();
+                }
                 db.update_tool_run(run_id, ToolRunStatus::Success, Some(&outcome.summary), None)
                     .ok();
                 emit_tool_update(sink, session_id, run_id, ToolRunStatus::Success, db).await;
@@ -1659,6 +1663,7 @@ mod tests {
         idle: tokio::sync::Notify,
         saw_approval: std::sync::Mutex<Vec<ApprovalRecord>>,
         texts: std::sync::Mutex<Vec<String>>,
+        runs: std::sync::Mutex<Vec<ToolRunRecord>>,
         done: AtomicBool,
     }
 
@@ -1668,6 +1673,7 @@ mod tests {
                 idle: tokio::sync::Notify::new(),
                 saw_approval: std::sync::Mutex::new(Vec::new()),
                 texts: std::sync::Mutex::new(Vec::new()),
+                runs: std::sync::Mutex::new(Vec::new()),
                 done: AtomicBool::new(false),
             })
         }
@@ -1685,7 +1691,9 @@ mod tests {
             self.texts.lock().unwrap().push(delta.to_string());
         }
         async fn message(&self, _s: &str, _m: &MessageRecord) {}
-        async fn tool_run(&self, _s: &str, _r: &ToolRunRecord) {}
+        async fn tool_run(&self, _s: &str, r: &ToolRunRecord) {
+            self.runs.lock().unwrap().push(r.clone());
+        }
         async fn approval(&self, _s: &str, a: &ApprovalRecord) {
             self.saw_approval.lock().unwrap().push(a.clone());
         }
@@ -1861,6 +1869,13 @@ mod tests {
         assert_eq!(runs.len(), 1);
         assert_eq!(runs[0].status, ToolRunStatus::Success);
         assert_eq!(runs[0].tool_name, "fs_write");
+        // The diff of what was written is stored and sent with the event.
+        let diff = runs[0].diff.as_deref().expect("stored diff");
+        assert!(diff.starts_with("diff --git a/mock-demo.txt b/mock-demo.txt\nnew file mode"), "{diff}");
+        assert!(diff.contains("+Hello from the JenderalCode mock provider"), "{diff}");
+        let last = sink.runs.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(last.status, ToolRunStatus::Success);
+        assert_eq!(last.diff.as_deref(), Some(diff));
         // Session title derived from first message.
         let sess = db.get_session(&session_id).unwrap().unwrap();
         assert!(sess.title.contains("demo"));
@@ -1890,6 +1905,7 @@ mod tests {
         assert!(!dir.path().join("mock-demo.txt").exists());
         let runs = rt.db.list_tool_runs(&session_id).unwrap();
         assert_eq!(runs[0].status, ToolRunStatus::Denied);
+        assert!(runs[0].diff.is_none(), "denied runs have no diff");
         // The tool result message tells the model it was denied.
         let msgs = rt.db.list_messages(&session_id).unwrap();
         assert!(msgs
@@ -1987,6 +2003,7 @@ mod tests {
                 approval_id: None,
                 created_at: now_ms(),
                 finished_at: None,
+                diff: None,
             })
             .unwrap();
         let task = {

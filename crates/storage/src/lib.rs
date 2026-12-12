@@ -32,6 +32,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("019_npm_install_sudo", include_str!("../migrations/019_npm_install_sudo.sql")),
     ("020_npm_install_node", include_str!("../migrations/020_npm_install_node.sql")),
     ("021_profile_more_tools", include_str!("../migrations/021_profile_more_tools.sql")),
+    ("022_tool_run_diff", include_str!("../migrations/022_tool_run_diff.sql")),
 ];
 
 /// A migration's SQL with the platform-dependent placeholders filled in:
@@ -777,8 +778,8 @@ impl Db {
     pub fn insert_tool_run(&self, t: &ToolRunRecord) -> Result<()> {
         self.with_conn(|conn| {
             conn.prepare_cached(
-                "INSERT INTO tool_runs(id, message_id, session_id, tool_name, status, args_json, result_summary, error, approval_id, created_at, finished_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                "INSERT INTO tool_runs(id, message_id, session_id, tool_name, status, args_json, result_summary, error, approval_id, created_at, finished_at, diff)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             )?
             .execute(params![
                     t.id,
@@ -792,6 +793,7 @@ impl Db {
                     t.approval_id,
                     t.created_at,
                     t.finished_at,
+                    t.diff,
                 ])?;
             Ok(())
         })
@@ -807,10 +809,21 @@ impl Db {
         })
     }
 
+    /// Store the diff of what a file-changing tool run wrote (shown inline
+    /// in the chat). Set before the run is marked successful, so the
+    /// emitted record carries it.
+    pub fn set_tool_run_diff(&self, id: &str, diff: Option<&str>) -> Result<()> {
+        self.with_conn(|conn| {
+            conn.prepare_cached("UPDATE tool_runs SET diff = ?2 WHERE id = ?1")?
+                .execute(params![id, diff])?;
+            Ok(())
+        })
+    }
+
     pub fn list_tool_runs(&self, session_id: &str) -> Result<Vec<ToolRunRecord>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare_cached(
-                "SELECT id, message_id, session_id, tool_name, status, args_json, result_summary, error, approval_id, created_at, finished_at
+                "SELECT id, message_id, session_id, tool_name, status, args_json, result_summary, error, approval_id, created_at, finished_at, diff
                  FROM tool_runs WHERE session_id = ?1 ORDER BY created_at ASC, rowid ASC",
             )?;
             let rows = stmt.query_map(params![session_id], map_tool_run_row)?;
@@ -821,7 +834,7 @@ impl Db {
     pub fn get_tool_run(&self, id: &str) -> Result<Option<ToolRunRecord>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT id, message_id, session_id, tool_name, status, args_json, result_summary, error, approval_id, created_at, finished_at
+                "SELECT id, message_id, session_id, tool_name, status, args_json, result_summary, error, approval_id, created_at, finished_at, diff
                  FROM tool_runs WHERE id = ?1",
             )?;
             stmt.query_row(params![id], map_tool_run_row)
@@ -1205,6 +1218,7 @@ fn map_tool_run_row(r: &rusqlite::Row) -> rusqlite::Result<ToolRunRecord> {
         approval_id: r.get(8)?,
         created_at: r.get(9)?,
         finished_at: r.get(10)?,
+        diff: r.get(11)?,
     })
 }
 
@@ -1311,6 +1325,40 @@ mod tests {
         assert_eq!(all[0].last_seen, Some(5));
         d.delete_remote_peer("m1").unwrap();
         assert!(d.list_remote_peers().unwrap().is_empty());
+    }
+
+    #[test]
+    fn tool_run_diff_round_trip() {
+        let d = db();
+        let w = d.upsert_workspace("/tmp/diff-ws", "diff-ws").unwrap();
+        let s = d.create_session(&w.id, "t", None, None, None).unwrap();
+        let mut run = ToolRunRecord {
+            id: "r1".into(),
+            session_id: s.id.clone(),
+            message_id: None,
+            tool_name: "fs_edit".into(),
+            status: ToolRunStatus::Running,
+            args: serde_json::json!({"path": "a.txt"}),
+            result_summary: None,
+            error: None,
+            approval_id: None,
+            created_at: 1,
+            finished_at: None,
+            diff: None,
+        };
+        d.insert_tool_run(&run).unwrap();
+        assert_eq!(d.get_tool_run("r1").unwrap().unwrap().diff, None);
+        let diff = "diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-old\n+new\n";
+        d.set_tool_run_diff("r1", Some(diff)).unwrap();
+        d.update_tool_run("r1", ToolRunStatus::Success, Some("ok"), None).unwrap();
+        let got = d.get_tool_run("r1").unwrap().unwrap();
+        assert_eq!(got.diff.as_deref(), Some(diff));
+        assert_eq!(d.list_tool_runs(&s.id).unwrap()[0].diff.as_deref(), Some(diff));
+        // A run inserted with a diff keeps it.
+        run.id = "r2".into();
+        run.diff = Some("x".into());
+        d.insert_tool_run(&run).unwrap();
+        assert_eq!(d.get_tool_run("r2").unwrap().unwrap().diff.as_deref(), Some("x"));
     }
 
     #[test]

@@ -353,6 +353,12 @@ pub struct ToolRunRecord {
     pub created_at: i64,
     #[serde(default)]
     pub finished_at: Option<i64>,
+    /// Git-style unified diff of what a successful file-changing tool
+    /// (`fs_write`, `fs_edit`, `fs_multi_edit`, `apply_patch`) actually
+    /// wrote, one `diff --git` section per file; capped, with a trailing
+    /// `\ diff truncated…` line when cut. Shown inline in the chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

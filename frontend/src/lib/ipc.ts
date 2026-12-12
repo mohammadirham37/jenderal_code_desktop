@@ -130,6 +130,10 @@ export interface ToolRunRecord {
   approval_id?: string | null;
   created_at: number;
   finished_at?: number | null;
+  /** Git-style unified diff of what a successful fs_write / fs_edit /
+   *  fs_multi_edit / apply_patch wrote (capped; ends with a
+   *  `\ diff truncated…` line when cut). Absent for older runs. */
+  diff?: string | null;
 }
 
 export interface ApprovalRecord {

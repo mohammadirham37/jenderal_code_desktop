@@ -252,7 +252,19 @@ Message   = {id, session_id, role:"system"|"user"|"assistant"|"tool", content,
              (images tidak dikirim lewat remote: selalu [])
 ToolRun   = {id, session_id, message_id?, tool_name,
              status:"pending"|"awaiting_approval"|"running"|"success"|"denied"|"error"|"cancelled",
-             args:object, result_summary?, error?, approval_id?, created_at, finished_at?}
+             args:object, result_summary?, error?, approval_id?, created_at, finished_at?,
+             diff?}
+             (diff: unified diff gaya git dari isi yang benar-benar ditulis oleh run
+             `fs_write`/`fs_edit`/`fs_multi_edit`/`apply_patch` yang sukses; satu bagian
+             `diff --git a/<path> b/<path>` per file, lalu `---`/`+++`, hunk `@@ -a,b +c,d @@`
+             dan baris ` `/`+`/`-`. File baru diberi baris `new file mode`, file terhapus
+             `deleted file mode`, pindah `rename from`/`rename to`. Dibatasi ±64 KiB /
+             1.500 baris; bila dipotong, baris terakhirnya `\ diff truncated: N more
+             line(s) not shown`. Baris lain yang diawali `\` adalah metadata. Tidak ada
+             untuk run gagal/ditolak, tool lain, dan run lama sebelum field ini ada:
+             untuk `fs_edit`/`fs_multi_edit` lama klien boleh menyusun diff sederhana dari
+             `old_string` (merah) dan `new_string` (hijau) tanpa nomor baris. Saat
+             `session.history` dirampingkan, string ini bisa terpotong di tengah baris)
 Approval  = {id, session_id, tool_run_id, kind, description, preview?,
              status:"pending"|"approved"|"denied", created_at, decided_at?}
 Capabilities = {full_access:bool, terminal:bool, edit:bool}
