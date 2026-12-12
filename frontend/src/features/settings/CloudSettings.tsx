@@ -143,119 +143,122 @@ export function CloudSettings() {
     : null;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="eyebrow mb-1">Signed in</div>
-            <div className="truncate text-[13px] font-medium">{account.user.email}</div>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <Button size="sm" title="Refresh" onClick={() => void refresh()}>
-              <RefreshCw size={12} />
-            </Button>
-            <Button size="sm" onClick={() => void signOut()}>
-              <LogOut size={12} /> Sign out
-            </Button>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <div>
-            <div className="eyebrow mb-1">Requests left</div>
-            <div className="font-mono text-[22px] font-semibold tabular-nums">{account.requests_left}</div>
-          </div>
-          <div>
-            <div className="eyebrow mb-1">{paid.length ? "Plan valid until" : "Plan"}</div>
-            <div className="text-[13px]">
-              {paid.length
-                ? when(account.expires_at)
-                : free
-                  ? `Free · ${free.requests_total} requests every ${free.window_hours} hours`
-                  : "No active plan"}
-              {account.requests_left === 0 && reset && (
-                <div className="text-[12px] text-neutral-500">Requests come back at {clockTime(reset)}</div>
-              )}
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      {/* Wide windows: account, plans and orders on the left, the month's usage on the right. */}
+      <div className="min-w-0 space-y-4">
+        <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="eyebrow mb-1">Signed in</div>
+              <div className="truncate text-[13px] font-medium">{account.user.email}</div>
             </div>
-          </div>
-        </div>
-        {active.length > 0 && (
-          <div className="mt-3 space-y-1.5">
-            {active.map((p) => (
-              <div key={p.id} className="text-[12px]">
-                <div className="mb-0.5 flex justify-between text-neutral-500">
-                  <span>{passTitle(p)}</span>
-                  <span className="font-mono tabular-nums">{passDetail(p)}</span>
-                </div>
-                <div className="h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                  <div
-                    className="h-full bg-accent-500"
-                    style={{ width: `${(100 * passLeft(p)) / p.requests_total}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {usage && <CloudUsagePanel usage={usage} />}
-
-      <div>
-        <div className="eyebrow mb-2">Plans</div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {plans.map((p) => (
-            <div key={p.code} className="rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[13px] font-semibold">{p.name}</span>
-                <span className="font-mono text-[13px] font-semibold">{rupiah(p.price_idr)}</span>
-              </div>
-              <p className="mt-1 text-[12px] text-neutral-500">
-                {p.description || `${p.requests} requests · ${p.duration_hours} h`}
-              </p>
-              <p className="mt-0.5 font-mono text-[11px] text-neutral-500">{p.models.join(", ")}</p>
-              <Button
-                variant="primary"
-                size="sm"
-                className="mt-2.5 w-full"
-                disabled={buying !== null || current !== null}
-                onClick={() => void buy(p)}
-              >
-                {current ? (
-                  current.plan_code === p.code ? "Active" : "Plan active"
-                ) : (
-                  <>
-                    {buying === p.code ? <Spinner /> : <QrCode size={12} />} Buy with QRIS
-                  </>
-                )}
+            <div className="flex shrink-0 items-center gap-1">
+              <Button size="sm" title="Refresh" onClick={() => void refresh()}>
+                <RefreshCw size={12} />
+              </Button>
+              <Button size="sm" onClick={() => void signOut()}>
+                <LogOut size={12} /> Sign out
               </Button>
             </div>
-          ))}
-          {plans.length === 0 && <p className="text-[12px] text-neutral-500">No plans are on sale right now.</p>}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <div className="eyebrow mb-1">Requests left</div>
+              <div className="font-mono text-[22px] font-semibold tabular-nums">{account.requests_left}</div>
+            </div>
+            <div>
+              <div className="eyebrow mb-1">{paid.length ? "Plan valid until" : "Plan"}</div>
+              <div className="text-[13px]">
+                {paid.length
+                  ? when(account.expires_at)
+                  : free
+                    ? `Free · ${free.requests_total} requests every ${free.window_hours} hours`
+                    : "No active plan"}
+                {account.requests_left === 0 && reset && (
+                  <div className="text-[12px] text-neutral-500">Requests come back at {clockTime(reset)}</div>
+                )}
+              </div>
+            </div>
+          </div>
+          {active.length > 0 && (
+            <div className="mt-3 space-y-1.5">
+              {active.map((p) => (
+                <div key={p.id} className="text-[12px]">
+                  <div className="mb-0.5 flex justify-between text-neutral-500">
+                    <span>{passTitle(p)}</span>
+                    <span className="font-mono tabular-nums">{passDetail(p)}</span>
+                  </div>
+                  <div className="h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+                    <div
+                      className="h-full bg-accent-500"
+                      style={{ width: `${(100 * passLeft(p)) / p.requests_total}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-        {current && (
-          <p className="mt-2 text-[11px] text-neutral-500">
-            {current.plan_name} is active until {currentEnds}. You can buy a plan again after it ends.
-          </p>
+
+        <div>
+          <div className="eyebrow mb-2">Plans</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {plans.map((p) => (
+              <div key={p.code} className="rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[13px] font-semibold">{p.name}</span>
+                  <span className="font-mono text-[13px] font-semibold">{rupiah(p.price_idr)}</span>
+                </div>
+                <p className="mt-1 text-[12px] text-neutral-500">
+                  {p.description || `${p.requests} requests · ${p.duration_hours} h`}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-neutral-500">{p.models.join(", ")}</p>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="mt-2.5 w-full"
+                  disabled={buying !== null || current !== null}
+                  onClick={() => void buy(p)}
+                >
+                  {current ? (
+                    current.plan_code === p.code ? "Active" : "Plan active"
+                  ) : (
+                    <>
+                      {buying === p.code ? <Spinner /> : <QrCode size={12} />} Buy with QRIS
+                    </>
+                  )}
+                </Button>
+              </div>
+            ))}
+            {plans.length === 0 && <p className="text-[12px] text-neutral-500">No plans are on sale right now.</p>}
+          </div>
+          {current && (
+            <p className="mt-2 text-[11px] text-neutral-500">
+              {current.plan_name} is active until {currentEnds}. You can buy a plan again after it ends.
+            </p>
+          )}
+        </div>
+
+        {error && <p className="text-[12px] text-red-500">{error}</p>}
+
+        {orders.length > 0 && (
+          <div>
+            <div className="eyebrow mb-2">Orders</div>
+            <div className="divide-y divide-neutral-200 rounded-md border border-neutral-200 text-[12px] dark:divide-neutral-800 dark:border-neutral-800">
+              {orders.slice(0, 8).map((o) => (
+                <div key={o.id} className="flex items-center gap-3 px-3 py-1.5">
+                  <span className="font-mono text-neutral-500">{o.id}</span>
+                  <span className="flex-1">{when(o.created_at)}</span>
+                  <span className="font-mono">{rupiah(o.amount_idr)}</span>
+                  <OrderStatus status={o.status} />
+                </div>
+              ))}
+            </div>
+          </div>
         )}
       </div>
 
-      {error && <p className="text-[12px] text-red-500">{error}</p>}
-
-      {orders.length > 0 && (
-        <div>
-          <div className="eyebrow mb-2">Orders</div>
-          <div className="divide-y divide-neutral-200 rounded-md border border-neutral-200 text-[12px] dark:divide-neutral-800 dark:border-neutral-800">
-            {orders.slice(0, 8).map((o) => (
-              <div key={o.id} className="flex items-center gap-3 px-3 py-1.5">
-                <span className="font-mono text-neutral-500">{o.id}</span>
-                <span className="flex-1">{when(o.created_at)}</span>
-                <span className="font-mono">{rupiah(o.amount_idr)}</span>
-                <OrderStatus status={o.status} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="min-w-0">{usage && <CloudUsagePanel usage={usage} />}</div>
 
       {order && (
         <PaymentDialog

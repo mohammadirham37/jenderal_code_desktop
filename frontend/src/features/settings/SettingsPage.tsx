@@ -126,7 +126,7 @@ export function SettingsPage() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        <div className="mx-auto max-w-3xl space-y-8">
+        <div className="mx-auto max-w-5xl space-y-8">
           {/* JenderalCode Cloud */}
           <section id="cloud">
             <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
