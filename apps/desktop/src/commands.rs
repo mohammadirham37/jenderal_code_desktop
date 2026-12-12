@@ -160,7 +160,7 @@ pub async fn fs_list(
     show_hidden: Option<bool>,
 ) -> CmdResult<Vec<FileEntry>> {
     with_workspace(&state, move |ws| {
-        ws.list_dir(path.as_deref().unwrap_or(""), show_hidden.unwrap_or(false))
+        ws.list_dir(path.as_deref().unwrap_or(""), show_hidden.unwrap_or(false), true)
             .map_err(err)
     })
     .await

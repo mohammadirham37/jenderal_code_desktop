@@ -353,8 +353,10 @@ impl Workspace {
         Ok(self.rel_string(&dst))
     }
 
-    /// List a directory (one level). `show_hidden` toggles dotfiles.
-    pub fn list_dir(&self, rel: &str, show_hidden: bool) -> Result<Vec<FileEntry>> {
+    /// List a directory (one level). `show_hidden` toggles dotfiles;
+    /// `include_ignored` keeps `IGNORED_DIRS` (`.git`, `node_modules`, build
+    /// output…): the file explorer shows them, the agent's listing does not.
+    pub fn list_dir(&self, rel: &str, show_hidden: bool, include_ignored: bool) -> Result<Vec<FileEntry>> {
         let abs = if rel.trim().is_empty() || rel.trim() == "." {
             self.root.clone()
         } else {
@@ -375,7 +377,7 @@ impl Workspace {
                 continue;
             }
             let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
-            if is_dir && is_ignored_dir(&name) {
+            if is_dir && !include_ignored && is_ignored_dir(&name) {
                 continue;
             }
             let size = entry.metadata().ok().map(|m| m.len());
@@ -993,6 +995,25 @@ mod tests {
         assert!(all.contains(&".prettierrc".to_string()), "dotfiles are listed");
         assert!(!all.contains(&".env".to_string()), "secrets are not");
         assert_eq!(ws.find_files("", 2).len(), 2);
+    }
+
+    #[test]
+    fn list_dir_shows_ignored_dirs_only_when_asked() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for d in [".git", "node_modules", ".vscode", "src"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(root.join(".env"), "x").unwrap();
+        let ws = Workspace::open(root).unwrap();
+        let names = |hidden, ignored| -> Vec<String> {
+            ws.list_dir("", hidden, ignored).unwrap().into_iter().map(|e| e.name).collect()
+        };
+        let mut all = names(true, true);
+        all.sort();
+        assert_eq!(all, [".env", ".git", ".vscode", "node_modules", "src"]);
+        assert_eq!(names(true, false), [".vscode", "src", ".env"]);
+        assert_eq!(names(false, true), ["node_modules", "src"]);
     }
 
     fn ws() -> (tempfile::TempDir, Workspace) {

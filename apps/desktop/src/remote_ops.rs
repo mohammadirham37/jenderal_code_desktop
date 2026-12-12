@@ -206,7 +206,7 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
             let ws = workspace(db, params)?;
             let path = params.get("path").and_then(|v| v.as_str()).unwrap_or_default();
             let hidden = params.get("show_hidden").and_then(|v| v.as_bool()).unwrap_or(true);
-            let entries = ws.list_dir(path, hidden).map_err(|e| bad(format!("{e:#}")))?;
+            let entries = ws.list_dir(path, hidden, true).map_err(|e| bad(format!("{e:#}")))?;
             Ok(json!({ "entries": entries }))
         })(),
         "fs.read" => (|| {

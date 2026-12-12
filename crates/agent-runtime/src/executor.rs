@@ -1389,7 +1389,7 @@ fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolO
         }
         "fs_list" => {
             let path = get_str_opt(args, "path").unwrap_or_default();
-            let entries = ws.list_dir(&path, false)?;
+            let entries = ws.list_dir(&path, false, false)?;
             let listing = entries
                 .iter()
                 .map(|e| {
