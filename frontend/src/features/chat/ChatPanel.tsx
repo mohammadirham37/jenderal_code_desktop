@@ -15,6 +15,7 @@ import {
   Bot,
   Check,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   Copy,
   History,
@@ -858,6 +859,26 @@ function PendingMessages({
             >
               <Navigation size={11} />
             </button>
+          )}
+          {queued.length > 1 && (
+            <span className="flex shrink-0 opacity-40 transition-opacity group-hover:opacity-100">
+              <button
+                title={t("Move up")}
+                disabled={i === 0}
+                onClick={() => useChat.getState().moveQueued(m.id, -1)}
+                className="rounded-[3px] p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              >
+                <ChevronUp size={12} />
+              </button>
+              <button
+                title={t("Move down")}
+                disabled={i === queued.length - 1}
+                onClick={() => useChat.getState().moveQueued(m.id, 1)}
+                className="rounded-[3px] p-0.5 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-30 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              >
+                <ChevronDown size={12} />
+              </button>
+            </span>
           )}
           <button
             title={t("Remove from queue")}

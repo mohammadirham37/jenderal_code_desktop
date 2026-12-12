@@ -73,6 +73,8 @@ interface ChatState {
   turnEnded: (sessionId: string, hold?: boolean) => void;
   enqueue: (text: string, attachments: string[], images?: ImageAttachment[]) => void;
   removeQueued: (id: string) => void;
+  /** Move a queued message up (-1) or down (+1) in the active session's queue. */
+  moveQueued: (id: string, delta: -1 | 1) => void;
   /** Steer the running turn with `text` (falls back to the queue). */
   steer: (text: string) => Promise<void>;
   /** Move a queued message into the running turn. */
@@ -381,6 +383,19 @@ export const useChat = create<ChatState>((set, get) => ({
     set((s) => ({
       queued: { ...s.queued, [id]: (s.queued[id] ?? []).filter((m) => m.id !== msgId) },
     }));
+  },
+
+  moveQueued: (msgId, delta) => {
+    const id = get().activeSessionId;
+    if (!id) return;
+    set((s) => {
+      const list = [...(s.queued[id] ?? [])];
+      const from = list.findIndex((m) => m.id === msgId);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= list.length) return {};
+      [list[from], list[to]] = [list[to], list[from]];
+      return { queued: { ...s.queued, [id]: list } };
+    });
   },
 
   steer: async (text) => {

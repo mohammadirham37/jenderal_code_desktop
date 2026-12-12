@@ -149,5 +149,7 @@ const strings: Record<string, string> = {
   "Your answer…": "Jawaban Anda…",
   Submit: "Kirim",
   "Square boxes allow several answers": "Kotak persegi memungkinkan beberapa jawaban",
+  "Move up": "Pindah ke atas",
+  "Move down": "Pindah ke bawah",
 };
 export default strings;
