@@ -1,12 +1,10 @@
 /** Provider Center: manage AI providers, keys, models, connection tests. */
 import { useEffect, useState } from "react";
 import {
-  Cloud,
   Cpu,
   KeyRound,
   Pencil,
   Plug,
-  Plus,
   RefreshCw,
   Server,
   Trash2,
@@ -16,7 +14,6 @@ import { useProviders } from "@/stores/providers";
 import {
   Badge,
   Button,
-  EmptyState,
   Field,
   Modal,
   Spinner,
@@ -47,17 +44,6 @@ interface Draft {
   extra?: unknown;
   credential_ref?: string | null;
 }
-
-const emptyDraft = (): Draft => ({
-  id: crypto.randomUUID(),
-  name: "",
-  kind: "openai_compatible",
-  base_url: "",
-  enabled: true,
-  created_at: 0,
-  updated_at: 0,
-  extra: {},
-});
 
 export function ProviderCenter() {
   const store = useProviders();
@@ -98,35 +84,16 @@ export function ProviderCenter() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 px-4 dark:border-neutral-800">
+      <div className="flex h-14 shrink-0 items-center border-b border-neutral-200 px-4 dark:border-neutral-800">
         <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
           <Plug size={16} className="text-accent-500" /> Provider Center
         </h1>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => {
-            setEditing(emptyDraft());
-            setApiKey("");
-            setError(null);
-          }}
-        >
-          <Plus size={12} /> Add provider
-        </Button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <div className="md:max-w-[calc(50%-6px)]">
           <CloudProviderCard />
         </div>
-        {ownProviders.length === 0 && (
-          <EmptyState
-            icon={<Cloud size={30} />}
-            title="No providers of your own"
-            hint="Or use your own key: add OpenAI, Anthropic, Google Gemini, a local runtime, or any OpenAI-compatible endpoint."
-          />
-        )}
-
         <div className="grid gap-3 md:grid-cols-2">
           {ownProviders.map((p) => {
             const models = store.models.filter((m) => m.provider_id === p.id);

@@ -670,6 +670,7 @@ pub async fn send_message(
     attachments: Vec<String>,
     images: Option<Vec<jcode_common::ImageAttachment>>,
 ) -> CmdResult<()> {
+    crate::cloud::require_signed_in(&state).await?;
     state
         .runtime
         .send_message(&session_id, &content, &attachments, images.unwrap_or_default())
@@ -688,6 +689,7 @@ pub fn steer_message(state: State<'_, AppState>, session_id: String, content: St
 /// composer (nothing is sent or stored except the token usage).
 #[tauri::command]
 pub async fn enhance_prompt(state: State<'_, AppState>, session_id: String, text: String) -> CmdResult<String> {
+    crate::cloud::require_signed_in(&state).await?;
     state.runtime.enhance_prompt(&session_id, &text).await.map_err(err)
 }
 

@@ -39,6 +39,7 @@ import { useSkills } from "@/stores/skills";
 import { useApp } from "@/stores/app";
 import { useEditor } from "@/stores/editor";
 import { useProviders } from "@/stores/providers";
+import { useCloud } from "@/stores/cloud";
 import { api, type ApprovalRecord, type ImageAttachment, type MessageRecord, type ToolRunRecord } from "@/lib/ipc";
 import { imageUrl, prepareImage } from "@/lib/images";
 import { Badge, IconButton, Spinner } from "@/components/ui";
@@ -132,6 +133,13 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
   const openFile = useEditor((s) => s.openFile);
   const openDiff = useEditor((s) => s.openDiff);
 
+  // The built-in chat needs a JenderalCode Cloud sign-in (agent-CLI tabs don't).
+  const cloud = useCloud(useShallow((s) => ({ account: s.account, loaded: s.loaded, error: s.error })));
+  useEffect(() => {
+    if (!useCloud.getState().loaded) void useCloud.getState().refresh();
+  }, []);
+  const cloudSignedOut = cloud.loaded && !cloud.account && !cloud.error;
+
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<string[]>([]);
   const [images, setImages] = useState<ImageAttachment[]>([]);
@@ -156,12 +164,18 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
   const busy = chat.status !== "idle";
   const draftKey = `jcode:draft:${chat.activeSessionId ?? "none"}`;
 
-  // Persist drafts (PRD §9.2).
   // signed out by the router for using one free account on two devices
   const deviceConflict = isDeviceConflict(chat.lastError);
   useEffect(() => {
     if (deviceConflict) void forgetRevokedCloudToken();
   }, [deviceConflict]);
+  // The backend refused a send without a Cloud sign-in: show the sign-in card.
+  const cloudRefused = /cloud_signed_out/.test(chat.lastError ?? "");
+  useEffect(() => {
+    if (cloudRefused) void useCloud.getState().refresh();
+  }, [cloudRefused]);
+
+  // Persist drafts (PRD §9.2).
 
   useEffect(() => {
     setInput(localStorage.getItem(draftKey) ?? "");
@@ -234,7 +248,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
   const send = async (override?: string, mode: "send" | "steer" = "send") => {
     const text = (override ?? input).trim();
     const pics = override === undefined ? images : [];
-    if ((!text && pics.length === 0) || !chat.activeSessionId) return;
+    if ((!text && pics.length === 0) || !chat.activeSessionId || cloudSignedOut) return;
     const files = attachments;
     setInput("");
     setAttachments([]);
@@ -583,6 +597,9 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               useChat.getState().turnEnded(id);
             }}
           />
+          {cloudSignedOut ? (
+            <CloudSignInGate />
+          ) : (
           <div
             ref={composerRef}
             data-path-drop=""
@@ -716,7 +733,8 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
               </div>
             </div>
           </div>
-          {full && (
+          )}
+          {full && !cloudSignedOut && (
             <div className="mt-1.5 text-center text-[11px] text-neutral-400">
               {busy
                 ? `Enter to queue · ${isMac ? "⌘" : "Ctrl+"}Enter to steer the running turn · Shift+Enter for newline`
@@ -725,6 +743,49 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Shown in place of the composer while JenderalCode Cloud is not signed in:
+ *  the built-in agent needs it, agent-CLI tabs (Claude Code, Codex…) don't. */
+function CloudSignInGate() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="ticks rounded-md border border-neutral-300 bg-white px-4 py-4 text-center dark:border-neutral-700 dark:bg-neutral-925">
+      <div className="eyebrow text-accent-600 dark:text-accent-400">JenderalCode Cloud</div>
+      <p className="mx-auto mt-1.5 max-w-md text-[13px] text-neutral-600 dark:text-neutral-300">
+        Sign in with Google to chat with the built-in agent. Agent CLIs such as Claude Code or Codex keep working in
+        their own tabs (the + button above).
+      </p>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            await signInToCloud();
+          } catch (e) {
+            if (String(e) !== "cancelled") setError(String(e));
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="mt-3 inline-flex h-8 items-center gap-2 rounded-[5px] border border-neutral-300 bg-white px-3 text-[13px] font-medium hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+      >
+        {busy ? <Spinner className="h-3.5 w-3.5" /> : <GoogleMark />}
+        {busy ? "Waiting for the browser…" : "Sign in with Google"}
+      </button>
+      {busy && (
+        <button
+          className="ml-2 text-[12px] text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+          onClick={() => void api.cloudCancelSignIn().catch(() => {})}
+        >
+          Cancel
+        </button>
+      )}
+      {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
     </div>
   );
 }

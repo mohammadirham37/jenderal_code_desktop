@@ -271,6 +271,15 @@ async fn api_error(resp: reqwest::Response) -> String {
     }
 }
 
+/// The built-in chat needs a JenderalCode Cloud sign-in (agent-CLI terminals
+/// don't); checked locally, without a network call.
+pub(crate) async fn require_signed_in(state: &AppState) -> CmdResult<()> {
+    token(state)
+        .await
+        .map(|_| ())
+        .map_err(|_| "cloud_signed_out: sign in to JenderalCode Cloud (Settings → JenderalCode Cloud) to use the chat".to_string())
+}
+
 async fn token(state: &AppState) -> CmdResult<String> {
     state
         .creds

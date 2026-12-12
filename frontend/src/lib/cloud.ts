@@ -3,6 +3,7 @@
 import { api, type CloudPass } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
 import { useProviders } from "@/stores/providers";
+import { useCloud } from "@/stores/cloud";
 
 export function openCloudSettings() {
   useApp.getState().setView("settings");
@@ -20,7 +21,7 @@ export const DEVICE_CONFLICT_TEXT =
 /** The router already revoked the token: asking for the account makes the
  *  backend forget it locally, then the model list drops the provider. */
 export async function forgetRevokedCloudToken() {
-  await api.cloudAccount().catch(() => null);
+  await useCloud.getState().refresh();
   await useProviders.getState().load();
 }
 
@@ -33,6 +34,7 @@ export const CLOUD_DEFAULT_MODEL = "irham-model-flash";
  *  so the user can start chatting right away. */
 export async function signInToCloud() {
   const account = await api.cloudSignIn();
+  useCloud.getState().set(account);
   await useProviders.getState().load();
   const { useChat } = await import("@/stores/chat");
   const chat = useChat.getState();
