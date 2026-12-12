@@ -56,6 +56,11 @@ export const passTitle = (p: CloudPass) => (isFreePass(p) ? "Free" : p.plan_name
 export const shownPasses = (passes: CloudPass[]) =>
   passes.filter((p) => !p.exhausted && (passLeft(p) > 0 || !!p.window_resets_at));
 
+/** The paid plan still in force, if any: the router sells one at a time
+ *  (windowed passes refill until they end; others until used up). */
+export const activePaidPass = (passes: CloudPass[]) =>
+  passes.find((p) => !isFreePass(p) && (p.window_hours > 0 || passLeft(p) > 0)) ?? null;
+
 /** "14:30", or "Sat 14:30" when not today. */
 export function clockTime(iso: string) {
   const d = new Date(iso);

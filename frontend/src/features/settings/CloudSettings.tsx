@@ -10,7 +10,7 @@ import { useCloud } from "@/stores/cloud";
 import { Button, Spinner } from "@/components/ui";
 import { confirmAction } from "@/lib/confirm";
 import { GoogleMark } from "@/components/GoogleMark";
-import { isFreePass, nextReset, clockTime, passDetail, passLeft, passTitle, shownPasses, signInToCloud } from "@/lib/cloud";
+import { activePaidPass, isFreePass, nextReset, clockTime, passDetail, passLeft, passTitle, shownPasses, signInToCloud } from "@/lib/cloud";
 
 const rupiah = (n: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
@@ -137,6 +137,10 @@ export function CloudSettings() {
   const paid = active.filter((p) => !isFreePass(p));
   const reset = nextReset(account.passes);
   const free = account.passes.find((p) => isFreePass(p) && p.window_hours > 0);
+  const current = activePaidPass(account.passes);
+  const currentEnds = current
+    ? new Date(current.expires_at).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+    : null;
 
   return (
     <div className="space-y-4">
@@ -213,18 +217,24 @@ export function CloudSettings() {
                 variant="primary"
                 size="sm"
                 className="mt-2.5 w-full"
-                disabled={buying !== null}
+                disabled={buying !== null || current !== null}
                 onClick={() => void buy(p)}
               >
-                {buying === p.code ? <Spinner /> : <QrCode size={12} />} Buy with QRIS
+                {current ? (
+                  current.plan_code === p.code ? "Active" : "Plan active"
+                ) : (
+                  <>
+                    {buying === p.code ? <Spinner /> : <QrCode size={12} />} Buy with QRIS
+                  </>
+                )}
               </Button>
             </div>
           ))}
           {plans.length === 0 && <p className="text-[12px] text-neutral-500">No plans are on sale right now.</p>}
         </div>
-        {active.length > 0 && (
+        {current && (
           <p className="mt-2 text-[11px] text-neutral-500">
-            Buying again adds to your plan: requests are taken from the plan that ends first.
+            {current.plan_name} is active until {currentEnds}. You can buy a plan again after it ends.
           </p>
         )}
       </div>

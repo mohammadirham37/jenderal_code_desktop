@@ -113,7 +113,8 @@ Codes are single-use; the endpoint is rate limited per IP.
 
 Errors use `{"error": {"code": "…", "message": "…"}}` with these codes:
 `unauthorized` (401: missing, revoked or non-desktop token), `not_found`,
-`invalid_request` (400), `plan_unavailable` (409), `payment_unavailable` (503:
+`invalid_request` (400), `plan_unavailable` (409), `plan_active` (409: a paid
+plan is still in force), `payment_unavailable` (503:
 payment gateway not configured or failing), `rate_limited` (429).
 
 ### `GET /api/desktop/account`
@@ -179,7 +180,14 @@ all requests of the user (failed ones included, counted in `errors`). No cost.
   }
 }
 ```
-At most 3 pending orders per user (older ones are expired first).
+One paid plan at a time: while a paid pass is in force (a windowed pass until
+it ends, any other until its requests are used up) the router answers `409
+plan_active`. An unpaid order for the same plan that is still valid for at
+least 10 minutes is returned again (`200`, same order) instead of a new one,
+so the user never gets two QR codes to pay. At most 3 pending orders per user
+(older ones are expired first). SumoPod's create-payment response carries no
+QR, so the router reads `qris` from the checkout page's QR; when that fails
+`qris` is empty and the desktop offers `payment_url`.
 
 ### `GET /api/desktop/orders/{id}` → `{ "order": Order }` (own orders only)
 
