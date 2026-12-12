@@ -95,7 +95,7 @@ export function ContextMeter() {
           {reported ? "" : "≈"}
           {pctLabel}
         </span>
-        {total > 0 && <span className="hidden tabular-nums sm:inline">· {formatTokens(total)} tok</span>}
+        {total > 0 && <span className="hidden tabular-nums @lg:inline">· {formatTokens(total)} tok</span>}
       </button>
       {open && (
         <div className="absolute bottom-full right-0 z-40 mb-1 w-64 rounded-md border border-neutral-200 bg-white p-3 text-[12px] shadow-xl dark:border-neutral-700 dark:bg-neutral-900">

@@ -603,7 +603,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
           <div
             ref={composerRef}
             data-path-drop=""
-            className={`relative rounded-md border bg-white transition-colors focus-within:border-accent-500 dark:bg-neutral-925 ${
+            className={`@container relative rounded-md border bg-white transition-colors focus-within:border-accent-500 dark:bg-neutral-925 ${
               dragOver ? "ticks border-accent-500" : "border-neutral-300 dark:border-neutral-700"
             } ${full ? "shadow-[0_18px_40px_-28px_rgba(0,0,0,0.55)]" : ""}`}
           >
@@ -683,7 +683,7 @@ export function ChatPanel({ variant = "side" }: { variant?: ChatVariant }) {
                 full ? "text-[14px]" : "text-xs"
               }`}
             />
-            <div className="flex min-w-0 items-center gap-0.5 px-1.5 pb-1.5 pt-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 px-1.5 pb-1.5 pt-1">
               <IconButton className="shrink-0" title="Attach project files" onClick={() => void pickFiles()}>
                 <Paperclip size={13} />
               </IconButton>
