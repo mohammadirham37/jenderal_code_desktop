@@ -1,4 +1,5 @@
 /** Chat/session state: messages, streaming, tool runs, approvals. */
+import { sortProfiles } from "@/lib/agentProfiles";
 import { create } from "zustand";
 import {
   api,
@@ -277,7 +278,7 @@ export const useChat = create<ChatState>((set, get) => ({
   },
 
   loadProfiles: async () => {
-    set({ profiles: await api.listAgentProfiles() });
+    set({ profiles: sortProfiles(await api.listAgentProfiles()) });
   },
 
   selectSession: async (id) => {

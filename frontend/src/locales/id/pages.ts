@@ -203,5 +203,38 @@ const strings: Record<string, string> = {
   "Preview your app": "Pratinjau aplikasi Anda",
   "Enter a URL above, for example the dev server the agent just started.":
     "Masukkan URL di atas, misalnya dev server yang baru dijalankan agen.",
+  // Agent Studio: built-in personas and guide
+  "Default. Writes and changes code for you: explores, edits files, runs tests and fixes what breaks.":
+    "Bawaan. Menulis dan mengubah kode untuk Anda: menelusuri proyek, mengedit file, menjalankan tes, dan memperbaiki yang rusak.",
+  "Thinks before coding: reads the project and writes a step-by-step plan. Never changes files.":
+    "Berpikir sebelum menulis kode: membaca proyek lalu menyusun rencana langkah demi langkah. Tidak pernah mengubah file.",
+  "Checks code for bugs, security issues and missing tests, and lists what to fix. Never changes files.":
+    "Memeriksa kode dari bug, masalah keamanan, dan tes yang kurang, lalu mendaftar apa yang perlu diperbaiki. Tidak pernah mengubah file.",
+  "Hunts down a bug: reproduces it, finds the real cause, makes a small fix and proves it works.":
+    "Memburu bug: mereproduksinya, menemukan penyebab sebenarnya, membuat perbaikan kecil, dan membuktikan perbaikannya berhasil.",
+  "Looks things up in the project and on the web and answers with sources. Never changes files.":
+    "Mencari informasi di proyek dan di web, lalu menjawab lengkap dengan sumbernya. Tidak pernah mengubah file.",
+  "A patient tutor: explains code and concepts step by step, gives hints and exercises. Never changes files.":
+    "Tutor yang sabar untuk pelajar: menjelaskan kode dan konsep langkah demi langkah, memberi petunjuk dan latihan. Tidak pernah mengubah file.",
+  "Writes and updates documentation: README, guides, comments and changelogs, based on the real code.":
+    "Menulis dan memperbarui dokumentasi: README, panduan, komentar, dan changelog, sesuai kode yang sebenarnya.",
+  "How Agent Studio works": "Cara kerja Agent Studio",
+  "What a profile is": "Apa itu profil",
+  "A profile is a persona for the built-in chat: its instructions, its mode, the tools it may use, its permission policy and, if you want, its own model.":
+    "Profil adalah persona untuk chat bawaan: berisi instruksinya, mode, tool yang boleh dipakai, kebijakan izin, dan bila perlu modelnya sendiri.",
+  "Pick one with the agent button next to the model in the chat (new chats start with Build), or click Use in chat here. You can switch at any time; the next message uses the new profile.":
+    "Pilih lewat tombol agen di sebelah model pada chat (chat baru memakai Build), atau klik Use in chat di sini. Profil bisa diganti kapan saja; pesan berikutnya memakai profil yang baru.",
+  "Modes": "Mode",
+  "can edit files and run commands.": "boleh mengubah file dan menjalankan perintah.",
+  "read-only; file changes and commands are blocked.": "hanya membaca; perubahan file dan perintah diblokir.",
+  "read-only; file changes are blocked, commands such as tests may run.":
+    "hanya membaca; perubahan file diblokir, perintah seperti tes boleh dijalankan.",
+  "exactly the tools you pick.": "persis tool yang Anda pilih.",
+  "asks before every file change, deletion and command.": "bertanya sebelum setiap perubahan file, penghapusan, dan perintah.",
+  "edits inside the project apply at once; commands and deletions still ask.":
+    "edit di dalam proyek langsung diterapkan; perintah dan penghapusan tetap bertanya.",
+  "never asks; dangerous commands stay blocked.": "tidak pernah bertanya; perintah berbahaya tetap diblokir.",
+  "Built-in profiles can be edited; Duplicate makes your own copy to adapt. Profiles apply to the built-in chat only, not to Claude Code, Codex or other agent tabs.":
+    "Profil bawaan bisa diubah; tombol duplikat membuat salinan Anda sendiri untuk disesuaikan. Profil hanya berlaku untuk chat bawaan, bukan untuk Claude Code, Codex, atau tab agen lain.",
 };
 export default strings;

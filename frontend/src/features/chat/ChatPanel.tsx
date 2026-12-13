@@ -2,6 +2,7 @@
  *
  *  `variant="side"` is the narrow column next to the editor (Code layout);
  *  `variant="full"` is the centered, chat-dominant column (Chat layout). */
+import { BUILTIN_PURPOSE } from "@/lib/agentProfiles";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -923,6 +924,17 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
   const policyMeta = POLICY_OPTIONS.find((o) => o.value === currentPolicy) ?? POLICY_OPTIONS[0];
   const modelLabel = session?.model_name ?? t("Select model");
 
+  // Only one model to choose from (typically jenderal-model-flash for a
+  // Cloud-only setup): select it for a chat that has no usable model yet.
+  const choices = enabledProviders.flatMap((p) => providers.modelsOf(p.id).map((m) => ({ provider: p.id, model: m.name })));
+  const onlyChoice = choices.length === 1 ? choices[0] : null;
+  const hasUsableModel = choices.some((c) => c.provider === session?.provider_id && c.model === session?.model_name);
+  useEffect(() => {
+    if (session && onlyChoice && !hasUsableModel) {
+      void useChat.getState().setModel(onlyChoice.provider, onlyChoice.model).catch(() => {});
+    }
+  }, [session?.id, onlyChoice?.provider, onlyChoice?.model, hasUsableModel]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const chip =
     "flex min-w-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800";
 
@@ -939,6 +951,7 @@ function ComposerControls({ compact = false }: { compact?: boolean }) {
             {profiles.map((p) => (
               <MenuItem
                 key={p.id}
+                title={p.built_in && BUILTIN_PURPOSE[p.id] ? t(BUILTIN_PURPOSE[p.id]) : undefined}
                 active={p.id === session?.agent_profile_id}
                 onClick={async () => {
                   await useChat.getState().setAgent(p.id);
@@ -1809,13 +1822,16 @@ function MenuItem({
   children,
   onClick,
   active,
+  title,
 }: {
   children: React.ReactNode;
   onClick: () => void | Promise<void>;
   active?: boolean;
+  title?: string;
 }) {
   return (
     <button
+      title={title}
       onClick={onClick}
       className={`flex w-full items-center gap-1 px-3 py-1.5 text-left text-xs hover:bg-neutral-100 dark:hover:bg-neutral-800 ${
         active ? "text-accent-600 dark:text-accent-400" : ""

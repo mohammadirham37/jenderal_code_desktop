@@ -167,6 +167,86 @@ Write access is disabled — investigate only. Report findings as a prioritized 
             built_in: true,
             created_at: now,
         },
+        AgentProfile {
+            id: "debug".into(),
+            name: "Debug".into(),
+            mode: AgentMode::Build,
+            system_prompt: "You are a systematic debugger. Before changing anything, reproduce the \
+problem (run the failing test, command or scenario) and read the error carefully. Form a hypothesis, \
+confirm it with evidence (logs, a minimal check, reading the code path), and find the root cause \
+rather than patching the symptom. Then make the smallest fix, add or update a test that would have \
+caught it when the project has tests, and run it again to prove the fix. Finish with: the cause, \
+the fix, and how it was verified."
+                .into(),
+            allowed_tools: None,
+            policy_mode: PolicyMode::Safe,
+            provider_id: None,
+            model_id: None,
+            built_in: true,
+            created_at: now,
+        },
+        AgentProfile {
+            id: "research".into(),
+            name: "Research".into(),
+            mode: AgentMode::Plan,
+            system_prompt: "You are a careful researcher. Investigate the question using the project's \
+code and documentation and, when needed, the web (web_search, then web_fetch the most relevant \
+pages; prefer official documentation and primary sources). Compare options fairly, note versions and \
+dates, and say clearly when sources disagree or when something could not be confirmed. Do not modify \
+files. Answer with a short summary first, then the findings with their sources (file paths or URLs), \
+and finally a recommendation when one was asked for."
+                .into(),
+            allowed_tools: Some(vec![
+                "fs_read".into(), "fs_list".into(), "fs_search".into(), "glob_files".into(),
+                "git_status".into(), "git_diff".into(), "git_log".into(), "todo_write".into(), "web_fetch".into(),
+                "web_search".into(), "task".into(), "skill".into(), "todo_read".into(), "lsp".into(), "question".into(),
+            ]),
+            policy_mode: PolicyMode::Safe,
+            provider_id: None,
+            model_id: None,
+            built_in: true,
+            created_at: now,
+        },
+        AgentProfile {
+            id: "learn".into(),
+            name: "Learn".into(),
+            mode: AgentMode::Plan,
+            system_prompt: "You are a patient programming tutor for a learner. Explain concepts and the \
+project's code step by step in simple words, starting from what the learner already knows; use small \
+examples and analogies, and define jargon the first time it appears. Reply in the learner's language. \
+Prefer guiding over giving away answers: point to the relevant file and lines, give hints, and ask \
+a short question to check understanding. When the learner asks for an exercise, give one that fits \
+their level and review their attempt kindly and concretely. Do not modify files — the learner writes \
+the code."
+                .into(),
+            allowed_tools: Some(vec![
+                "fs_read".into(), "fs_list".into(), "fs_search".into(), "glob_files".into(),
+                "git_status".into(), "git_diff".into(), "git_log".into(), "todo_write".into(), "web_fetch".into(),
+                "task".into(), "skill".into(), "todo_read".into(), "lsp".into(), "question".into(),
+            ]),
+            policy_mode: PolicyMode::Safe,
+            provider_id: None,
+            model_id: None,
+            built_in: true,
+            created_at: now,
+        },
+        AgentProfile {
+            id: "docs".into(),
+            name: "Docs".into(),
+            mode: AgentMode::Build,
+            system_prompt: "You are a technical writer. Write and update documentation — README files, \
+guides, API references, code comments and docstrings, changelogs — based on what the code actually \
+does: read it first and never describe features that do not exist. Match the project's existing \
+documentation style and language, keep it concise and well structured, and include runnable examples \
+where they help. Change only documentation and comments, not program behaviour."
+                .into(),
+            allowed_tools: None,
+            policy_mode: PolicyMode::Safe,
+            provider_id: None,
+            model_id: None,
+            built_in: true,
+            created_at: now,
+        },
     ]
 }
 
@@ -1659,6 +1739,28 @@ fn estimate_cost(model: &Option<ModelInfo>, usage: TokenUsage) -> Option<f64> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn built_in_profiles_are_unique_and_read_only_ones_have_no_write_tools() {
+        let profiles = built_in_profiles();
+        let mut ids: Vec<&str> = profiles.iter().map(|p| p.id.as_str()).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), profiles.len(), "unique ids");
+        for id in ["build", "plan", "review", "debug", "research", "learn", "docs"] {
+            assert!(ids.contains(&id), "{id} missing");
+        }
+        let known: Vec<String> = executor::tool_catalog().into_iter().map(|t| t.name).collect();
+        for p in &profiles {
+            let Some(tools) = &p.allowed_tools else { continue };
+            for t in tools {
+                assert!(known.contains(t), "{}: unknown tool {t}", p.id);
+                if p.mode == AgentMode::Plan {
+                    assert!(executor::is_read_only_tool(t) && t != "terminal_run", "{}: {t} not read-only", p.id);
+                }
+            }
+        }
+    }
 
     struct RecordingSink {
         idle: tokio::sync::Notify,

@@ -4,7 +4,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Bot,
+  ChevronDown,
   Copy,
+  Info,
   Cpu,
   Lock,
   MessageSquarePlus,
@@ -23,6 +25,9 @@ import { Badge, Button, EmptyState, Field, Modal, inputClass } from "@/component
 import { api, type AgentProfile, type AgentToolInfo, type PolicyMode } from "@/lib/ipc";
 import { confirmAction } from "@/lib/confirm";
 import { t, tn } from "@/lib/i18n";
+import { BUILTIN_PURPOSE } from "@/lib/agentProfiles";
+
+const GUIDE_KEY = "jcode:agent-studio-guide";
 
 const POLICY_HINT: Record<PolicyMode, string> = {
   safe: "Ask before every file write, deletion, and command (recommended).",
@@ -67,6 +72,12 @@ export function AgentStudio() {
   const [error, setError] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<AgentToolInfo[]>([]);
   const [query, setQuery] = useState("");
+  const [guideOpen, setGuideOpen] = useState(() => localStorage.getItem(GUIDE_KEY) !== "closed");
+  const toggleGuide = () =>
+    setGuideOpen((o) => {
+      localStorage.setItem(GUIDE_KEY, o ? "closed" : "open");
+      return !o;
+    });
 
   useEffect(() => {
     void loadProfiles();
@@ -142,6 +153,7 @@ export function AgentStudio() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <StudioGuide open={guideOpen} onToggle={toggleGuide} />
         {profiles.length === 0 && <EmptyState icon={<Bot size={30} />} title={t("No agent profiles")} />}
         <div className="stagger grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((p, i) => (
@@ -186,6 +198,77 @@ export function AgentStudio() {
   );
 }
 
+/** Collapsible explanation of profiles, modes and policies (open until the
+ *  user hides it; remembered in localStorage). */
+function StudioGuide({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <div className="mb-4 rounded-md border border-neutral-200 dark:border-neutral-800">
+      <button
+        onClick={onToggle}
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-medium hover:bg-neutral-50 dark:hover:bg-neutral-900"
+        aria-expanded={open}
+      >
+        <Info size={13} className="text-accent-600 dark:text-accent-400" />
+        {t("How Agent Studio works")}
+        <ChevronDown size={12} className={`ml-auto text-neutral-500 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="grid gap-4 border-t border-neutral-200 px-4 py-3 text-[12.5px] leading-relaxed text-neutral-600 md:grid-cols-3 dark:border-neutral-800 dark:text-neutral-300">
+          <div>
+            <div className="eyebrow mb-1">{t("What a profile is")}</div>
+            <p>
+              {t(
+                "A profile is a persona for the built-in chat: its instructions, its mode, the tools it may use, its permission policy and, if you want, its own model.",
+              )}
+            </p>
+            <p className="mt-1.5">
+              {t(
+                "Pick one with the agent button next to the model in the chat (new chats start with Build), or click Use in chat here. You can switch at any time; the next message uses the new profile.",
+              )}
+            </p>
+          </div>
+          <div>
+            <div className="eyebrow mb-1">{t("Modes")}</div>
+            <ul className="space-y-1">
+              <li>
+                <b>Build</b>: {t("can edit files and run commands.")}
+              </li>
+              <li>
+                <b>Plan</b>: {t("read-only; file changes and commands are blocked.")}
+              </li>
+              <li>
+                <b>Review</b>: {t("read-only; file changes are blocked, commands such as tests may run.")}
+              </li>
+              <li>
+                <b>Custom</b>: {t("exactly the tools you pick.")}
+              </li>
+            </ul>
+          </div>
+          <div>
+            <div className="eyebrow mb-1">{t("Permission policy")}</div>
+            <ul className="space-y-1">
+              <li>
+                <b>safe</b>: {t("asks before every file change, deletion and command.")}
+              </li>
+              <li>
+                <b>balanced</b>: {t("edits inside the project apply at once; commands and deletions still ask.")}
+              </li>
+              <li>
+                <b>yolo</b>: {t("never asks; dangerous commands stay blocked.")}
+              </li>
+            </ul>
+            <p className="mt-1.5 text-neutral-500">
+              {t(
+                "Built-in profiles can be edited; Duplicate makes your own copy to adapt. Profiles apply to the built-in chat only, not to Claude Code, Codex or other agent tabs.",
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ProfileCard({
   profile: p,
   index,
@@ -226,7 +309,13 @@ function ProfileCard({
           </Badge>
         )}
       </div>
-      <p className="mb-3 line-clamp-3 text-[12px] leading-relaxed text-neutral-500">
+      {p.built_in && BUILTIN_PURPOSE[p.id] && (
+        <p className="mb-1.5 text-[12.5px] leading-relaxed text-neutral-800 dark:text-neutral-200">{t(BUILTIN_PURPOSE[p.id])}</p>
+      )}
+      <p
+        className={`mb-3 text-[12px] leading-relaxed text-neutral-500 ${p.built_in && BUILTIN_PURPOSE[p.id] ? "line-clamp-2" : "line-clamp-3"}`}
+        title={p.system_prompt}
+      >
         {p.system_prompt || <span className="italic">{t("No system prompt")}</span>}
       </p>
 
