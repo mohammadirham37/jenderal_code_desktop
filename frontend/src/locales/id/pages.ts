@@ -236,5 +236,40 @@ const strings: Record<string, string> = {
   "never asks; dangerous commands stay blocked.": "tidak pernah bertanya; perintah berbahaya tetap diblokir.",
   "Built-in profiles can be edited; Duplicate makes your own copy to adapt. Profiles apply to the built-in chat only, not to Claude Code, Codex or other agent tabs.":
     "Profil bawaan bisa diubah; tombol duplikat membuat salinan Anda sendiri untuk disesuaikan. Profil hanya berlaku untuk chat bawaan, bukan untuk Claude Code, Codex, atau tab agen lain.",
+  // Provider Center: JenderalCode Cloud AI card
+  "JenderalCode's own AI service, built into the app. Your Google account is all you need: requests go through JenderalCode's server, and every account gets a free allowance that refills every 5 hours.":
+    "Layanan AI milik JenderalCode yang sudah terpasang di aplikasi. Cukup akun Google Anda: request diproses lewat server JenderalCode, dan setiap akun mendapat jatah gratis yang terisi kembali setiap 5 jam.",
+  "Your account": "Akun Anda",
+  "of {n} requests left": "dari {n} request tersisa",
+  "Every {h} hours": "Setiap {h} jam",
+  "refills at {time}": "terisi kembali pukul {time}",
+  "no paid plan": "tanpa paket berbayar",
+  "Model": "Model",
+  "picked automatically when it is the only model": "dipilih otomatis bila ini satu-satunya model",
+  "Fast": "Cepat",
+  "A flash model: quick replies that keep up with day-to-day coding.": "Model flash: balasan cepat yang mengimbangi kerja coding sehari-hari.",
+  "Made for agent work": "Dibuat untuk kerja agen",
+  "Works with JenderalCode's tools: reads and edits files, searches the project and runs commands and tests.":
+    "Bekerja dengan tool JenderalCode: membaca dan mengedit file, mencari di proyek, serta menjalankan perintah dan tes.",
+  "Strong at code": "Andal untuk kode",
+  "Writes, explains, reviews and debugs code in the common programming languages.":
+    "Menulis, menjelaskan, meninjau, dan men-debug kode dalam bahasa pemrograman yang umum dipakai.",
+  "Indonesian and English": "Bahasa Indonesia dan Inggris",
+  "Understands and answers in Bahasa Indonesia as well as English.": "Memahami dan menjawab dalam Bahasa Indonesia maupun Inggris.",
+  "No API key": "Tanpa API key",
+  "Sign in with Google and start chatting: no key, card or provider setup.":
+    "Masuk dengan Google lalu langsung chat: tanpa key, kartu kredit, atau pengaturan provider.",
+  "Across the app": "Di seluruh aplikasi",
+  "Chat with every agent persona, AI commit messages in Git, Enhance prompt, and from your phone via Remote control.":
+    "Chat dengan semua persona agen, pesan commit AI di Git, Enhance prompt, dan dari ponsel lewat Remote control.",
+  "Free every 5 hours": "Gratis setiap 5 jam",
+  "100 requests per 5-hour window (200 for Unsoed accounts). The window starts with your first request; when it ends, the count is full again.":
+    "100 request per jendela 5 jam (200 untuk akun Unsoed). Jendela dimulai saat request pertama; saat berakhir, jatah penuh kembali.",
+  "Need more?": "Butuh lebih banyak?",
+  "The monthly plan (Rp25.000, 30 days) adds 400 requests per 5 hours on top of the free ones. Buy it with QRIS in Plans & usage.":
+    "Paket bulanan (Rp25.000, 30 hari) menambah 400 request per 5 jam di atas jatah gratis. Beli dengan QRIS di Plans & usage.",
+  "Keep an eye on it": "Pantau pemakaiannya",
+  "The CLOUD badge at the top shows the requests left. Failed requests are not counted. Agent tabs such as Claude Code or Codex do not use this allowance.":
+    "Lencana CLOUD di bagian atas menampilkan sisa request. Request yang gagal tidak dihitung. Tab agen seperti Claude Code atau Codex tidak memakai jatah ini.",
 };
 export default strings;

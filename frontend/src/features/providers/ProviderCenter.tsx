@@ -92,9 +92,7 @@ export function ProviderCenter() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div className="md:max-w-[calc(50%-6px)]">
-          <CloudProviderCard />
-        </div>
+        <CloudProviderCard />
         <div className="grid gap-3 md:grid-cols-2">
           {ownProviders.map((p) => {
             const models = store.models.filter((m) => m.provider_id === p.id);
