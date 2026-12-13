@@ -38,7 +38,7 @@ const strings: Record<string, string> = {
   "Delete model": "Hapus model",
 
   // JenderalCode Cloud AI card
-  "Sign out of JenderalCode Cloud AI on this computer?": "Keluar dari JenderalCode Cloud AI di komputer ini?",
+  "Sign out of JenderalCode Cloud AI on this computer? Paired phones are unpaired and signed out of the JenderalCode mobile app.": "Keluar dari JenderalCode Cloud AI di komputer ini? Ponsel yang dipasangkan akan dilepas dan keluar dari aplikasi JenderalCode mobile.",
   "signed in": "masuk",
   "signed out": "belum masuk",
   "Loading…": "Memuat…",

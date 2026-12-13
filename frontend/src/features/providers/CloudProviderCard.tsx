@@ -51,7 +51,7 @@ export function CloudProviderCard() {
   };
 
   const signOut = async () => {
-    if (!(await confirmAction(t("Sign out of JenderalCode Cloud AI on this computer?")))) return;
+    if (!(await confirmAction(t("Sign out of JenderalCode Cloud AI on this computer? Paired phones are unpaired and signed out of the JenderalCode mobile app.")))) return;
     await api.cloudSignOut().catch(() => {});
     setAccount(null);
     useCloud.getState().set(null);

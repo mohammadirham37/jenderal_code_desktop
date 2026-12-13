@@ -1185,6 +1185,31 @@ impl RemoteController {
         Ok(self.snapshot())
     }
 
+    /// Cloud sign-out: revoke every paired phone's relay device (the relay
+    /// sends it `revoked`, which signs the phone app out), then unregister
+    /// this desktop and forget all phones. Phones and desktop share the
+    /// relay account, so `DELETE /v1/devices/{phone}` is allowed; when it
+    /// is refused, the pair is at least removed.
+    pub async fn sign_out_phones(&self) -> RemoteStatus {
+        self.cancel_pairing_inner();
+        let peers = self.db.list_remote_peers().unwrap_or_default();
+        if let Ok(api) = self.relay() {
+            if let Some(id) = self.identity(api.base()).await {
+                for p in &peers {
+                    if api.delete_device(&id.device_token, &p.device_id).await.is_err() {
+                        let _ = api.delete_peer(&id.device_token, &p.device_id).await;
+                    }
+                }
+                let _ = api.delete_device(&id.device_token, &id.device_id).await;
+            }
+        }
+        self.forget_identity().await;
+        self.apply_settings().await;
+        let status = self.snapshot();
+        let _ = self.app.emit(EVENT_REMOTE_STATUS, status.clone());
+        status
+    }
+
     // ------------------------------------------------------------------
     // Terminals (§6.5)
     // ------------------------------------------------------------------

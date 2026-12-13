@@ -113,7 +113,7 @@ const strings: Record<string, string> = {
   "Clear all history": "Hapus semua riwayat",
 
   // CloudSettings
-  "Sign out of JenderalCode Cloud AI on this computer?": "Keluar dari JenderalCode Cloud AI di komputer ini?",
+  "Sign out of JenderalCode Cloud AI on this computer? Paired phones are unpaired and signed out of the JenderalCode mobile app.": "Keluar dari JenderalCode Cloud AI di komputer ini? Ponsel yang dipasangkan akan dilepas dan keluar dari aplikasi JenderalCode mobile.",
   "Loading…": "Memuat…",
   "Use JenderalCode's own model without your own API key: sign in with your Google account, get free requests every 5 hours, buy a plan with QRIS when you need more, and pick":
     "Pakai model milik JenderalCode tanpa API key sendiri: masuk dengan akun Google, dapatkan request gratis setiap 5 jam, beli paket dengan QRIS bila butuh lebih, lalu pilih",

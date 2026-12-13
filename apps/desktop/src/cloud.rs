@@ -553,6 +553,9 @@ pub async fn cloud_sign_out(state: State<'_, AppState>) -> CmdResult<()> {
                 .await;
         }
     }
+    // Paired phones belong to this account: unpair them and sign the
+    // phone app out too.
+    state.remote.sign_out_phones().await;
     forget_local(&state).await
 }
 
