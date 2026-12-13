@@ -24,7 +24,7 @@ export function CloudBadge() {
   if (!account) {
     return (
       <button
-        title={t("JenderalCode Cloud AI: not signed in. Sign in with Google to chat with {model}.", { model: "irham-model-flash" })}
+        title={t("JenderalCode Cloud AI: not signed in. Sign in with Google to chat with {model}.", { model: "jenderal-model-flash" })}
         onClick={() => useApp.getState().setView("providers")}
         className={`${base} border-neutral-300 text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800`}
       >

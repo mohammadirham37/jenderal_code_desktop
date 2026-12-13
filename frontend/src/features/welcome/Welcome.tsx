@@ -174,7 +174,7 @@ export function Welcome() {
 
           <div className="mt-auto pt-10 font-mono text-[11.5px] leading-relaxed text-neutral-500">
             <Kbd>⌘K</Kbd> {t("command palette")} &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> {t("zoom")} &nbsp;·&nbsp;{" "}
-            {t("sign in with Google in Provider Center to chat with {model} without an API key.", { model: "irham-model-flash" })}
+            {t("sign in with Google in Provider Center to chat with {model} without an API key.", { model: "jenderal-model-flash" })}
           </div>
         </section>
       </div>

@@ -1,5 +1,5 @@
 /** JenderalCode Cloud AI at the top of Provider Center: sign in with Google to
- *  chat with irham-model-flash, no API key needed (docs/CLOUD_API.md). The
+ *  chat with jenderal-model-flash, no API key needed (docs/CLOUD_API.md). The
  *  provider itself is managed by the backend, so it has no Edit/Delete. */
 import { useCallback, useEffect, useState } from "react";
 import { Cloud, LogOut, Settings2 } from "lucide-react";

@@ -23,7 +23,7 @@ use crate::state::AppState;
 pub const CLOUD_URL: &str = "https://chat.jenderalpanel.com";
 pub const CLOUD_PROVIDER_ID: &str = "jenderalcode-cloud";
 /// Model used for one-off helpers (commit messages).
-pub const CLOUD_DEFAULT_MODEL: &str = "irham-model-flash";
+pub const CLOUD_DEFAULT_MODEL: &str = "jenderal-model-flash";
 const CLOUD_PROVIDER_NAME: &str = "JenderalCode Cloud AI";
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(300);
 /// Credential-store entry holding the signed-in Google email. Remote control

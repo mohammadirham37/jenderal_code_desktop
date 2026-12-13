@@ -34,6 +34,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("021_profile_more_tools", include_str!("../migrations/021_profile_more_tools.sql")),
     ("022_tool_run_diff", include_str!("../migrations/022_tool_run_diff.sql")),
     ("023_cloud_ai_name", include_str!("../migrations/023_cloud_ai_name.sql")),
+    ("024_jenderal_model_flash", include_str!("../migrations/024_jenderal_model_flash.sql")),
 ];
 
 /// A migration's SQL with the platform-dependent placeholders filled in:

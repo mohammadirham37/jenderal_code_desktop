@@ -22,7 +22,7 @@ Both repositories are public: no secrets, hosts or keys in either.
 
   | code | name | price | requests | valid for | models | hidden cost cap |
   |---|---|---|---|---|---|---|
-  | `monthly-400` | Bulanan | Rp25.000 | 400 per 5-hour window | 30 days from payment | `irham-model-flash` | none |
+  | `monthly-400` | Bulanan | Rp25.000 | 400 per 5-hour window | 30 days from payment | `jenderal-model-flash` | none |
 
   `daily-400` (Harian 400, Rp10.000, 400 requests for 24 h) is no longer sold;
   passes already bought stay valid. Plans live in a `plans` table
@@ -33,7 +33,7 @@ Both repositories are public: no secrets, hosts or keys in either.
   window with the full allowance.
 - **Free tier**: every prepaid account gets one pass with `plan_code =
   "free"` ("Gratis") that never expires, created when first needed
-  (account, `/v1/models`, inference): 100 requests of `irham-model-flash` per
+  (account, `/v1/models`, inference): 100 requests of `jenderal-model-flash` per
   5-hour window (router setting `cloud_free_daily_requests`, the old name;
   `0` turns it off), no cost cap. Unsoed emails (`@unsoed.ac.id`,
   `@mhs.unsoed.ac.id`) get 400 per window (`cloud_free_daily_requests_unsoed`).
@@ -129,7 +129,7 @@ payment gateway not configured or failing), `rate_limited` (429).
 `Pass`:
 ```json
 { "id": 3, "plan_code": "monthly-400", "plan_name": "Bulanan",
-  "requests_total": 400, "requests_used": 88, "models": ["irham-model-flash"],
+  "requests_total": 400, "requests_used": 88, "models": ["jenderal-model-flash"],
   "starts_at": "…", "expires_at": "…", "exhausted": false,
   "window_hours": 5, "window_resets_at": "2026-12-12T12:05:00Z", "free": false }
 ```
@@ -144,7 +144,7 @@ full allowance is available). `free` marks the free-tier pass, whose
 { "plans": [ { "code": "monthly-400", "name": "Bulanan",
   "description": "400 request per 5 jam · berlaku 30 hari", "price_idr": 25000,
   "requests": 400, "duration_hours": 720, "window_hours": 5,
-  "models": ["irham-model-flash"] } ] }
+  "models": ["jenderal-model-flash"] } ] }
 ```
 
 ### `GET /api/desktop/usage`
@@ -154,7 +154,7 @@ all requests of the user (failed ones included, counted in `errors`). No cost.
 { "month": "2026-12", "from": "2026-12-01", "to": "2026-12-11",
   "days": [ { "date": "2026-12-01", "requests": 12, "errors": 0,
               "tokens_in": 48210, "tokens_out": 3120 }, … ],   // every day from..to
-  "models": [ { "model": "irham-model-flash", "requests": 140,
+  "models": [ { "model": "jenderal-model-flash", "requests": 140,
                 "tokens_in": 512000, "tokens_out": 40100 } ],  // most used first
   "totals": { "date": "", "requests": 140, "errors": 2,
               "tokens_in": 512000, "tokens_out": 40100 } }
@@ -232,7 +232,7 @@ Settings (super admin, secrets encrypted like provider credentials):
   a requests-per-day bar chart with a table view, and requests per model.
 - After sign-in the app adds or updates a provider **"JenderalCode Cloud"**
   (OpenAI-compatible, `<router>/v1`, the device token in the credential store,
-  model `irham-model-flash`). Signing out deletes the credential and the
+  model `jenderal-model-flash`). Signing out deletes the credential and the
   provider's token.
 - A 402 `no_active_pass` from the provider is shown in chat with a "Beli paket"
   action that opens the Akun page.

@@ -432,7 +432,7 @@ WebSocket (HMR) belum diteruskan: halaman dimuat ulang secara manual.
 ### 6.11 JenderalCode Cloud
 
 Akun JenderalCode Cloud desktop (provider bawaan `jenderalcode-cloud`, model
-`irham-model-flash`; spesifikasi `docs/CLOUD_API.md`). Hanya baca; tidak butuh
+`jenderal-model-flash`; spesifikasi `docs/CLOUD_API.md`). Hanya baca; tidak butuh
 capability. Desktop lama menjawab galat method tidak dikenal: ponsel
 menyembunyikan bagian ini.
 

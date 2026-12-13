@@ -29,7 +29,7 @@ export async function forgetRevokedCloudToken() {
 
 /** Built-in JenderalCode Cloud AI provider id (Rust `cloud::CLOUD_PROVIDER_ID`). */
 export const CLOUD_PROVIDER_ID = "jenderalcode-cloud";
-export const CLOUD_DEFAULT_MODEL = "irham-model-flash";
+export const CLOUD_DEFAULT_MODEL = "jenderal-model-flash";
 
 /** Google sign-in through the browser. On success the provider is reloaded
  *  and, when the open chat has no model yet, it switches to the Cloud model
