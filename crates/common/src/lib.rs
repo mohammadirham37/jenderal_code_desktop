@@ -528,6 +528,10 @@ fn default_agent_enabled() -> bool {
 /// Command Code's program: `cmd` is in every release of the npm package
 /// (`commandcode` only from 0.11), but on Windows `cmd` is the system shell,
 /// so the package names it `cmdc` there.
+/// Id of the built-in JenderalCode Cloud AI provider (its credential is the
+/// device token from the Cloud sign-in).
+pub const CLOUD_PROVIDER_ID: &str = "jenderalcode-cloud";
+
 pub const COMMAND_CODE_BIN: &str = if cfg!(windows) { "cmdc" } else { "cmd" };
 
 pub fn default_agent_clis() -> Vec<AgentCli> {

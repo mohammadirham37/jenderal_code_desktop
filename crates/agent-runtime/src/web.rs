@@ -1,6 +1,8 @@
 //! `web_fetch`: download a web page for the model and turn HTML into
-//! readable text. `web_search`: keyless search through DuckDuckGo's HTML
-//! endpoint. Permission (approval, http(s) only) is handled by the policy
+//! readable text. `web_search`: through the JenderalCode Cloud router when
+//! the user is signed in (`CloudSearch`, `POST /api/desktop/search`; works on
+//! networks that block DuckDuckGo, such as Internet Positif), else or when
+//! that fails keyless through DuckDuckGo's HTML endpoint. Permission (approval, http(s) only) is handled by the policy
 //! engine before these run.
 //!
 //! `web_fetch` follows redirects itself and checks every hop before
@@ -349,7 +351,115 @@ pub struct SearchResult {
     pub snippet: String,
 }
 
-/// Search the web; at most `max` results.
+/// The JenderalCode Cloud router's search endpoint and the device token.
+#[derive(Clone)]
+pub struct CloudSearch {
+    /// Router origin, e.g. `https://chat.jenderalpanel.com` (no `/v1`).
+    pub base: String,
+    pub token: String,
+}
+
+impl std::fmt::Debug for CloudSearch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CloudSearch").field("base", &self.base).finish_non_exhaustive()
+    }
+}
+
+impl CloudSearch {
+    /// From the Cloud provider's base URL (`…/v1`) and its token.
+    pub fn new(provider_base_url: &str, token: String) -> Option<Self> {
+        let base = provider_base_url.trim().trim_end_matches('/');
+        let base = base.strip_suffix("/v1").unwrap_or(base).trim_end_matches('/');
+        let ok = base.starts_with("https://") || base.starts_with("http://127.0.0.1") || base.starts_with("http://localhost");
+        (ok && !token.trim().is_empty()).then(|| Self { base: base.to_string(), token })
+    }
+}
+
+/// Search through the Cloud router when available, falling back to
+/// DuckDuckGo; when both fail the error names both causes.
+pub async fn search_any(cloud: Option<&CloudSearch>, query: &str, max: usize) -> Result<Vec<SearchResult>> {
+    let query = query.trim();
+    if query.is_empty() {
+        bail!("the search query is empty");
+    }
+    let Some(cloud) = cloud else {
+        return search(query, max).await.map_err(explain_search_error);
+    };
+    let cloud_err = match search_cloud(cloud, query, max).await {
+        Ok(r) => return Ok(r),
+        Err(e) => e,
+    };
+    match search(query, max).await {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            let e = explain_search_error(e);
+            bail!("web search failed. JenderalCode Cloud search: {cloud_err:#}. DuckDuckGo: {e:#}")
+        }
+    }
+}
+
+/// `POST {base}/api/desktop/search` with the device token.
+pub async fn search_cloud(cloud: &CloudSearch, query: &str, max: usize) -> Result<Vec<SearchResult>> {
+    let client = reqwest::Client::builder()
+        .timeout(TIMEOUT)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("JenderalCode-Desktop")
+        .build()?;
+    let body = serde_json::json!({ "query": query, "count": max.min(10) });
+    let resp = client
+        .post(format!("{}/api/desktop/search", cloud.base))
+        .bearer_auth(&cloud.token)
+        .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .body(body.to_string())
+        .send()
+        .await
+        .context("could not reach the JenderalCode Cloud search")?;
+    let status = resp.status();
+    let bytes = resp.bytes().await.context("reading search results")?;
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    if !status.is_success() {
+        let msg = value
+            .pointer("/error/message")
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("HTTP {status}"));
+        bail!("{msg}");
+    }
+    Ok(parse_cloud_results(&value, max))
+}
+
+/// `{"results":[{"title","url","snippet"}]}`; http(s) URLs only.
+pub fn parse_cloud_results(value: &serde_json::Value, max: usize) -> Vec<SearchResult> {
+    let mut out: Vec<SearchResult> = Vec::new();
+    for r in value.get("results").and_then(|v| v.as_array()).into_iter().flatten() {
+        if out.len() >= max {
+            break;
+        }
+        let s = |k: &str| r.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+        let url = s("url");
+        if !(url.starts_with("https://") || url.starts_with("http://")) || out.iter().any(|o| o.url == url) {
+            continue;
+        }
+        let title = s("title");
+        out.push(SearchResult { title: if title.is_empty() { url.clone() } else { title }, url, snippet: s("snippet") });
+    }
+    out
+}
+
+/// A clearer message when the network blocks DuckDuckGo (Internet Positif
+/// answers with its own, invalid certificate).
+fn explain_search_error(e: anyhow::Error) -> anyhow::Error {
+    let text = format!("{e:#}").to_lowercase();
+    if text.contains("certificate") || text.contains("internetpositif") || text.contains("tls") || text.contains("ssl") {
+        return anyhow::anyhow!(
+            "DuckDuckGo could not be reached securely: this network appears to block it (e.g. Internet Positif). \
+             Sign in to JenderalCode Cloud AI to search through it, or use web_fetch on a known URL"
+        );
+    }
+    e
+}
+
+/// Search the web through DuckDuckGo; at most `max` results.
 pub async fn search(query: &str, max: usize) -> Result<Vec<SearchResult>> {
     let query = query.trim();
     if query.is_empty() {
@@ -547,6 +657,63 @@ mod tests {
           text</div>
       </div>
     </body></html>"#;
+
+    #[test]
+    fn cloud_search_results_and_base_url() {
+        let v = serde_json::json!({"results": [
+            {"title": "Go", "url": "https://go.dev", "snippet": "s"},
+            {"title": "", "url": "https://example.com/a"},
+            {"title": "bad", "url": "javascript:alert(1)"},
+            {"title": "dup", "url": "https://go.dev"}
+        ]});
+        let r = parse_cloud_results(&v, 10);
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0], SearchResult { title: "Go".into(), url: "https://go.dev".into(), snippet: "s".into() });
+        assert_eq!(r[1].title, "https://example.com/a");
+        assert_eq!(parse_cloud_results(&v, 1).len(), 1);
+        assert!(parse_cloud_results(&serde_json::json!({}), 5).is_empty());
+
+        let c = CloudSearch::new("https://chat.example.com/v1/", "jr-x".into()).unwrap();
+        assert_eq!(c.base, "https://chat.example.com");
+        assert!(CloudSearch::new("https://chat.example.com/v1", " ".into()).is_none());
+        assert!(CloudSearch::new("http://evil.example/v1", "jr-x".into()).is_none());
+        assert!(!format!("{c:?}").contains("jr-x"));
+    }
+
+    #[test]
+    fn blocked_duckduckgo_gets_a_clear_message() {
+        let e = explain_search_error(anyhow::anyhow!("search request failed: invalid peer certificate: Expired"));
+        assert!(format!("{e}").contains("Internet Positif"));
+        let e = explain_search_error(anyhow::anyhow!("HTTP 500"));
+        assert_eq!(format!("{e}"), "HTTP 500");
+    }
+
+    #[tokio::test]
+    async fn cloud_search_reports_the_router_error() {
+        let body = r#"{"error":{"code":"rate_limited","message":"batas pencarian web tercapai"}}"#;
+        let port = serve(format!(
+            "HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ))
+        .await;
+        let c = CloudSearch::new(&format!("http://127.0.0.1:{port}/v1"), "jr-x".into()).unwrap();
+        let e = search_cloud(&c, "q", 5).await.unwrap_err();
+        assert_eq!(format!("{e}"), "batas pencarian web tercapai");
+    }
+
+    #[tokio::test]
+    async fn cloud_search_returns_results() {
+        let body = r#"{"query":"q","backend":"fake","results":[{"title":"Go","url":"https://go.dev","snippet":"s"}]}"#;
+        let port = serve(format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ))
+        .await;
+        let c = CloudSearch::new(&format!("http://127.0.0.1:{port}/v1"), "jr-x".into()).unwrap();
+        let r = search_any(Some(&c), "q", 5).await.unwrap();
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].url, "https://go.dev");
+    }
 
     #[test]
     fn search_results_are_parsed_from_html() {

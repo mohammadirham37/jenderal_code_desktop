@@ -38,6 +38,8 @@ pub struct ToolContext {
     pub mcp: Option<Arc<jcode_tool_mcp::McpManager>>,
     /// Session history, for `todo_read`.
     pub db: Option<Arc<jcode_storage::Db>>,
+    /// JenderalCode Cloud search for `web_search` (signed-in users).
+    pub cloud_search: Option<crate::web::CloudSearch>,
 }
 
 /// Size and modification time of a file when the agent last saw it.
@@ -69,7 +71,13 @@ impl ToolContext {
             skills: Arc::default(),
             mcp: None,
             db: None,
+            cloud_search: None,
         }
+    }
+
+    pub fn with_cloud_search(mut self, cloud: Option<crate::web::CloudSearch>) -> Self {
+        self.cloud_search = cloud;
+        self
     }
 
     pub fn with_db(mut self, db: Arc<jcode_storage::Db>) -> Self {
@@ -901,7 +909,7 @@ pub async fn execute(
         return run_web_fetch(args, cancel).await;
     }
     if name == "web_search" {
-        return run_web_search(args, cancel).await;
+        return run_web_search(args, ctx.cloud_search.as_ref(), cancel).await;
     }
     if name == "lsp" {
         return run_lsp(args, ctx, cancel).await;
@@ -1041,7 +1049,7 @@ async fn run_web_fetch(args: &Value, cancel: &CancelToken) -> Result<ToolOutcome
     })
 }
 
-async fn run_web_search(args: &Value, cancel: &CancelToken) -> Result<ToolOutcome> {
+async fn run_web_search(args: &Value, cloud: Option<&crate::web::CloudSearch>, cancel: &CancelToken) -> Result<ToolOutcome> {
     let query = get_str(args, "query")?.trim().to_string();
     let max = args
         .get("max_results")
@@ -1049,7 +1057,7 @@ async fn run_web_search(args: &Value, cancel: &CancelToken) -> Result<ToolOutcom
         .map_or(crate::web::SEARCH_DEFAULT_RESULTS, |n| n as usize)
         .clamp(1, crate::web::SEARCH_MAX_RESULTS);
     let results = tokio::select! {
-        r = crate::web::search(&query, max) => r?,
+        r = crate::web::search_any(cloud, &query, max) => r?,
         _ = cancel.cancelled() => bail!("cancelled"),
     };
     Ok(ToolOutcome {

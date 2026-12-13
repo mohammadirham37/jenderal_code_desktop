@@ -203,6 +203,16 @@ status itself.
 
 ### `POST /api/desktop/logout` → `204`; revokes the calling device token.
 
+### `POST /api/desktop/search` `{ "query": string, "count"?: 1-10 }` → `{ "query", "backend", "results": [{ "title", "url", "snippet" }] }`
+
+Web search for the agent's `web_search` tool, through the router's search
+backend (SearXNG / Brave API / Tavily when configured, else Brave's HTML page),
+so it works on networks that block DuckDuckGo. Does not use the request
+allowance; limited to 120 searches per user per hour (`429 rate_limited`).
+`503 search_busy` when the backend is rate limited, `502 search_failed`
+otherwise, `400 bad_request` for an empty query. The desktop falls back to
+DuckDuckGo directly when this fails.
+
 ## 4. SumoPod (router only)
 
 Settings (super admin, secrets encrypted like provider credentials):

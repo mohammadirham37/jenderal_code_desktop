@@ -21,7 +21,7 @@ use crate::state::AppState;
 
 /// The router; fixed like the relay (not user-editable).
 pub const CLOUD_URL: &str = "https://chat.jenderalpanel.com";
-pub const CLOUD_PROVIDER_ID: &str = "jenderalcode-cloud";
+pub use jcode_common::CLOUD_PROVIDER_ID;
 /// Model used for one-off helpers (commit messages).
 pub const CLOUD_DEFAULT_MODEL: &str = "jenderal-model-flash";
 const CLOUD_PROVIDER_NAME: &str = "JenderalCode Cloud AI";

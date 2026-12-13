@@ -357,6 +357,17 @@ pub struct AgentRuntime {
 }
 
 impl AgentRuntime {
+    /// The Cloud router's search when the user is signed in (enabled Cloud
+    /// provider with a stored device token).
+    async fn cloud_search(&self) -> Option<web::CloudSearch> {
+        let provider = self.db.get_provider(jcode_common::CLOUD_PROVIDER_ID).ok().flatten()?;
+        if !provider.enabled {
+            return None;
+        }
+        let token = self.creds.get(provider.credential_ref.as_deref()?).await.ok().flatten()?;
+        web::CloudSearch::new(&provider.base_url, token)
+    }
+
     pub fn new(
         db: Arc<Db>,
         creds: Arc<dyn CredentialStore>,
@@ -880,7 +891,8 @@ impl AgentRuntime {
         let mut tool_ctx = executor::ToolContext::new(session_id, ws.clone(), checkpoints)
             .with_files(files)
             .with_skills(skills.clone())
-            .with_db(db.clone());
+            .with_db(db.clone())
+            .with_cloud_search(self.cloud_search().await);
         if settings.lsp_diagnostics {
             tool_ctx = tool_ctx.with_lsp(self.lsp.clone(), settings.lsp_auto_download);
         }
