@@ -1,13 +1,34 @@
 /** Welcome / Projects: open a folder, pick a working layout, resume a
  *  recent project. */
-import { useState } from "react";
-import { ArrowUpRight, FolderOpen, GitBranch, Plug, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Cloud, FolderOpen, GitBranch, Plug, ShieldCheck, SquareTerminal, Trash2 } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useApp, type LayoutMode } from "@/stores/app";
+import { useCloud } from "@/stores/cloud";
 import { Button } from "@/components/ui";
 import { Logo, Wordmark } from "@/components/Logo";
 import { UpdateButton } from "@/components/UpdateButton";
 import { formatRelative } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { LANGS, t, useLang } from "@/lib/i18n";
+
+/** What the app does, in plain words (shown on the Welcome page). */
+const ABOUT: { title: string; desc: string }[] = [
+  {
+    title: "An AI helper for your projects",
+    desc: "Open a project folder and ask in everyday language: explain this code, fix this error, add this feature. The AI reads your files and does the work.",
+  },
+  {
+    title: "You stay in control",
+    desc: "Before the AI changes a file or runs a command, it asks you first. Every change can be reviewed and undone.",
+  },
+  {
+    title: "Your code stays on this computer",
+    desc: "Projects are not uploaded. Only the parts the AI needs for your request are sent to the AI model.",
+  },
+];
+
+/** Agent CLIs the "+" menu of the centre tabs can open (presets in settings). */
+const AGENT_CLIS = ["Claude Code", "Codex", "OpenCode", "Antigravity", "Command Code"];
 
 const MODES: { id: LayoutMode; title: string; desc: string }[] = [
   {
@@ -27,6 +48,11 @@ export function Welcome() {
   const layout = useApp((s) => s.layout);
   const { openWorkspacePath, openFolderPicker, removeRecent, setLayout } = useApp.getState();
   const [error, setError] = useState<string | null>(null);
+  const cloud = useCloud(useShallow((s) => ({ account: s.account, loaded: s.loaded })));
+  const lang = useLang((s) => s.lang);
+  useEffect(() => {
+    if (!useCloud.getState().loaded) void useCloud.getState().refresh();
+  }, []);
 
   const guard = (fn: () => Promise<void>) => async () => {
     setError(null);
@@ -39,10 +65,33 @@ export function Welcome() {
 
   return (
     <div className="relative h-full overflow-y-auto">
-      <div className="absolute top-4 right-5 z-10">
+      <div className="absolute top-4 right-5 z-10 flex items-center gap-2">
+        <div
+          role="radiogroup"
+          aria-label={t("Language")}
+          title={t("Language")}
+          className="flex overflow-hidden rounded-md border border-neutral-200 font-mono text-[11px] dark:border-neutral-800"
+        >
+          {LANGS.map((l) => (
+            <button
+              key={l.code}
+              role="radio"
+              aria-checked={lang === l.code}
+              title={l.label}
+              onClick={() => lang !== l.code && useLang.getState().setLang(l.code)}
+              className={`px-2 py-1 uppercase transition-colors ${
+                lang === l.code
+                  ? "bg-accent-500/15 text-accent-700 dark:text-accent-300"
+                  : "text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              }`}
+            >
+              {l.code}
+            </button>
+          ))}
+        </div>
         <UpdateButton showVersion />
       </div>
-      <div className="mx-auto grid min-h-full max-w-6xl grid-cols-1 gap-x-14 gap-y-10 px-10 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="mx-auto grid min-h-full max-w-[1480px] grid-cols-1 gap-x-16 gap-y-10 px-10 py-12 xl:px-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Left: identity, actions, layout */}
         <section className="stagger flex flex-col">
           <div style={{ "--i": 0 } as React.CSSProperties} className="mb-10 flex items-center gap-3">
@@ -61,7 +110,7 @@ export function Welcome() {
             <br />
             {t("your codebase")}<span className="text-accent-500">.</span>
           </h1>
-          <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-sm text-[14px] leading-relaxed text-neutral-500">
+          <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-lg text-[14px] leading-relaxed text-neutral-500">
             {t(
               "Point an agent at a folder on this machine. It reads, edits, runs and checks, and stops to ask before anything you haven't allowed.",
             )}
@@ -80,7 +129,89 @@ export function Welcome() {
             <div className="mt-4 border-l-2 border-red-500 bg-red-500/5 px-3 py-2 text-xs text-red-500">{error}</div>
           )}
 
-          <div style={{ "--i": 5 } as React.CSSProperties} className="mt-12">
+          {cloud.loaded && (
+            <div style={{ "--i": 5 } as React.CSSProperties} className="mt-6">
+              {cloud.account ? (
+                <div className="flex items-center gap-2 text-[12px] text-neutral-500">
+                  <Cloud size={13} className="text-accent-600 dark:text-accent-400" />
+                  <span className="min-w-0 truncate">
+                    {t("JenderalCode Cloud AI: signed in as {email} · {n} requests left", {
+                      email: cloud.account.user.email,
+                      n: cloud.account.requests_left,
+                    })}
+                  </span>
+                </div>
+              ) : (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/5 p-4">
+                  <div className="flex items-center gap-2 font-medium text-neutral-900 dark:text-neutral-100">
+                    <Cloud size={15} className="text-amber-500" />
+                    {t("Not signed in to JenderalCode Cloud AI")}
+                  </div>
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    {t(
+                      "The built-in AI chat needs JenderalCode Cloud AI. Sign in with your Google account to get free requests every 5 hours, no API key needed.",
+                    )}
+                  </p>
+                  <Button
+                    variant="primary"
+                    onClick={() => useApp.getState().setView("providers")}
+                    className="mt-3 px-3 py-1.5"
+                  >
+                    <Cloud size={13} /> {t("Sign in to JenderalCode Cloud AI")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={{ "--i": 6 } as React.CSSProperties} className="mt-10">
+            <div className="eyebrow mb-3">{t("What is JenderalCode?")}</div>
+            <ul className="space-y-3">
+              {ABOUT.map((a, i) => (
+                <li key={a.title} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2">
+                  <span className="pt-0.5 font-mono text-[12px] text-accent-600 dark:text-accent-400">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span>
+                    <span className="block font-medium text-neutral-900 dark:text-neutral-100">{t(a.title)}</span>
+                    <span className="block text-[12.5px] leading-relaxed text-neutral-500">{t(a.desc)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div
+            style={{ "--i": 7 } as React.CSSProperties}
+            className="mt-8 rounded-md border border-neutral-200 p-4 dark:border-neutral-800"
+          >
+            <div className="flex items-center gap-2 font-medium text-neutral-900 dark:text-neutral-100">
+              <SquareTerminal size={15} className="text-accent-600 dark:text-accent-400" />
+              {t("Works with other AI agents too")}
+            </div>
+            <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-500">
+              {t(
+                "Already use a command-line (CLI) AI agent? Open it in a tab next to the chat with the + button above the chat. These do not need a JenderalCode Cloud AI sign-in; they use their own accounts.",
+              )}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {AGENT_CLIS.map((name) => (
+                <span
+                  key={name}
+                  className="rounded border border-neutral-200 px-1.5 py-0.5 font-mono text-[11px] text-neutral-600 dark:border-neutral-700 dark:text-neutral-300"
+                >
+                  {name}
+                </span>
+              ))}
+              <span className="px-1 py-0.5 text-[11px] text-neutral-500">{t("and more")}</span>
+            </div>
+            <p className="mt-3 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-neutral-500">
+              <ShieldCheck size={12} className="mt-0.5 shrink-0" />
+              {t("Not installed yet? The + menu shows an install button with the official installer.")}
+            </p>
+          </div>
+
+          <div style={{ "--i": 8 } as React.CSSProperties} className="mt-10">
             <div className="eyebrow mb-3">{t("Working layout")}</div>
             <div className="grid grid-cols-2 gap-3">
               {MODES.map((m) => {

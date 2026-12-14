@@ -271,5 +271,27 @@ const strings: Record<string, string> = {
   "Keep an eye on it": "Pantau pemakaiannya",
   "The CLOUD badge at the top shows the requests left. Failed requests are not counted. Agent tabs such as Claude Code or Codex do not use this allowance.":
     "Lencana CLOUD di bagian atas menampilkan sisa request. Request yang gagal tidak dihitung. Tab agen seperti Claude Code atau Codex tidak memakai jatah ini.",
+  // Welcome: about, Cloud sign-in, other agents, language
+  "An AI helper for your projects": "Asisten AI untuk proyek Anda",
+  "Open a project folder and ask in everyday language: explain this code, fix this error, add this feature. The AI reads your files and does the work.":
+    "Buka folder proyek lalu minta dengan bahasa sehari-hari: jelaskan kode ini, perbaiki error ini, tambahkan fitur ini. AI membaca file Anda dan mengerjakannya.",
+  "You stay in control": "Anda tetap memegang kendali",
+  "Before the AI changes a file or runs a command, it asks you first. Every change can be reviewed and undone.":
+    "Sebelum AI mengubah file atau menjalankan perintah, AI meminta izin Anda dulu. Setiap perubahan bisa diperiksa dan dibatalkan.",
+  "Your code stays on this computer": "Kode Anda tetap di komputer ini",
+  "Projects are not uploaded. Only the parts the AI needs for your request are sent to the AI model.":
+    "Proyek tidak diunggah. Hanya bagian yang dibutuhkan untuk permintaan Anda yang dikirim ke model AI.",
+  "What is JenderalCode?": "Apa itu JenderalCode?",
+  "JenderalCode Cloud AI: signed in as {email} · {n} requests left": "JenderalCode Cloud AI: masuk sebagai {email} · sisa {n} request",
+  "Not signed in to JenderalCode Cloud AI": "Belum masuk ke JenderalCode Cloud AI",
+  "The built-in AI chat needs JenderalCode Cloud AI. Sign in with your Google account to get free requests every 5 hours, no API key needed.":
+    "Chat AI bawaan memerlukan JenderalCode Cloud AI. Masuk dengan akun Google untuk mendapat request gratis setiap 5 jam, tanpa API key.",
+  "Sign in to JenderalCode Cloud AI": "Masuk ke JenderalCode Cloud AI",
+  "Works with other AI agents too": "Juga bisa dipakai dengan AI agent lain",
+  "Already use a command-line (CLI) AI agent? Open it in a tab next to the chat with the + button above the chat. These do not need a JenderalCode Cloud AI sign-in; they use their own accounts.":
+    "Sudah memakai AI agent berbasis command line (CLI)? Buka di tab di samping chat lewat tombol + di atas chat. Agent ini tidak perlu masuk ke JenderalCode Cloud AI; mereka memakai akunnya sendiri.",
+  "and more": "dan lainnya",
+  "Not installed yet? The + menu shows an install button with the official installer.":
+    "Belum terpasang? Menu + menampilkan tombol install dengan installer resminya.",
 };
 export default strings;
