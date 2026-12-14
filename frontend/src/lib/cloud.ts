@@ -76,8 +76,18 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
 
 /** "87/100 per 5 h · resets 14:30 · until 11 Jan", without what does not apply. */
 export function passDetail(p: CloudPass) {
+  return [passCount(p), passTiming(p)].filter(Boolean).join(" · ");
+}
+
+/** Requests left of the total, per window when the pass has one. */
+export function passCount(p: CloudPass) {
   const count = `${passLeft(p)}/${p.requests_total}`;
-  const parts = [p.window_hours > 0 ? t("{count} per {h} h", { count, h: p.window_hours }) : count];
+  return p.window_hours > 0 ? t("{count} per {h} h", { count, h: p.window_hours }) : count;
+}
+
+/** When the window resets and until when the pass runs ("" if neither). */
+export function passTiming(p: CloudPass) {
+  const parts: string[] = [];
   if (p.window_hours > 0 && p.window_resets_at) parts.push(t("resets {time}", { time: clockTime(p.window_resets_at) }));
   if (!isFreePass(p)) parts.push(t("until {date}", { date: day(p.expires_at) }));
   return parts.join(" · ");

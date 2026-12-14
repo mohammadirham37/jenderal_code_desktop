@@ -11,9 +11,10 @@ import {
   clockTime,
   nextReset,
   openCloudSettings,
-  passDetail,
+  passCount,
   passLeft,
   passTitle,
+  passTiming,
   shownPasses,
   signInToCloud,
 } from "@/lib/cloud";
@@ -91,13 +92,11 @@ export function CloudChip() {
                   <div className="mt-2 space-y-2">
                     {active.map((p) => (
                       <div key={p.id}>
-                        <div className="mb-0.5 flex justify-between gap-2 text-[11px] text-neutral-500">
-                          <span className="truncate">
+                        <div className="mb-1 flex items-baseline justify-between gap-2 text-[11px]">
+                          <span className="min-w-0 truncate text-neutral-600 dark:text-neutral-300">
                             {passTitle(p)}
                           </span>
-                          <span className="shrink-0 font-mono tabular-nums">
-                            {passDetail(p)}
-                          </span>
+                          <span className="shrink-0 font-mono tabular-nums text-neutral-500">{passCount(p)}</span>
                         </div>
                         <div className="h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
                           <div
@@ -105,6 +104,9 @@ export function CloudChip() {
                             style={{ width: `${(100 * passLeft(p)) / p.requests_total}%` }}
                           />
                         </div>
+                        {passTiming(p) && (
+                          <div className="mt-1 font-mono text-[11px] tabular-nums text-neutral-500">{passTiming(p)}</div>
+                        )}
                       </div>
                     ))}
                   </div>
