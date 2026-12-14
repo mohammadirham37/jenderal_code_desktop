@@ -39,7 +39,10 @@ Both repositories are public: no secrets, hosts or keys in either.
   `@mhs.unsoed.ac.id`) get 400 per window (`cloud_free_daily_requests_unsoed`).
   It is listed in `passes` like any other pass; requests come from the pass
   that expires first, so the free pass is used last.
-- **One device at a time (free tier)**: when an account without a usable paid
+- **Several devices**: by default one account may be used on several devices
+  at once (up to 5 active device tokens); they share the same allowance.
+- **One device at a time (free tier, optional)**: only when the router setting
+  `cloud_single_device` is on. Then, when an account without a usable paid
   pass sends an inference request from one device token while another of its
   device tokens was active in the last 2 minutes (a request started or
   finished), the later device is signed out: its token is revoked and the
