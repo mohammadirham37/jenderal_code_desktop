@@ -820,6 +820,11 @@ export const api = {
   cloudOrder: (id: string) => invoke<CloudOrder>("cloud_order", { id }),
   cloudOrders: () => invoke<CloudOrder[]>("cloud_orders"),
   cloudUsage: () => invoke<CloudUsage>("cloud_usage"),
+  /** API keys for other AI agents (OpenCode, Claude Code, …); device tokens are never listed. */
+  cloudApiKeys: () => invoke<CloudApiKeys>("cloud_api_keys"),
+  cloudCreateApiKey: (name: string) => invoke<CloudNewApiKey>("cloud_create_api_key", { name }),
+  cloudRevealApiKey: (id: number) => invoke<string>("cloud_reveal_api_key", { id }),
+  cloudRevokeApiKey: (id: number) => invoke<void>("cloud_revoke_api_key", { id }),
   cloudOpenPayment: (id: string) => invoke<void>("cloud_open_payment", { id }),
   remoteApplySettings: () => invoke<RemoteStatus>("remote_apply_settings"),
   remoteSetActivity: (items: RemoteAgentActivity[]) => invoke<void>("remote_set_activity", { items }),
@@ -958,6 +963,28 @@ export interface CloudAccount {
   passes: CloudPass[];
   requests_left: number;
   expires_at: string | null;
+}
+
+/** An API key of the Cloud account for other AI agents (`GET /api/desktop/keys`). */
+export interface CloudApiKey {
+  id: number;
+  name: string;
+  prefix: string;
+  created_at: string;
+  has_secret: boolean;
+  last_used_at: string | null;
+  requests_30d: number;
+}
+
+export interface CloudApiKeys {
+  keys: CloudApiKey[];
+  max_keys: number;
+}
+
+/** A key just created; `plaintext` is the full key. */
+export interface CloudNewApiKey {
+  key: CloudApiKey;
+  plaintext: string;
 }
 
 /** One day of `cloud_usage` (or the month's totals, with an empty date). No cost. */

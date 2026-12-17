@@ -216,6 +216,24 @@ allowance; limited to 120 searches per user per hour (`429 rate_limited`).
 otherwise, `400 bad_request` for an empty query. The desktop falls back to
 DuckDuckGo directly when this fails.
 
+### API keys for other agents
+
+`GET /api/desktop/keys` → `{ "keys": [{ "id", "name", "prefix", "created_at", "has_secret", "last_used_at": string|null, "requests_30d" }], "max_keys": 5 }`
+lists the account's active standard API keys (never device tokens).
+`POST /api/desktop/keys` `{ "name": string }` → `201 { "key", "plaintext" }`
+(name 1-40 characters; at most 5 active keys, `409 key_limit`).
+`GET /api/desktop/keys/{id}/reveal` → `{ "plaintext" }` copies a key again.
+`DELETE /api/desktop/keys/{id}` → `204`, the key stops working at once. Another
+user's key or a device token → `404 not_found`.
+
+These keys are how other AI agents (Claude Code via `/v1/messages`, OpenCode
+and other OpenAI-compatible tools via `/v1/chat/completions`) use the account;
+they share the same pass allowance as the app. Keys are managed only from the
+app (Settings → JenderalCode Cloud AI → API keys for other AI agents): the
+router's web page no longer lets members create them (`POST /api/me/keys` is
+admin-only). Codex is not supported: it needs `/v1/responses`, which the
+router does not offer.
+
 ## 4. SumoPod (router only)
 
 Settings (super admin, secrets encrypted like provider credentials):

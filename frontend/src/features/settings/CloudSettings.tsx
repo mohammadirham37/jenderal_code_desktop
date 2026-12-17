@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ExternalLink, LogOut, QrCode, RefreshCw, X } from "lucide-react";
 import { api, type CloudAccount, type CloudOrder, type CloudPlan, type CloudUsage } from "@/lib/ipc";
 import { CloudUsagePanel } from "./CloudUsage";
+import { CloudApiKeys } from "./CloudApiKeys";
 import { useProviders } from "@/stores/providers";
 import { useCloud } from "@/stores/cloud";
 import { Button, Spinner } from "@/components/ui";
@@ -272,7 +273,10 @@ export function CloudSettings() {
         )}
       </div>
 
-      <div className="min-w-0">{usage && <CloudUsagePanel usage={usage} />}</div>
+      <div className="min-w-0 space-y-4">
+        {usage && <CloudUsagePanel usage={usage} />}
+        <CloudApiKeys models={[...new Set(account.passes.flatMap((p) => p.models))]} />
+      </div>
 
       {order && (
         <PaymentDialog

@@ -636,6 +636,98 @@ pub async fn cloud_orders(state: State<'_, AppState>) -> CmdResult<Vec<CloudOrde
     Ok(get::<OrdersResponse>(&state, "/api/desktop/orders").await?.orders)
 }
 
+/// An API key of the signed-in account for other AI agents (OpenCode, Claude
+/// Code, …): `GET /api/desktop/keys`. Device tokens are never listed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudApiKey {
+    pub id: i64,
+    pub name: String,
+    pub prefix: String,
+    pub created_at: String,
+    #[serde(default)]
+    pub has_secret: bool,
+    #[serde(default)]
+    pub last_used_at: Option<String>,
+    #[serde(default)]
+    pub requests_30d: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudApiKeys {
+    pub keys: Vec<CloudApiKey>,
+    pub max_keys: u32,
+}
+
+/// A key just created: its plaintext is returned once (and again only via
+/// `cloud_reveal_api_key`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloudNewApiKey {
+    pub key: CloudApiKey,
+    pub plaintext: String,
+}
+
+/// Key names: trimmed, control characters dropped, ≤40 characters.
+fn clean_key_name(name: &str) -> String {
+    let name: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    name.chars().take(40).collect::<String>().trim().to_string()
+}
+
+#[tauri::command]
+pub async fn cloud_api_keys(state: State<'_, AppState>) -> CmdResult<CloudApiKeys> {
+    get::<CloudApiKeys>(&state, "/api/desktop/keys").await
+}
+
+#[tauri::command]
+pub async fn cloud_create_api_key(state: State<'_, AppState>, name: String) -> CmdResult<CloudNewApiKey> {
+    let name = clean_key_name(&name);
+    if name.is_empty() {
+        return Err("bad_request: give the key a name".into());
+    }
+    let tok = token(&state).await?;
+    let resp = http()?
+        .post(format!("{CLOUD_URL}/api/desktop/keys"))
+        .bearer_auth(tok)
+        .json(&serde_json::json!({ "name": name }))
+        .send()
+        .await
+        .map_err(|e| format!("network: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(api_error(resp).await);
+    }
+    resp.json().await.map_err(|e| format!("bad response: {e}"))
+}
+
+#[tauri::command]
+pub async fn cloud_reveal_api_key(state: State<'_, AppState>, id: i64) -> CmdResult<String> {
+    if id <= 0 {
+        return Err("not_found: no such key".into());
+    }
+    #[derive(Deserialize)]
+    struct R {
+        plaintext: String,
+    }
+    Ok(get::<R>(&state, &format!("/api/desktop/keys/{id}/reveal")).await?.plaintext)
+}
+
+#[tauri::command]
+pub async fn cloud_revoke_api_key(state: State<'_, AppState>, id: i64) -> CmdResult<()> {
+    if id <= 0 {
+        return Err("not_found: no such key".into());
+    }
+    let tok = token(&state).await?;
+    let resp = http()?
+        .delete(format!("{CLOUD_URL}/api/desktop/keys/{id}"))
+        .bearer_auth(tok)
+        .send()
+        .await
+        .map_err(|e| format!("network: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(api_error(resp).await);
+    }
+    Ok(())
+}
+
 /// Opens the hosted payment page of one of the user's orders in the system
 /// browser. Takes an order id, not a URL: the URL comes from the router.
 #[tauri::command]
@@ -652,6 +744,14 @@ pub async fn cloud_open_payment(state: State<'_, AppState>, id: String) -> CmdRe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn key_names_are_cleaned() {
+        assert_eq!(clean_key_name("  OpenCode \t laptop\n"), "OpenCode laptop");
+        assert_eq!(clean_key_name("a\u{0}b"), "a b");
+        assert_eq!(clean_key_name(&"x".repeat(60)).len(), 40);
+        assert_eq!(clean_key_name(" \t "), "");
+    }
 
     /// Local programs cannot end or stall the sign-in: wrong paths and
     /// states get an error page, idle sockets are ignored, and the real
