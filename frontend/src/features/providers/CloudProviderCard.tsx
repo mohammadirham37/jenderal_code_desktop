@@ -100,11 +100,11 @@ export function CloudProviderCard() {
       <div className="flex flex-wrap items-start gap-3 border-b border-neutral-200 p-4 dark:border-neutral-800">
         <Cloud size={18} className="mt-0.5 shrink-0 text-accent-600 dark:text-accent-400" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+          <div className="flex flex-wrap items-center gap-2 text-[16px] font-semibold">
             JenderalCode Cloud AI
             <Badge tone={account ? "green" : "neutral"}>{account ? t("signed in") : t("signed out")}</Badge>
           </div>
-          <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+          <p className="mt-1 max-w-3xl text-[13.5px] leading-relaxed text-neutral-600 dark:text-neutral-300">
             {t(
               "JenderalCode's own AI service, built into the app. Your Google account is all you need: requests go through JenderalCode's server, and every account gets a free allowance that refills every 5 hours.",
             )}
@@ -117,17 +117,17 @@ export function CloudProviderCard() {
         <div className="border-b border-neutral-200 p-4 lg:border-b-0 lg:border-r dark:border-neutral-800">
           <div className="eyebrow mb-2">{t("Your account")}</div>
           {loading ? (
-            <div className="flex items-center gap-2 text-[12px] text-neutral-500">
+            <div className="flex items-center gap-2 text-[13px] text-neutral-500">
               <Spinner /> {t("Loading…")}
             </div>
           ) : account ? (
             <>
-              <div className="truncate text-[12.5px] text-neutral-600 dark:text-neutral-300">{account.user.email}</div>
+              <div className="truncate text-[13.5px] text-neutral-600 dark:text-neutral-300">{account.user.email}</div>
               <div className="mt-3 flex items-baseline gap-1.5">
-                <span className="font-mono text-[26px] font-semibold tabular-nums leading-none text-neutral-900 dark:text-neutral-50">
+                <span className="font-mono text-[28px] font-semibold tabular-nums leading-none text-neutral-900 dark:text-neutral-50">
                   {account.requests_left}
                 </span>
-                <span className="text-[12px] text-neutral-500">
+                <span className="text-[13px] text-neutral-500">
                   {perWindow > 0 ? t("of {n} requests left", { n: perWindow }) : t("requests left")}
                 </span>
               </div>
@@ -136,7 +136,7 @@ export function CloudProviderCard() {
                   <div className="h-full rounded-full bg-accent-500" style={{ width: `${pct}%` }} />
                 </div>
               )}
-              <div className="mt-2 space-y-0.5 text-[11.5px] text-neutral-500">
+              <div className="mt-2 space-y-0.5 text-[12.5px] text-neutral-500">
                 <div>{t("Every {h} hours", { h: windowHours })}{resets ? ` · ${t("refills at {time}", { time: clockTime(resets) })}` : ""}</div>
                 <div>
                   {passes.map((p) => `${passTitle(p)} ${p.requests_total}`).join(" + ") || t("Free")}
@@ -154,7 +154,7 @@ export function CloudProviderCard() {
             </>
           ) : (
             <>
-              <p className="text-[12.5px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+              <p className="text-[13.5px] leading-relaxed text-neutral-600 dark:text-neutral-300">
                 {t(
                   "Chat with JenderalCode's own model without an API key: sign in with your Google account and get free requests every 5 hours.",
                 )}
@@ -165,7 +165,7 @@ export function CloudProviderCard() {
                 </Button>
                 {signingIn && (
                   <>
-                    <span className="text-[12px] text-neutral-500">{t("Finish signing in in your browser…")}</span>
+                    <span className="text-[13px] text-neutral-500">{t("Finish signing in in your browser…")}</span>
                     <Button size="sm" onClick={() => void api.cloudCancelSignIn()}>
                       {t("Cancel")}
                     </Button>
@@ -174,23 +174,23 @@ export function CloudProviderCard() {
               </div>
             </>
           )}
-          {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
+          {error && <p className="mt-2 text-[13px] text-red-500">{error}</p>}
         </div>
 
         {/* model */}
         <div className="p-4">
           <div className="eyebrow mb-2">{t("Model")}</div>
           <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-mono text-[15px] font-semibold text-neutral-900 dark:text-neutral-50">{CLOUD_DEFAULT_MODEL}</span>
-            <span className="text-[12px] text-neutral-500">{t("picked automatically when it is the only model")}</span>
+            <span className="font-mono text-[16px] font-semibold text-neutral-900 dark:text-neutral-50">{CLOUD_DEFAULT_MODEL}</span>
+            <span className="text-[13px] text-neutral-500">{t("picked automatically when it is the only model")}</span>
           </div>
           <div className="mt-3 grid gap-x-5 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
             {STRENGTHS.map(({ icon: Icon, title, text }) => (
               <div key={title} className="flex gap-2.5">
                 <Icon size={14} className="mt-0.5 shrink-0 text-accent-600 dark:text-accent-400" />
                 <div>
-                  <div className="text-[12.5px] font-medium">{t(title)}</div>
-                  <div className="text-[12px] leading-relaxed text-neutral-500">{t(text)}</div>
+                  <div className="text-[13.5px] font-medium">{t(title)}</div>
+                  <div className="text-[13px] leading-relaxed text-neutral-500">{t(text)}</div>
                 </div>
               </div>
             ))}
@@ -199,7 +199,7 @@ export function CloudProviderCard() {
       </div>
 
       {/* allowance */}
-      <div className="grid gap-3 border-t border-neutral-200 p-4 text-[12px] leading-relaxed text-neutral-600 sm:grid-cols-3 dark:border-neutral-800 dark:text-neutral-300">
+      <div className="grid gap-3 border-t border-neutral-200 p-4 text-[13px] leading-relaxed text-neutral-600 sm:grid-cols-3 dark:border-neutral-800 dark:text-neutral-300">
         <div className="flex gap-2.5">
           <RefreshCw size={14} className="mt-0.5 shrink-0 text-accent-600 dark:text-accent-400" />
           <div>

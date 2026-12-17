@@ -14,7 +14,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: "sm" | "md" }) {
   const base =
     "inline-flex items-center justify-center gap-1.5 rounded-[5px] font-medium tracking-[0.01em] transition-[background-color,color,border-color,transform] duration-150 active:translate-y-px disabled:opacity-45 disabled:pointer-events-none";
-  const sizes = size === "sm" ? "text-[12px] px-2 py-1" : "text-xs px-3 py-1.5";
+  const sizes = size === "sm" ? "text-[13px] px-2 py-1" : "text-xs px-3 py-1.5";
   const variants: Record<ButtonVariant, string> = {
     // Teal with ink-dark text: reads as a lit indicator, not a glossy CTA.
     primary:
@@ -74,7 +74,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-px font-mono text-[10.5px] font-medium uppercase tracking-wider ${tones[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-px font-mono text-[11.5px] font-medium uppercase tracking-wider ${tones[tone]}`}
     >
       {children}
     </span>
@@ -101,7 +101,7 @@ export function Modal({
         className={`ticks max-h-[85vh] w-full animate-rise ${wide ? "max-w-3xl" : "max-w-lg"} flex flex-col overflow-hidden rounded-md border border-neutral-300 bg-white shadow-[0_24px_60px_-20px_rgba(0,0,0,0.6)] dark:border-neutral-700 dark:bg-neutral-900`}
       >
         <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 px-4 py-3">
-          <h2 className="font-display text-[16px] font-semibold">{title}</h2>
+          <h2 className="font-display text-[17px] font-semibold">{title}</h2>
           <IconButton onClick={onClose} aria-label={t("Close")}>
             <X size={14} />
           </IconButton>
@@ -127,7 +127,7 @@ export function Field({
         {label}
       </span>
       {children}
-      {hint && <span className="mt-1 block text-[12px] text-neutral-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-[13px] text-neutral-500">{hint}</span>}
     </label>
   );
 }
@@ -153,7 +153,7 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <div className="font-display text-[16px] font-semibold text-neutral-700 dark:text-neutral-200">{title}</div>
+      <div className="font-display text-[17px] font-semibold text-neutral-700 dark:text-neutral-200">{title}</div>
       {hint && <div className="max-w-sm text-xs text-neutral-500">{hint}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>

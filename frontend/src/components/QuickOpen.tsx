@@ -141,7 +141,7 @@ export function QuickOpen() {
               >
                 <FileText size={13} className="shrink-0 opacity-60" />
                 <span className="shrink-0 truncate">{name}</span>
-                {dir && <span className="min-w-0 truncate font-mono text-[11px] text-neutral-500">{dir}</span>}
+                {dir && <span className="min-w-0 truncate font-mono text-[12px] text-neutral-500">{dir}</span>}
               </button>
             );
           })}

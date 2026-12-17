@@ -216,9 +216,9 @@ export function CloudApiKeys({ models }: { models: string[] }) {
     <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <div className="eyebrow">{t("API keys for other AI agents")}</div>
-        {list && <span className="font-mono text-[11px] text-neutral-500">{keys.length} / {max}</span>}
+        {list && <span className="font-mono text-[12px] text-neutral-500">{keys.length} / {max}</span>}
       </div>
-      <p className="mb-3 text-[12px] text-neutral-500">
+      <p className="mb-3 text-[13px] text-neutral-500">
         {t("Use JenderalCode Cloud AI in Claude Code, OpenCode, Kilo Code and other agents. Every key uses this account's requests, so the allowance is shared. Keep keys secret like a password.")}
       </p>
 
@@ -242,16 +242,16 @@ export function CloudApiKeys({ models }: { models: string[] }) {
         </Button>
       </form>
       {list && keys.length >= max && (
-        <p className="mt-1.5 text-[11px] text-neutral-500">{t("You have the maximum of {n} keys. Delete one you no longer use to create another.", { n: max })}</p>
+        <p className="mt-1.5 text-[12px] text-neutral-500">{t("You have the maximum of {n} keys. Delete one you no longer use to create another.", { n: max })}</p>
       )}
 
       {fresh && (
         <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800/70 dark:bg-amber-950/30">
-          <div className="mb-1.5 text-[12px] font-medium text-amber-800 dark:text-amber-300">
+          <div className="mb-1.5 text-[13px] font-medium text-amber-800 dark:text-amber-300">
             {t("Your new key. Copy it now and paste it into your agent's settings.")}
           </div>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 select-all break-all rounded bg-white px-2 py-1.5 font-mono text-[12px] dark:bg-neutral-950">{fresh.text}</code>
+            <code className="min-w-0 flex-1 select-all break-all rounded bg-white px-2 py-1.5 font-mono text-[13px] dark:bg-neutral-950">{fresh.text}</code>
             <Button size="sm" onClick={() => void copy("fresh", fresh.text)}>
               {copied === "fresh" ? <Check size={12} /> : <Copy size={12} />} {t("Copy")}
             </Button>
@@ -263,19 +263,19 @@ export function CloudApiKeys({ models }: { models: string[] }) {
       )}
 
       {!list && !error && (
-        <div className="mt-3 flex items-center gap-2 text-[12px] text-neutral-500">
+        <div className="mt-3 flex items-center gap-2 text-[13px] text-neutral-500">
           <Spinner /> {t("Loading…")}
         </div>
       )}
 
       {keys.length > 0 && (
-        <div className="mt-3 divide-y divide-neutral-200 rounded-md border border-neutral-200 text-[12px] dark:divide-neutral-800 dark:border-neutral-800">
+        <div className="mt-3 divide-y divide-neutral-200 rounded-md border border-neutral-200 text-[13px] dark:divide-neutral-800 dark:border-neutral-800">
           {keys.map((k) => (
             <div key={k.id} className="flex items-center gap-3 px-3 py-2">
               <KeyRound size={13} className="shrink-0 text-neutral-400" />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{k.name}</div>
-                <div className="truncate font-mono text-[11px] text-neutral-500">
+                <div className="truncate font-mono text-[12px] text-neutral-500">
                   {k.prefix}… · {t("created {date}", { date: day(k.created_at) })} ·{" "}
                   {k.last_used_at
                     ? t("last used {date} · {n} requests in 30 days", { date: day(k.last_used_at), n: k.requests_30d })
@@ -300,9 +300,9 @@ export function CloudApiKeys({ models }: { models: string[] }) {
           ))}
         </div>
       )}
-      {list && keys.length === 0 && <p className="mt-3 text-[12px] text-neutral-500">{t("No API keys yet.")}</p>}
+      {list && keys.length === 0 && <p className="mt-3 text-[13px] text-neutral-500">{t("No API keys yet.")}</p>}
 
-      {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-[13px] text-red-500">{error}</p>}
 
       <div className="mt-4">
         <div className="eyebrow mb-2">{t("Set up an agent")}</div>
@@ -311,7 +311,7 @@ export function CloudApiKeys({ models }: { models: string[] }) {
             <button
               key={a.id}
               onClick={() => setAgentId(a.id)}
-              className={`rounded-[5px] border px-2.5 py-1 text-[12px] transition-colors ${
+              className={`rounded-[5px] border px-2.5 py-1 text-[13px] transition-colors ${
                 a.id === agent.id
                   ? "border-accent-500 bg-accent-50 text-accent-800 dark:bg-accent-950/40 dark:text-accent-200"
                   : "border-neutral-200 text-neutral-600 hover:border-neutral-400 dark:border-neutral-800 dark:text-neutral-400"
@@ -322,7 +322,7 @@ export function CloudApiKeys({ models }: { models: string[] }) {
           ))}
         </div>
         {agent.code && (
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-[13px]">
             {keys.length > 1 && (
               <select
                 className={`${inputClass} w-auto`}
@@ -348,21 +348,21 @@ export function CloudApiKeys({ models }: { models: string[] }) {
             )}
           </div>
         )}
-        <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-[12px] text-neutral-600 dark:text-neutral-400">
+        <ol className="mb-2 list-decimal space-y-0.5 pl-5 text-[13px] text-neutral-600 dark:text-neutral-400">
           {agent.steps.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
         {shownText && (
           <div className="relative">
-            <pre className="overflow-x-auto rounded-md bg-neutral-100 p-3 pr-20 font-mono text-[11.5px] leading-relaxed dark:bg-neutral-900">{shownText}</pre>
+            <pre className="overflow-x-auto rounded-md bg-neutral-100 p-3 pr-20 font-mono text-[12.5px] leading-relaxed dark:bg-neutral-900">{shownText}</pre>
             <Button size="sm" className="absolute right-2 top-2" onClick={() => void copySnippet()}>
               {copied === "snippet" ? <Check size={12} /> : <Copy size={12} />} {shownKey ? t("Copy with key") : t("Copy")}
             </Button>
           </div>
         )}
         {shownText && !shownKey && (
-          <p className="mt-1.5 text-[11px] text-neutral-500">{t("Create a key first; \"Copy with key\" then fills it in for you.")}</p>
+          <p className="mt-1.5 text-[12px] text-neutral-500">{t("Create a key first; \"Copy with key\" then fills it in for you.")}</p>
         )}
       </div>
     </div>

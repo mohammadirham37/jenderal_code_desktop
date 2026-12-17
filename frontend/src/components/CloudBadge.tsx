@@ -20,7 +20,7 @@ export function CloudBadge() {
 
   if (!loaded) return null;
   const base =
-    "flex items-center gap-1.5 rounded-[5px] border px-2 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors";
+    "flex items-center gap-1.5 rounded-[5px] border px-2 py-1 font-mono text-[12px] uppercase tracking-wider transition-colors";
   if (!account) {
     return (
       <button

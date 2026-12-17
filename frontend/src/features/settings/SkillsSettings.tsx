@@ -76,13 +76,13 @@ export function SkillsSettings() {
           </Button>
         </div>
         {message && (
-          <div className={`mt-2 whitespace-pre-wrap text-[12px] ${message.error ? "text-red-500" : "text-accent-600 dark:text-accent-400"}`}>
+          <div className={`mt-2 whitespace-pre-wrap text-[13px] ${message.error ? "text-red-500" : "text-accent-600 dark:text-accent-400"}`}>
             {message.text}
           </div>
         )}
         {results && (
           <div className="mt-2 max-h-72 overflow-y-auto rounded-[5px] border border-neutral-200 dark:border-neutral-800">
-            {results.length === 0 && <div className="px-3 py-3 text-[12px] text-neutral-500">{t("No skills found.")}</div>}
+            {results.length === 0 && <div className="px-3 py-3 text-[13px] text-neutral-500">{t("No skills found.")}</div>}
             {results.map((r) => {
               const key = `${r.source}@${r.skill}`;
               const has = installed.has(r.skill);
@@ -90,7 +90,7 @@ export function SkillsSettings() {
                 <div key={key} className="flex items-center gap-2 border-b border-neutral-200 px-3 py-2 last:border-0 dark:border-neutral-800">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-medium">{r.skill}</div>
-                    <div className="truncate font-mono text-[11px] text-neutral-500">
+                    <div className="truncate font-mono text-[12px] text-neutral-500">
                       {r.source} · {t("{n} installs", { n: formatTokens(r.installs) })}
                     </div>
                   </div>
@@ -110,7 +110,7 @@ export function SkillsSettings() {
             })}
           </div>
         )}
-        <p className="mt-1.5 text-[11.5px] text-neutral-500">
+        <p className="mt-1.5 text-[12.5px] text-neutral-500">
           {t("Installs with")} <code className="font-mono">npx skills add … -g -a universal</code>{" "}
           {t("into ~/.agents/skills. Skills from ~/.claude, ~/.codex, ~/.config/opencode and the project's .agents/.claude skills folders are picked up too.")}
         </p>
@@ -128,9 +128,9 @@ export function SkillsSettings() {
               <div className="min-w-0 flex-1" title={s.path}>
                 <div className="flex items-baseline gap-1.5">
                   <span className={`text-xs font-medium ${s.enabled ? "" : "text-neutral-500"}`}>{s.name}</span>
-                  {s.project && <span className="font-mono text-[11px] text-accent-600 dark:text-accent-400">{t("project")}</span>}
+                  {s.project && <span className="font-mono text-[12px] text-accent-600 dark:text-accent-400">{t("project")}</span>}
                 </div>
-                <div className="line-clamp-2 text-[12px] text-neutral-500">{s.description}</div>
+                <div className="line-clamp-2 text-[13px] text-neutral-500">{s.description}</div>
               </div>
               {s.removable && (
                 <IconButton

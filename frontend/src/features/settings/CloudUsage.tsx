@@ -25,7 +25,7 @@ export function CloudUsagePanel({ usage }: { usage: CloudUsage }) {
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <div className="eyebrow">{t("Usage · {month}", { month })}</div>
         <button
-          className="text-[11px] text-neutral-500 underline-offset-2 hover:text-neutral-700 hover:underline dark:hover:text-neutral-300"
+          className="text-[12px] text-neutral-500 underline-offset-2 hover:text-neutral-700 hover:underline dark:hover:text-neutral-300"
           onClick={() => setTable((v) => !v)}
         >
           {table ? t("Show chart") : t("Show table")}
@@ -40,10 +40,10 @@ export function CloudUsagePanel({ usage }: { usage: CloudUsage }) {
       </div>
 
       {totals.requests === 0 ? (
-        <p className="mt-4 text-[12px] text-neutral-500">{t("No requests yet this month.")}</p>
+        <p className="mt-4 text-[13px] text-neutral-500">{t("No requests yet this month.")}</p>
       ) : table ? (
         <div className="mt-4 max-h-64 overflow-auto rounded border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full text-[12px]">
+          <table className="w-full text-[13px]">
             <thead className="sticky top-0 bg-neutral-50 text-left text-neutral-500 dark:bg-neutral-900">
               <tr>
                 <th className="px-2 py-1 font-medium">{t("Day")}</th>
@@ -69,7 +69,7 @@ export function CloudUsagePanel({ usage }: { usage: CloudUsage }) {
       ) : (
         <div className="mt-4">
           {/* Detail line doubles as the tooltip: fixed height, no layout shift. */}
-          <div className="mb-1.5 h-4 text-[11px] text-neutral-500">
+          <div className="mb-1.5 h-4 text-[12px] text-neutral-500">
             {shown ? (
               <>
                 <span className="text-neutral-700 dark:text-neutral-300">
@@ -109,7 +109,7 @@ export function CloudUsagePanel({ usage }: { usage: CloudUsage }) {
               })}
             </div>
           </div>
-          <div className="mt-1 flex justify-between font-mono text-[10px] text-neutral-500">
+          <div className="mt-1 flex justify-between font-mono text-[11px] text-neutral-500">
             <span>{dayLabel(usage.from, { day: "numeric", month: "short" })}</span>
             <span>{dayLabel(usage.to, { day: "numeric", month: "short" })} {t("(today)")}</span>
           </div>
@@ -121,7 +121,7 @@ export function CloudUsagePanel({ usage }: { usage: CloudUsage }) {
           <div className="eyebrow mb-1.5">{t("By model")}</div>
           <div className="space-y-1">
             {models.map((m) => (
-              <div key={m.model} className="flex items-center gap-3 text-[12px]">
+              <div key={m.model} className="flex items-center gap-3 text-[13px]">
                 <span className="min-w-0 flex-1 truncate font-mono">{m.model || "—"}</span>
                 <span className="font-mono tabular-nums text-neutral-500">
                   {t("{n} tokens", { n: compact(m.tokens_in + m.tokens_out) })}
@@ -132,7 +132,7 @@ export function CloudUsagePanel({ usage }: { usage: CloudUsage }) {
           </div>
         </div>
       )}
-      <p className="mt-3 text-[11px] text-neutral-500">{t("Days follow WIB (UTC+7).")}</p>
+      <p className="mt-3 text-[12px] text-neutral-500">{t("Days follow WIB (UTC+7).")}</p>
     </div>
   );
 }
@@ -141,7 +141,7 @@ function Stat({ label, value, title }: { label: string; value: string; title?: s
   return (
     <div title={title}>
       <div className="eyebrow mb-1">{label}</div>
-      <div className="font-mono text-[16px] font-semibold tabular-nums">{value}</div>
+      <div className="font-mono text-[17px] font-semibold tabular-nums">{value}</div>
     </div>
   );
 }

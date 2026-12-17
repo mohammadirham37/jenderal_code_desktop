@@ -115,7 +115,7 @@ export const InlineDiff = memo(
         <div className={all ? "max-h-[480px] overflow-y-auto" : ""}>
           {sections.map((s, si) => (
             <div key={si}>
-              <div className="flex items-center gap-2 bg-neutral-50 px-2.5 py-1 font-mono text-[11px] dark:bg-neutral-925">
+              <div className="flex items-center gap-2 bg-neutral-50 px-2.5 py-1 font-mono text-[12px] dark:bg-neutral-925">
                 <span className="min-w-0 truncate text-neutral-700 dark:text-neutral-300">{s.file.path || t("(file)")}</span>
                 {s.file.binary && <span className="text-neutral-500">{t("binary")}</span>}
                 <span className="shrink-0 text-emerald-700 dark:text-emerald-400">+{s.file.additions}</span>
@@ -131,7 +131,7 @@ export const InlineDiff = memo(
                 )}
               </div>
               {s.rows.length > 0 && (
-                <div className="overflow-x-auto font-mono text-[11.5px] leading-[1.5]">
+                <div className="overflow-x-auto font-mono text-[12.5px] leading-[1.5]">
                   <div className="w-max min-w-full">
                     {s.rows.map((r, i) =>
                       r.t === "sep" ? (
@@ -159,7 +159,7 @@ export const InlineDiff = memo(
         {hidden && (
           <button
             onClick={() => setAll(!all)}
-            className="flex w-full items-center gap-1 border-t border-neutral-200 px-2.5 py-1 text-left text-[11px] text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:border-neutral-800 dark:hover:bg-neutral-800/50 dark:hover:text-neutral-200"
+            className="flex w-full items-center gap-1 border-t border-neutral-200 px-2.5 py-1 text-left text-[12px] text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:border-neutral-800 dark:hover:bg-neutral-800/50 dark:hover:text-neutral-200"
           >
             <ChevronDown size={11} className={all ? "rotate-180" : ""} />
             {all ? t("Show less") : t("Show all ({n} lines)", { n: lineCount })}

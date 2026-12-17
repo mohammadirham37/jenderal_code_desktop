@@ -136,18 +136,18 @@ export function RemoteSettings() {
 
       <div className="flex items-center gap-3">
         <Toggle checked={settings.remote_enabled} onChange={(v) => void setEnabled(v)} label={t("Allow remote control")} />
-        <span className="ml-auto flex items-center gap-1.5 font-mono text-[11.5px] text-neutral-500">
+        <span className="ml-auto flex items-center gap-1.5 font-mono text-[12.5px] text-neutral-500">
           <span className={`h-1.5 w-1.5 rounded-full ${dotClass(state)}`} />
           {t(STATE_LABEL[state])}
         </span>
       </div>
       {status?.error && (
-        <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[12px] text-red-500">
+        <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[13px] text-red-500">
           {status.error}
         </div>
       )}
 
-      <div className="flex items-center gap-2 text-[12px] text-neutral-500">
+      <div className="flex items-center gap-2 text-[13px] text-neutral-500">
         <span className="eyebrow">{t("Relay")}</span>
         <span className="font-mono text-neutral-700 dark:text-neutral-300">{status?.relay_url ?? "…"}</span>
       </div>
@@ -158,7 +158,7 @@ export function RemoteSettings() {
           onChange={(v) => void setAllowFull(v)}
           label={t("Allow Full access & terminal from phone")}
         />
-        <p className="mt-1 text-[12px] text-neutral-500">
+        <p className="mt-1 text-[13px] text-neutral-500">
           {t(
             "Off: phones can chat, answer approvals and view files, diffs and git, but cannot use Full access, open terminals, edit files or run git writes. On: all of that from the phone.",
           )}
@@ -169,14 +169,14 @@ export function RemoteSettings() {
         <Button size="sm" variant="primary" disabled={!canPair || busy} onClick={() => void startPairing()}>
           {busy && !pairing ? <Spinner className="h-3 w-3" /> : <QrCode size={12} />} {t("Pair a phone")}
         </Button>
-        {!settings.remote_enabled && <span className="text-[12px] text-neutral-500">{t("Turn remote control on to pair.")}</span>}
+        {!settings.remote_enabled && <span className="text-[13px] text-neutral-500">{t("Turn remote control on to pair.")}</span>}
         {settings.remote_enabled && state === "signed_out" && (
           <Button size="sm" onClick={openCloudSettings}>
             {t("Sign in to JenderalCode Cloud AI")}
           </Button>
         )}
       </div>
-      <p className="text-[12px] text-neutral-500">
+      <p className="text-[13px] text-neutral-500">
         {t("The phone must be signed in with the same Google account as JenderalCode Cloud AI on this desktop.")}
       </p>
 
@@ -190,11 +190,11 @@ export function RemoteSettings() {
                   <span className="truncate font-medium">{d.name || t("Phone")}</span>
                   <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${d.online ? "bg-accent-500" : "bg-neutral-400"}`} />
                 </div>
-                <div className="truncate font-mono text-[11px] text-neutral-500">
+                <div className="truncate font-mono text-[12px] text-neutral-500">
                   {d.user_email} · {d.online ? t("online") : t("last seen {when}", { when: formatWhen(d.last_seen) })}
                 </div>
                 {!d.account_matches && state !== "signed_out" && (
-                  <div className="text-[11px] text-amber-600 dark:text-amber-500">
+                  <div className="text-[12px] text-amber-600 dark:text-amber-500">
                     {t("Another Google account than JenderalCode Cloud AI: ignored")}
                   </div>
                 )}
@@ -208,11 +208,11 @@ export function RemoteSettings() {
       )}
 
       {error && (
-        <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[12px] text-red-500">{error}</div>
+        <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[13px] text-red-500">{error}</div>
       )}
 
       {(devices.length > 0 || state === "stopped") && (
-        <button className="text-[12px] text-neutral-500 underline-offset-2 hover:underline" onClick={() => void forget()}>
+        <button className="text-[13px] text-neutral-500 underline-offset-2 hover:underline" onClick={() => void forget()}>
           {t("Unregister this desktop from the relay")}
         </button>
       )}
@@ -262,11 +262,11 @@ function MobileAppCard() {
       <div className="min-w-0 flex-1">
         <div className="eyebrow mb-1">{t("Phone app")}</div>
         <div className="font-medium">{t("JenderalCode Mobile for Android")}</div>
-        <p className="mt-1 text-[12px] text-neutral-500">
+        <p className="mt-1 text-[13px] text-neutral-500">
           {t("Scan the code with your phone's camera to download the app, install it, then pair it here with")}
           &nbsp;<span className="font-medium">{t("Pair a phone")}</span>. {t("The app updates itself from then on.")}
         </p>
-        <div className="mt-1.5 truncate font-mono text-[11.5px] text-neutral-500" title={dl.apk_url}>
+        <div className="mt-1.5 truncate font-mono text-[12.5px] text-neutral-500" title={dl.apk_url}>
           {dl.apk_url}
         </div>
         <div className="mt-2">
@@ -326,7 +326,7 @@ function PairingDialog({
             <p className="mt-3 text-center text-xs text-neutral-600 dark:text-neutral-400">
               {t("Scan with the JenderalCode app.")} {left > 0 ? t("Expires in {n}s.", { n: left }) : t("Expired.")}
             </p>
-            <p className="mt-1 text-center text-[12px] text-neutral-500">
+            <p className="mt-1 text-center text-[13px] text-neutral-500">
               {t("No app yet?")}{" "}
               <button
                 className="inline-flex items-center gap-0.5 text-accent-600 underline-offset-2 hover:underline dark:text-accent-300"
@@ -338,7 +338,7 @@ function PairingDialog({
             {showDownload && dl && (
               <div className="mt-3 flex flex-col items-center gap-1 border-t border-neutral-200 pt-3 dark:border-neutral-800">
                 <DownloadQr dl={dl} size="sm" />
-                <span className="text-[11.5px] text-neutral-500">{t("Download JenderalCode Mobile, then scan the pairing code above.")}</span>
+                <span className="text-[12.5px] text-neutral-500">{t("Download JenderalCode Mobile, then scan the pairing code above.")}</span>
               </div>
             )}
             {left === 0 && (
@@ -357,7 +357,7 @@ function PairingDialog({
               ({mine.user_email}) {t("wants to control this desktop. Check that the phone shows the same code:")}
             </p>
             <div className="my-4 text-center font-mono text-3xl tracking-[0.2em] text-accent-600 dark:text-accent-300">{sas}</div>
-            <p className="mb-4 text-[12px] text-neutral-500">
+            <p className="mb-4 text-[13px] text-neutral-500">
               {t(
                 "Only allow it if the codes match. The phone can then send messages and answer approvals in your projects. Sessions with full access stay desktop-only.",
               )}

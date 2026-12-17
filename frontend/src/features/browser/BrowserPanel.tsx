@@ -175,7 +175,7 @@ export function BrowserPanel({ id, workspaceId }: { id: string; workspaceId: str
             onFocus={(e) => e.target.select()}
             placeholder={t("{example} or https://…", { example: "localhost:3000" })}
             spellCheck={false}
-            className="w-full rounded-md border border-neutral-200 bg-neutral-50 py-1 pl-6 pr-2 font-mono text-[12px] focus:border-accent-500/60 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-neutral-800 dark:bg-neutral-925"
+            className="w-full rounded-md border border-neutral-200 bg-neutral-50 py-1 pl-6 pr-2 font-mono text-[13px] focus:border-accent-500/60 focus:outline-none focus:ring-2 focus:ring-accent-500/20 dark:border-neutral-800 dark:bg-neutral-925"
           />
         </div>
         <IconButton
@@ -187,7 +187,7 @@ export function BrowserPanel({ id, workspaceId }: { id: string; workspaceId: str
           <Copy size={12} />
         </IconButton>
       </form>
-      {error && <div className="shrink-0 bg-red-500/10 px-3 py-1 text-[12px] text-red-400">{error}</div>}
+      {error && <div className="shrink-0 bg-red-500/10 px-3 py-1 text-[13px] text-red-400">{error}</div>}
       <div ref={hostRef} className="relative min-h-0 flex-1">
         {!current && (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
@@ -201,7 +201,7 @@ export function BrowserPanel({ id, workspaceId }: { id: string; workspaceId: str
                 <button
                   key={q}
                   onClick={() => void open(q)}
-                  className="rounded-md border border-neutral-200 px-2 py-1 font-mono text-[12px] text-neutral-600 hover:border-accent-400/60 hover:text-accent-500 dark:border-neutral-800 dark:text-neutral-300"
+                  className="rounded-md border border-neutral-200 px-2 py-1 font-mono text-[13px] text-neutral-600 hover:border-accent-400/60 hover:text-accent-500 dark:border-neutral-800 dark:text-neutral-300"
                 >
                   {q}
                 </button>

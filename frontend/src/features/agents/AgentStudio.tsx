@@ -123,10 +123,10 @@ export function AgentStudio() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 px-4 dark:border-neutral-800">
-        <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2.5 font-display text-[21px] font-semibold tracking-tight">
           <Bot size={16} className="text-accent-500" /> Agent Studio
         </h1>
-        <span className="font-mono text-[11px] text-neutral-500">
+        <span className="font-mono text-[12px] text-neutral-500">
           {tn(profiles.length, "{n} profile", "{n} profiles")} · {tn(Math.max(0, catalog.length - 1), "{n} tool", "{n} tools")}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -205,7 +205,7 @@ function StudioGuide({ open, onToggle }: { open: boolean; onToggle: () => void }
     <div className="mb-4 rounded-md border border-neutral-200 dark:border-neutral-800">
       <button
         onClick={onToggle}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-medium hover:bg-neutral-50 dark:hover:bg-neutral-900"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] font-medium hover:bg-neutral-50 dark:hover:bg-neutral-900"
         aria-expanded={open}
       >
         <Info size={13} className="text-accent-600 dark:text-accent-400" />
@@ -213,7 +213,7 @@ function StudioGuide({ open, onToggle }: { open: boolean; onToggle: () => void }
         <ChevronDown size={12} className={`ml-auto text-neutral-500 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="grid gap-4 border-t border-neutral-200 px-4 py-3 text-[12.5px] leading-relaxed text-neutral-600 md:grid-cols-3 dark:border-neutral-800 dark:text-neutral-300">
+        <div className="grid gap-4 border-t border-neutral-200 px-4 py-3 text-[13.5px] leading-relaxed text-neutral-600 md:grid-cols-3 dark:border-neutral-800 dark:text-neutral-300">
           <div>
             <div className="eyebrow mb-1">{t("What a profile is")}</div>
             <p>
@@ -310,16 +310,16 @@ function ProfileCard({
         )}
       </div>
       {p.built_in && BUILTIN_PURPOSE[p.id] && (
-        <p className="mb-1.5 text-[12.5px] leading-relaxed text-neutral-800 dark:text-neutral-200">{t(BUILTIN_PURPOSE[p.id])}</p>
+        <p className="mb-1.5 text-[13.5px] leading-relaxed text-neutral-800 dark:text-neutral-200">{t(BUILTIN_PURPOSE[p.id])}</p>
       )}
       <p
-        className={`mb-3 text-[12px] leading-relaxed text-neutral-500 ${p.built_in && BUILTIN_PURPOSE[p.id] ? "line-clamp-2" : "line-clamp-3"}`}
+        className={`mb-3 text-[13px] leading-relaxed text-neutral-500 ${p.built_in && BUILTIN_PURPOSE[p.id] ? "line-clamp-2" : "line-clamp-3"}`}
         title={p.system_prompt}
       >
         {p.system_prompt || <span className="italic">{t("No system prompt")}</span>}
       </p>
 
-      <div className="mb-3 space-y-1.5 text-[11px] text-neutral-500">
+      <div className="mb-3 space-y-1.5 text-[12px] text-neutral-500">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className={`flex items-center gap-1 ${p.policy_mode === "yolo" ? "text-amber-500" : ""}`}>
             {p.policy_mode === "yolo" ? <Zap size={10} /> : <ShieldCheck size={10} />} {p.policy_mode}
@@ -336,7 +336,7 @@ function ProfileCard({
             {groups.map(([g, n]) => (
               <span
                 key={g}
-                className="rounded-[3px] border border-neutral-200 px-1.5 py-px font-mono text-[10px] dark:border-neutral-800"
+                className="rounded-[3px] border border-neutral-200 px-1.5 py-px font-mono text-[11px] dark:border-neutral-800"
               >
                 {t(g)} {n}
               </span>
@@ -482,8 +482,8 @@ function ProfileEditor({
 
       <div className="mb-3">
         <div className="mb-1.5 flex items-center gap-2">
-          <span className="text-[12px] font-medium">{t("Tools")}</span>
-          <span className="font-mono text-[11px] text-neutral-500">
+          <span className="text-[13px] font-medium">{t("Tools")}</span>
+          <span className="font-mono text-[12px] text-neutral-500">
             {all ? t("all") : `${selected.size}/${toolNames.length}`}
           </span>
           <div className="ml-auto flex gap-1">
@@ -500,7 +500,7 @@ function ProfileEditor({
           </div>
         </div>
         {readOnlyMode && (
-          <p className="mb-2 text-[11px] text-sky-500">
+          <p className="mb-2 text-[12px] text-sky-500">
             {t("{mode} mode blocks write tools and commands even if they are ticked here.", { mode: t(MODE_INFO[editing.mode].label) })}
           </p>
         )}
@@ -546,11 +546,11 @@ function ProfileEditor({
                           onChange={() => toggle(tool.name)}
                         />
                         <span className="min-w-0">
-                          <span className="flex items-center gap-1.5 font-mono text-[11.5px]">
+                          <span className="flex items-center gap-1.5 font-mono text-[12.5px]">
                             {tool.name}
-                            {tool.read_only && <span className="text-[10px] text-neutral-500">{t("read-only")}</span>}
+                            {tool.read_only && <span className="text-[11px] text-neutral-500">{t("read-only")}</span>}
                           </span>
-                          <span className="block text-[11px] leading-snug text-neutral-500">{tool.name === MCP_TOOL.name ? t(tool.description) : tool.description}</span>
+                          <span className="block text-[12px] leading-snug text-neutral-500">{tool.name === MCP_TOOL.name ? t(tool.description) : tool.description}</span>
                         </span>
                       </label>
                     );
@@ -562,7 +562,7 @@ function ProfileEditor({
         </div>
       </div>
 
-      {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
+      {error && <div className="mb-2 text-[13px] text-red-500">{error}</div>}
       <div className="mt-2 flex justify-end gap-2">
         <Button onClick={onCancel}>{t("Cancel")}</Button>
         <Button variant="primary" onClick={onSave}>

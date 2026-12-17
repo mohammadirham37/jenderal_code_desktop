@@ -103,7 +103,7 @@ export function CloudSettings() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-[12px] text-neutral-500">
+      <div className="flex items-center gap-2 text-[13px] text-neutral-500">
         <Spinner /> {t("Loading…")}
       </div>
     );
@@ -112,7 +112,7 @@ export function CloudSettings() {
   if (!account) {
     return (
       <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-        <p className="mb-3 text-[13px] text-neutral-600 dark:text-neutral-400">
+        <p className="mb-3 text-[14px] text-neutral-600 dark:text-neutral-400">
           {t("Use JenderalCode's own model without your own API key: sign in with your Google account, get free requests every 5 hours, buy a plan with QRIS when you need more, and pick")}{" "}
           <span className="font-mono">JenderalCode Cloud AI</span> {t("in the model menu.")}
         </p>
@@ -122,14 +122,14 @@ export function CloudSettings() {
           </Button>
           {signingIn && (
             <>
-              <span className="text-[12px] text-neutral-500">{t("Finish signing in in your browser…")}</span>
+              <span className="text-[13px] text-neutral-500">{t("Finish signing in in your browser…")}</span>
               <Button size="sm" onClick={() => void api.cloudCancelSignIn()}>
                 {t("Cancel")}
               </Button>
             </>
           )}
         </div>
-        {error && <p className="mt-2 text-[12px] text-red-500">{error}</p>}
+        {error && <p className="mt-2 text-[13px] text-red-500">{error}</p>}
       </div>
     );
   }
@@ -151,7 +151,7 @@ export function CloudSettings() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="eyebrow mb-1">{t("Signed in")}</div>
-              <div className="truncate text-[13px] font-medium">{account.user.email}</div>
+              <div className="truncate text-[14px] font-medium">{account.user.email}</div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <Button size="sm" title={t("Refresh")} onClick={() => void refresh()}>
@@ -165,18 +165,18 @@ export function CloudSettings() {
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div>
               <div className="eyebrow mb-1">{t("Requests left")}</div>
-              <div className="font-mono text-[22px] font-semibold tabular-nums">{account.requests_left}</div>
+              <div className="font-mono text-[24px] font-semibold tabular-nums">{account.requests_left}</div>
             </div>
             <div>
               <div className="eyebrow mb-1">{paid.length ? t("Plan valid until") : t("Plan|cloud")}</div>
-              <div className="text-[13px]">
+              <div className="text-[14px]">
                 {paid.length
                   ? when(account.expires_at)
                   : free
                     ? t("Free · {n} requests every {hours} hours", { n: free.requests_total, hours: free.window_hours })
                     : t("No active plan")}
                 {account.requests_left === 0 && reset && (
-                  <div className="text-[12px] text-neutral-500">{t("Requests come back at {time}", { time: clockTime(reset) })}</div>
+                  <div className="text-[13px] text-neutral-500">{t("Requests come back at {time}", { time: clockTime(reset) })}</div>
                 )}
               </div>
             </div>
@@ -184,7 +184,7 @@ export function CloudSettings() {
           {active.length > 0 && (
             <div className="mt-3 space-y-1.5">
               {active.map((p) => (
-                <div key={p.id} className="text-[12px]">
+                <div key={p.id} className="text-[13px]">
                   <div className="mb-0.5 flex justify-between text-neutral-500">
                     <span>{passTitle(p)}</span>
                     <span className="font-mono tabular-nums">{passDetail(p)}</span>
@@ -207,13 +207,13 @@ export function CloudSettings() {
             {plans.map((p) => (
               <div key={p.code} className="rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-[13px] font-semibold">{p.name}</span>
-                  <span className="font-mono text-[13px] font-semibold">{rupiah(p.price_idr)}</span>
+                  <span className="text-[14px] font-semibold">{p.name}</span>
+                  <span className="font-mono text-[14px] font-semibold">{rupiah(p.price_idr)}</span>
                 </div>
-                <p className="mt-1 text-[12px] text-neutral-500">
+                <p className="mt-1 text-[13px] text-neutral-500">
                   {p.description || t("{n} requests · {hours} h", { n: p.requests, hours: p.duration_hours })}
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] text-neutral-500">{p.models.join(", ")}</p>
+                <p className="mt-0.5 font-mono text-[12px] text-neutral-500">{p.models.join(", ")}</p>
                 <Button
                   variant="primary"
                   size="sm"
@@ -231,21 +231,21 @@ export function CloudSettings() {
                 </Button>
               </div>
             ))}
-            {plans.length === 0 && <p className="text-[12px] text-neutral-500">{t("No plans are on sale right now.")}</p>}
+            {plans.length === 0 && <p className="text-[13px] text-neutral-500">{t("No plans are on sale right now.")}</p>}
           </div>
           {current && (
-            <p className="mt-2 text-[11px] text-neutral-500">
+            <p className="mt-2 text-[12px] text-neutral-500">
               {t("{plan} is active until {date}. You can buy a plan again after it ends.", { plan: current.plan_name, date: currentEnds ?? "" })}
             </p>
           )}
         </div>
 
-        {error && <p className="text-[12px] text-red-500">{error}</p>}
+        {error && <p className="text-[13px] text-red-500">{error}</p>}
 
         {orders.length > 0 && (
           <div>
             <div className="eyebrow mb-2">{t("Orders")}</div>
-            <div className="divide-y divide-neutral-200 rounded-md border border-neutral-200 text-[12px] dark:divide-neutral-800 dark:border-neutral-800">
+            <div className="divide-y divide-neutral-200 rounded-md border border-neutral-200 text-[13px] dark:divide-neutral-800 dark:border-neutral-800">
               {orders.slice(0, 8).map((o) => (
                 <div key={o.id} className="flex items-center gap-3 px-3 py-1.5">
                   <span className="font-mono text-neutral-500">{o.id}</span>
@@ -335,7 +335,7 @@ function PaymentDialog({ initial, onClose }: { initial: CloudOrder; onClose: () 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-[14px] font-semibold">{t("Pay with QRIS")}</h3>
+          <h3 className="text-[15px] font-semibold">{t("Pay with QRIS")}</h3>
           <button title={t("Close")} onClick={onClose} className="rounded p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">
             <X size={14} />
           </button>
@@ -344,8 +344,8 @@ function PaymentDialog({ initial, onClose }: { initial: CloudOrder; onClose: () 
         {order.status === "paid" ? (
           <div className="flex flex-col items-center py-6 text-center">
             <CheckCircle2 size={36} className="mb-2 text-accent-500" />
-            <div className="text-[14px] font-semibold">{t("Payment received")}</div>
-            <p className="mt-1 text-[12px] text-neutral-500">
+            <div className="text-[15px] font-semibold">{t("Payment received")}</div>
+            <p className="mt-1 text-[13px] text-neutral-500">
               {t("Your plan is active. Pick")} <span className="font-mono">JenderalCode Cloud AI</span> {t("in the model menu.")}
             </p>
             <Button variant="primary" className="mt-4" onClick={onClose}>
@@ -358,17 +358,17 @@ function PaymentDialog({ initial, onClose }: { initial: CloudOrder; onClose: () 
               {qr.current ? (
                 <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qr.current)}`} alt="QRIS" className="h-60 w-60" />
               ) : (
-                <div className="flex h-60 w-60 items-center justify-center text-[12px] text-neutral-500">
+                <div className="flex h-60 w-60 items-center justify-center text-[13px] text-neutral-500">
                   {t("No QR code: use the payment page.")}
                 </div>
               )}
             </div>
             <div className="mt-3 text-center">
-              <div className="font-mono text-[20px] font-semibold">{rupiah(order.amount_idr)}</div>
-              <p className="mt-1 text-[12px] text-neutral-500">
+              <div className="font-mono text-[22px] font-semibold">{rupiah(order.amount_idr)}</div>
+              <p className="mt-1 text-[13px] text-neutral-500">
                 {t("Scan with any banking or e-wallet app (GoPay, OVO, DANA, ShopeePay…).")}
               </p>
-              <p className="mt-2 flex items-center justify-center gap-1.5 text-[12px] text-neutral-500">
+              <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-neutral-500">
                 <Spinner /> {t("Waiting for payment")}{mmss && ` · ${mmss}`}
               </p>
             </div>
@@ -377,17 +377,17 @@ function PaymentDialog({ initial, onClose }: { initial: CloudOrder; onClose: () 
                 <ExternalLink size={12} /> {t("Open payment page")}
               </Button>
             )}
-            <p className="mt-2 text-center font-mono text-[11px] text-neutral-500">{order.id}</p>
-            <p className="mt-1 text-center text-[11px] text-neutral-500">
+            <p className="mt-2 text-center font-mono text-[12px] text-neutral-500">{order.id}</p>
+            <p className="mt-1 text-center text-[12px] text-neutral-500">
               {t("Closed it by mistake? Use Pay next to this order under Orders, or Buy again: you get this same QR.")}
             </p>
           </>
         ) : (
           <div className="py-6 text-center">
-            <div className="text-[14px] font-semibold">
+            <div className="text-[15px] font-semibold">
               {order.status === "expired" ? t("The QR code expired") : t("The payment failed")}
             </div>
-            <p className="mt-1 text-[12px] text-neutral-500">{t("Nothing was charged. Close this and buy again.")}</p>
+            <p className="mt-1 text-[13px] text-neutral-500">{t("Nothing was charged. Close this and buy again.")}</p>
             <Button className="mt-4" onClick={onClose}>
               {t("Close")}
             </Button>

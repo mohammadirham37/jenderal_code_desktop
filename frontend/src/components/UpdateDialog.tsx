@@ -29,17 +29,17 @@ export function UpdateDialog() {
         <div className="space-y-3 text-xs">
           <div className="flex items-baseline gap-2">
             <span className="font-display text-lg font-semibold">v{u.update.version}</span>
-            {u.current && <span className="font-mono text-[12px] text-neutral-500">{t("you have v{version}", { version: u.current })}</span>}
+            {u.current && <span className="font-mono text-[13px] text-neutral-500">{t("you have v{version}", { version: u.current })}</span>}
           </div>
           {u.update.body?.trim() && (
             <div>
               <div className="eyebrow mb-1">{t("What's new")}</div>
-              <div className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-[5px] border border-neutral-200 bg-neutral-50 px-3 py-2 text-[13px] leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-neutral-925 dark:text-neutral-300">
+              <div className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded-[5px] border border-neutral-200 bg-neutral-50 px-3 py-2 text-[14px] leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-neutral-925 dark:text-neutral-300">
                 {u.update.body.trim()}
               </div>
             </div>
           )}
-          <p className="text-[12px] text-neutral-500">
+          <p className="text-[13px] text-neutral-500">
             {t(
               "The app restarts to finish. Running agent turns and terminals stop; your project, chat and terminal tabs come back after the restart (agent CLIs continue their last conversation).",
             )}
@@ -52,7 +52,7 @@ export function UpdateDialog() {
                   style={pct === null ? undefined : { width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-1 font-mono text-[11.5px] text-neutral-500">
+              <div className="mt-1 font-mono text-[12.5px] text-neutral-500">
                 {u.total
                   ? t("Downloading {done} of {total} ({pct}%)", { done: mb(u.downloaded), total: mb(u.total), pct: pct ?? 0 })
                   : t("Downloading {done}", { done: mb(u.downloaded) })}
@@ -65,7 +65,7 @@ export function UpdateDialog() {
             </div>
           )}
           {u.status === "error" && u.error && (
-            <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[12px] text-red-500">
+            <div className="whitespace-pre-wrap rounded-[4px] bg-red-500/10 px-2.5 py-1.5 text-[13px] text-red-500">
               {u.error}
             </div>
           )}

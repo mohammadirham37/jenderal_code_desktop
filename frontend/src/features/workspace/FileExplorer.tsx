@@ -282,7 +282,7 @@ export function FileExplorer() {
       }}
     >
       <div className="flex items-center justify-between border-b border-neutral-200 px-2 py-1.5 dark:border-neutral-800">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{t("Explorer")}</span>
+        <span className="text-[12px] font-semibold uppercase tracking-wider text-neutral-500">{t("Explorer")}</span>
         <div className="flex items-center gap-0.5">
           <IconButton
             title={showHidden ? t("Hide hidden files") : t("Show hidden files")}
@@ -318,7 +318,7 @@ export function FileExplorer() {
         <button
           onClick={() => setError(null)}
           title={t("Dismiss")}
-          className="border-b border-red-500/20 bg-red-500/10 px-2 py-1 text-left text-[11px] text-red-600 dark:text-red-400"
+          className="border-b border-red-500/20 bg-red-500/10 px-2 py-1 text-left text-[12px] text-red-600 dark:text-red-400"
         >
           {error}
         </button>

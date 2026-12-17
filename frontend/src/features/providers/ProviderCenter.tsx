@@ -86,7 +86,7 @@ export function ProviderCenter() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center border-b border-neutral-200 px-4 dark:border-neutral-800">
-        <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2.5 font-display text-[21px] font-semibold tracking-tight">
           <Plug size={16} className="text-accent-500" /> Provider Center
         </h1>
       </div>
@@ -121,7 +121,7 @@ export function ProviderCenter() {
                           </Badge>
                         )}
                       </div>
-                      <div className="text-[12px] text-neutral-500">
+                      <div className="text-[13px] text-neutral-500">
                         {t(KIND_LABEL[p.kind])}
                         {p.base_url ? ` · ${p.base_url}` : ""}
                       </div>
@@ -173,7 +173,7 @@ export function ProviderCenter() {
 
                 {test && (
                   <div
-                    className={`mb-2 rounded-md px-2 py-1.5 text-[12px] ${test.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}
+                    className={`mb-2 rounded-md px-2 py-1.5 text-[13px] ${test.ok ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"}`}
                   >
                     {test.ok
                       ? `✓ ${t("Connected in {ms}ms · {n} model(s) available", { ms: String(test.latency_ms), n: String(test.model_count) })}`
@@ -188,7 +188,7 @@ export function ProviderCenter() {
                         <ModelRow key={m.id} model={m} onDelete={() => void store.deleteModel(m.id)} />
                       ))}
                       {models.length === 0 && (
-                        <div className="py-2 text-center text-[12px] text-neutral-500">
+                        <div className="py-2 text-center text-[13px] text-neutral-500">
                           {t("No models. Run “Test & refresh” or add one manually.")}
                         </div>
                       )}
@@ -260,7 +260,7 @@ export function ProviderCenter() {
                         base_url: preset.base_url,
                       });
                     }}
-                    className={`rounded-md border px-2 py-1 text-[12px] ${
+                    className={`rounded-md border px-2 py-1 text-[13px] ${
                       editing.name === preset.label
                         ? "border-accent-500 bg-accent-500/10 text-accent-600 dark:text-accent-400"
                         : "border-neutral-300 hover:border-neutral-400 dark:border-neutral-700"
@@ -314,7 +314,7 @@ export function ProviderCenter() {
                 onChange={(e) => setApiKey(e.target.value)}
               />
             </Field>
-            {error && <div className="mb-2 text-[12px] text-red-500">{error}</div>}
+            {error && <div className="mb-2 text-[13px] text-red-500">{error}</div>}
             <div className="mt-2 flex justify-end gap-2">
               <Button onClick={() => setEditing(null)}>{t("Cancel")}</Button>
               <Button variant="primary" onClick={() => void save()}>
@@ -331,7 +331,7 @@ export function ProviderCenter() {
 function ModelRow({ model, onDelete }: { model: ModelInfo; onDelete: () => void }) {
   const caps = model.capabilities;
   return (
-    <div className="group flex items-center gap-2 px-1 py-1 text-[12px]">
+    <div className="group flex items-center gap-2 px-1 py-1 text-[13px]">
       <RefreshCw size={9} className={model.custom ? "text-amber-400" : "text-neutral-600"} />
       <span className="min-w-0 flex-1 truncate font-mono">{model.name}</span>
       {caps.tool_calling && <Badge tone="accent">{t("tools")}</Badge>}

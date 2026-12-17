@@ -27,7 +27,7 @@ export function ChatSidebar() {
           <span className="flex items-center gap-1.5">
             <Plus size={13} /> {t("New conversation")}
           </span>
-          <kbd className="font-mono text-[11px] opacity-60">⌘K</kbd>
+          <kbd className="font-mono text-[12px] opacity-60">⌘K</kbd>
         </button>
         <button
           onClick={() => setHistoryOpen(true)}
@@ -112,7 +112,7 @@ function ProjectList() {
             }}
             placeholder={t("Search projects…")}
             aria-label={t("Search projects")}
-            className="h-7 w-full rounded-[5px] border border-neutral-200 bg-transparent pl-7 pr-6 text-[12px] outline-none placeholder:text-neutral-500 focus:border-accent-500 dark:border-neutral-800"
+            className="h-7 w-full rounded-[5px] border border-neutral-200 bg-transparent pl-7 pr-6 text-[13px] outline-none placeholder:text-neutral-500 focus:border-accent-500 dark:border-neutral-800"
           />
           {query && (
             <button
@@ -126,9 +126,9 @@ function ProjectList() {
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
-        {recent.length === 0 && <div className="px-2 py-6 text-center text-[12px] text-neutral-500">{t("No projects yet")}</div>}
+        {recent.length === 0 && <div className="px-2 py-6 text-center text-[13px] text-neutral-500">{t("No projects yet")}</div>}
         {recent.length > 0 && projects.length === 0 && (
-          <div className="px-2 py-6 text-center text-[12px] text-neutral-500">{t("No project matches “{query}”", { query })}</div>
+          <div className="px-2 py-6 text-center text-[13px] text-neutral-500">{t("No project matches “{query}”", { query })}</div>
         )}
         {projects.map((w) => {
           const active = w.id === workspace?.id;
@@ -155,7 +155,7 @@ function ProjectList() {
                 {act.working.length > 0 ? (
                   <span
                     title={t("Working: {names}", { names: act.working.join(", ") })}
-                    className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-accent-700 group-hover:hidden dark:text-accent-300"
+                    className="flex shrink-0 items-center gap-1 font-mono text-[12px] text-accent-700 group-hover:hidden dark:text-accent-300"
                   >
                     <Loader2 size={11} className="animate-spin" />
                     {act.working.length > 1 && act.working.length}
@@ -168,7 +168,7 @@ function ProjectList() {
                 {!active && !act.working.length && !act.done && running(w.id).length > 0 && (
                   <span
                     title={t("Still running: {names}", { names: running(w.id).map((x) => x.title).join(", ") })}
-                    className="flex shrink-0 items-center gap-1 rounded-[3px] bg-accent-500/10 px-1 font-mono text-[11px] text-accent-700 group-hover:hidden dark:text-accent-300"
+                    className="flex shrink-0 items-center gap-1 rounded-[3px] bg-accent-500/10 px-1 font-mono text-[12px] text-accent-700 group-hover:hidden dark:text-accent-300"
                   >
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-500" />
                     {running(w.id).length}
@@ -189,7 +189,7 @@ function ProjectList() {
                   <MoreHorizontal size={12} />
                 </button>
               </div>
-              <div className="mt-0.5 truncate pl-[18px] font-mono text-[11px] text-neutral-500">{shortPath(w.root_path)}</div>
+              <div className="mt-0.5 truncate pl-[18px] font-mono text-[12px] text-neutral-500">{shortPath(w.root_path)}</div>
               {active && <span className="absolute inset-y-2 left-0 w-[2px] bg-accent-500" />}
             </div>
           );
@@ -266,7 +266,7 @@ function HistoryModal({ open, onClose }: { open: boolean; onClose: () => void })
         />
       </div>
       {list.length === 0 && (
-        <div className="py-6 text-center text-[12px] text-neutral-500">
+        <div className="py-6 text-center text-[13px] text-neutral-500">
           {query ? t("No matching conversations") : t("No conversations yet")}
         </div>
       )}
@@ -302,7 +302,7 @@ function HistoryModal({ open, onClose }: { open: boolean; onClose: () => void })
                 <div className="flex items-center gap-1.5">
                   <MessageSquare size={12} className={`shrink-0 ${active ? "text-accent-600 dark:text-accent-400" : "text-neutral-400"}`} />
                   <span className={`min-w-0 flex-1 truncate text-xs ${active ? "font-medium" : ""}`}>{s.title}</span>
-                  <span className="shrink-0 font-mono text-[11px] text-neutral-500 group-hover:hidden">
+                  <span className="shrink-0 font-mono text-[12px] text-neutral-500 group-hover:hidden">
                     {formatRelative(s.updated_at)} · {t("{n} msg", { n: s.message_count })}
                   </span>
                   <span className="hidden shrink-0 items-center group-hover:flex">

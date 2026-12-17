@@ -85,7 +85,7 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
         <CircleHelp size={13} className="shrink-0 text-accent-600 dark:text-accent-400" />
         <span className="eyebrow">{pending ? t("The agent asks") : t("Question")}</span>
         {!pending && (
-          <span className="ml-auto text-[11px] text-neutral-500">
+          <span className="ml-auto text-[12px] text-neutral-500">
             {dismissed
               ? t("Dismissed")
               : run.status === "success"
@@ -103,8 +103,8 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
           const answer = pending ? null : answeredWith(q);
           return (
             <div key={qi}>
-              {q.header && <div className="mb-0.5 font-mono text-[11px] uppercase text-neutral-500">{q.header}</div>}
-              <div className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100">{q.question}</div>
+              {q.header && <div className="mb-0.5 font-mono text-[12px] uppercase text-neutral-500">{q.header}</div>}
+              <div className="text-[14px] font-medium text-neutral-900 dark:text-neutral-100">{q.question}</div>
               {pending ? (
                 <>
                   {q.options.length > 0 && (
@@ -116,7 +116,7 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
                             key={o.label}
                             disabled={busy}
                             onClick={() => toggle(qi, o.label)}
-                            className={`flex items-start gap-2 rounded-[4px] border px-2 py-1.5 text-left text-[12.5px] transition-colors ${
+                            className={`flex items-start gap-2 rounded-[4px] border px-2 py-1.5 text-left text-[13.5px] transition-colors ${
                               on
                                 ? "border-accent-500 bg-accent-500/10"
                                 : "border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600"
@@ -132,7 +132,7 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
                             <span className="min-w-0">
                               <span className="font-medium">{o.label}</span>
                               {o.description && (
-                                <span className="block text-[12px] text-neutral-500">{o.description}</span>
+                                <span className="block text-[13px] text-neutral-500">{o.description}</span>
                               )}
                             </span>
                           </button>
@@ -148,12 +148,12 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
                       if (e.key === "Enter" && complete && !busy) void send(answers);
                     }}
                     placeholder={q.options.length ? t("Other…") : t("Your answer…")}
-                    className="mt-1.5 w-full rounded-[4px] border border-neutral-200 bg-white px-2 py-1 text-[12.5px] outline-none focus:border-accent-500 dark:border-neutral-800 dark:bg-neutral-900"
+                    className="mt-1.5 w-full rounded-[4px] border border-neutral-200 bg-white px-2 py-1 text-[13.5px] outline-none focus:border-accent-500 dark:border-neutral-800 dark:bg-neutral-900"
                   />
                 </>
               ) : (
                 answer !== null && (
-                  <div className="mt-0.5 text-[12.5px] text-accent-700 dark:text-accent-300">→ {answer}</div>
+                  <div className="mt-0.5 text-[13.5px] text-accent-700 dark:text-accent-300">→ {answer}</div>
                 )
               )}
             </div>
@@ -169,13 +169,13 @@ export function QuestionCard({ run }: { run: ToolRunRecord }) {
             <X size={11} /> {t("Dismiss")}
           </Button>
           {questions.some((q) => q.multiple) && (
-            <span className="ml-auto text-[11px] text-neutral-500">{t("Square boxes allow several answers")}</span>
+            <span className="ml-auto text-[12px] text-neutral-500">{t("Square boxes allow several answers")}</span>
           )}
         </div>
       )}
-      {error && <div className="mt-2 text-[12px] text-red-500">{error}</div>}
+      {error && <div className="mt-2 text-[13px] text-red-500">{error}</div>}
       {run.status === "error" && run.error && (
-        <div className="mt-2 whitespace-pre-wrap font-mono text-[11px] text-red-500">{run.error}</div>
+        <div className="mt-2 whitespace-pre-wrap font-mono text-[12px] text-red-500">{run.error}</div>
       )}
     </div>
   );

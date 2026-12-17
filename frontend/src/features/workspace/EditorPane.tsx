@@ -235,7 +235,7 @@ export function EditorPane() {
                 {t.kind === "file" && t.dirty && <Circle size={7} className="fill-amber-400 text-amber-400" />}
                 <span className={isActive ? "font-medium" : "text-neutral-500"}>{title}</span>
                 {t.kind === "diff" && (
-                  <span className="rounded bg-accent-500/15 px-1 text-[10px] font-semibold text-accent-500">
+                  <span className="rounded bg-accent-500/15 px-1 text-[11px] font-semibold text-accent-500">
                     DIFF
                   </span>
                 )}
@@ -258,7 +258,7 @@ export function EditorPane() {
             {formatNote && (
               <span
                 title={formatNote.text}
-                className={`max-w-56 truncate px-1 font-mono text-[11px] ${
+                className={`max-w-56 truncate px-1 font-mono text-[12px] ${
                   formatNote.error ? "text-red-500" : "text-neutral-500"
                 }`}
               >
@@ -276,7 +276,7 @@ export function EditorPane() {
             <button
               title={t("Editor language (detected from the file extension; change it if needed)")}
               onClick={() => setLangMenu(!langMenu)}
-              className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium uppercase tracking-wide text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="flex items-center gap-1 rounded px-1.5 py-1 text-[12px] font-medium uppercase tracking-wide text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               {activeLang}
               <ChevronDown size={10} />
@@ -309,7 +309,7 @@ export function EditorPane() {
       {/* Code intelligence runs the project's own tooling: ask once per
           project, without blocking the editor. */}
       {trustNeeded && active?.kind === "file" && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 bg-amber-50/60 px-3 py-1.5 text-[12px] dark:border-neutral-800 dark:bg-amber-500/5">
+        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 bg-amber-50/60 px-3 py-1.5 text-[13px] dark:border-neutral-800 dark:bg-amber-500/5">
           <ShieldAlert size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
           <span className="min-w-0 flex-1 text-neutral-700 dark:text-neutral-300">
             {t(

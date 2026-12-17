@@ -182,7 +182,7 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-neutral-200 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-neutral-200 px-2.5 text-[12px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-neutral-800">
         <span className="relative flex h-1.5 w-1.5" title={t("Updates live")}>
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -198,7 +198,7 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
           </IconButton>
         )}
       </div>
-      {error && <div className="shrink-0 bg-red-500/10 px-3 py-1 text-[12px] text-red-400">{error}</div>}
+      {error && <div className="shrink-0 bg-red-500/10 px-3 py-1 text-[13px] text-red-400">{error}</div>}
       {changes.length === 0 ? (
         <EmptyState
           icon={<FileDiff size={26} />}
@@ -222,7 +222,7 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
               >
                 <Icon size={13} className={`shrink-0 ${TONE[c.kind]}`} />
                 <span
-                  className={`min-w-0 flex-1 truncate font-mono text-[12px] ${c.kind === "deleted" ? "line-through opacity-70" : ""}`}
+                  className={`min-w-0 flex-1 truncate font-mono text-[13px] ${c.kind === "deleted" ? "line-through opacity-70" : ""}`}
                 >
                   {c.path}
                 </span>
@@ -231,8 +231,8 @@ export function ChangesPanel({ onOpen }: { onOpen: () => void }) {
                     <Bot size={11} />
                   </span>
                 )}
-                {c.staged && <span className="shrink-0 text-[10px] uppercase text-neutral-500">staged</span>}
-                <span className={`w-3 shrink-0 text-center font-mono text-[11px] font-bold ${TONE[c.kind]}`}>{LETTER[c.kind]}</span>
+                {c.staged && <span className="shrink-0 text-[11px] uppercase text-neutral-500">staged</span>}
+                <span className={`w-3 shrink-0 text-center font-mono text-[12px] font-bold ${TONE[c.kind]}`}>{LETTER[c.kind]}</span>
               </button>
             );
           })}

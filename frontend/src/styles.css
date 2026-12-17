@@ -15,12 +15,13 @@
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono", Consolas, "Ubuntu Mono",
     "DejaVu Sans Mono", "Liberation Mono", monospace;
   --font-display: var(--font-sans);
-  /* Readable text sizes. The root font size (14px) also sets 1rem, so the
-     default scale (text-xs = 0.75rem ≈ 10.5px) would stay too small. */
-  --text-xs: 11.5px;
-  --text-sm: 13px;
-  --text-base: 14px;
-  --text-lg: 16px;
+  /* Readable text sizes, close to native macOS apps. The root font size
+     (15px) also sets 1rem, so the default scale (text-xs = 0.75rem ≈ 11px)
+     would stay too small. */
+  --text-xs: 12.5px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-lg: 17px;
 
   --color-accent-50: #ebfcf7;
   --color-accent-100: #cdf6ea;
@@ -87,7 +88,7 @@ body,
   height: 100%;
   margin: 0;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 15px;
   overflow: hidden;
 }
 
@@ -136,7 +137,7 @@ body {
 /* Mono, spaced, uppercase micro-labels ("01 · RECENT"). */
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -296,7 +297,7 @@ body {
   overflow: auto;
   padding: 6px 9px;
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .cm-tooltip-autocomplete + .cm-tooltip .cm-lsp-doc,
@@ -307,7 +308,7 @@ body {
 .cm-lsp-doc .cm-lsp-detail,
 .cm-lsp-doc .cm-lsp-code {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -333,7 +334,7 @@ body {
 }
 .cm-lsp-doc code {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12.5px;
   padding: 0 2px;
   border-radius: 3px;
   background: color-mix(in srgb, var(--color-neutral-500) 14%, transparent);
@@ -368,7 +369,7 @@ body {
   color: var(--color-neutral-50);
   padding: 2px 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.5);
 }
 body.path-dragging,

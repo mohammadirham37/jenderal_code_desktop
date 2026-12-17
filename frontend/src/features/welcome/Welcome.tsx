@@ -70,7 +70,7 @@ export function Welcome() {
           role="radiogroup"
           aria-label={t("Language")}
           title={t("Language")}
-          className="flex overflow-hidden rounded-md border border-neutral-200 font-mono text-[11px] dark:border-neutral-800"
+          className="flex overflow-hidden rounded-md border border-neutral-200 font-mono text-[12px] dark:border-neutral-800"
         >
           {LANGS.map((l) => (
             <button
@@ -110,7 +110,7 @@ export function Welcome() {
             <br />
             {t("your codebase")}<span className="text-accent-500">.</span>
           </h1>
-          <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-lg text-[14px] leading-relaxed text-neutral-500">
+          <p style={{ "--i": 3 } as React.CSSProperties} className="mt-4 max-w-lg text-[15px] leading-relaxed text-neutral-500">
             {t(
               "Point an agent at a folder on this machine. It reads, edits, runs and checks, and stops to ask before anything you haven't allowed.",
             )}
@@ -132,7 +132,7 @@ export function Welcome() {
           {cloud.loaded && (
             <div style={{ "--i": 5 } as React.CSSProperties} className="mt-6">
               {cloud.account ? (
-                <div className="flex items-center gap-2 text-[12px] text-neutral-500">
+                <div className="flex items-center gap-2 text-[13px] text-neutral-500">
                   <Cloud size={13} className="text-accent-600 dark:text-accent-400" />
                   <span className="min-w-0 truncate">
                     {t("JenderalCode Cloud AI: signed in as {email} · {n} requests left", {
@@ -147,7 +147,7 @@ export function Welcome() {
                     <Cloud size={15} className="text-amber-500" />
                     {t("Not signed in to JenderalCode Cloud AI")}
                   </div>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-neutral-600 dark:text-neutral-400">
                     {t(
                       "The built-in AI chat needs JenderalCode Cloud AI. Sign in with your Google account to get free requests every 5 hours, no API key needed.",
                     )}
@@ -169,12 +169,12 @@ export function Welcome() {
             <ul className="space-y-3">
               {ABOUT.map((a, i) => (
                 <li key={a.title} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2">
-                  <span className="pt-0.5 font-mono text-[12px] text-accent-600 dark:text-accent-400">
+                  <span className="pt-0.5 font-mono text-[13px] text-accent-600 dark:text-accent-400">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <span>
                     <span className="block font-medium text-neutral-900 dark:text-neutral-100">{t(a.title)}</span>
-                    <span className="block text-[12.5px] leading-relaxed text-neutral-500">{t(a.desc)}</span>
+                    <span className="block text-[13.5px] leading-relaxed text-neutral-500">{t(a.desc)}</span>
                   </span>
                 </li>
               ))}
@@ -189,7 +189,7 @@ export function Welcome() {
               <SquareTerminal size={15} className="text-accent-600 dark:text-accent-400" />
               {t("Works with other AI agents too")}
             </div>
-            <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-500">
+            <p className="mt-1.5 text-[13.5px] leading-relaxed text-neutral-500">
               {t(
                 "Already use a command-line (CLI) AI agent? Open it in a tab next to the chat with the + button above the chat. These do not need a JenderalCode Cloud AI sign-in; they use their own accounts.",
               )}
@@ -198,14 +198,14 @@ export function Welcome() {
               {AGENT_CLIS.map((name) => (
                 <span
                   key={name}
-                  className="rounded border border-neutral-200 px-1.5 py-0.5 font-mono text-[11px] text-neutral-600 dark:border-neutral-700 dark:text-neutral-300"
+                  className="rounded border border-neutral-200 px-1.5 py-0.5 font-mono text-[12px] text-neutral-600 dark:border-neutral-700 dark:text-neutral-300"
                 >
                   {name}
                 </span>
               ))}
-              <span className="px-1 py-0.5 text-[11px] text-neutral-500">{t("and more")}</span>
+              <span className="px-1 py-0.5 text-[12px] text-neutral-500">{t("and more")}</span>
             </div>
-            <p className="mt-3 flex items-start gap-1.5 text-[11.5px] leading-relaxed text-neutral-500">
+            <p className="mt-3 flex items-start gap-1.5 text-[12.5px] leading-relaxed text-neutral-500">
               <ShieldCheck size={12} className="mt-0.5 shrink-0" />
               {t("Not installed yet? The + menu shows an install button with the official installer.")}
             </p>
@@ -229,10 +229,10 @@ export function Welcome() {
                   >
                     <LayoutSchematic mode={m.id} active={active} />
                     <div className="mt-3 flex items-center gap-2">
-                      <span className="font-display text-[16px] font-semibold">{t(m.title)}</span>
+                      <span className="font-display text-[17px] font-semibold">{t(m.title)}</span>
                       {active && <span className="h-1.5 w-1.5 rounded-full bg-accent-500" />}
                     </div>
-                    <div className="mt-1 text-[12px] leading-snug text-neutral-500">{t(m.desc)}</div>
+                    <div className="mt-1 text-[13px] leading-snug text-neutral-500">{t(m.desc)}</div>
                   </button>
                 );
               })}
@@ -244,7 +244,7 @@ export function Welcome() {
         <section className="flex flex-col lg:pt-[92px]">
           <div className="mb-3 flex items-baseline justify-between">
             <div className="eyebrow">{t("Recent projects")}</div>
-            <div className="font-mono text-[11px] text-neutral-500">{String(recent.length).padStart(2, "0")}</div>
+            <div className="font-mono text-[12px] text-neutral-500">{String(recent.length).padStart(2, "0")}</div>
           </div>
 
           {recent.length === 0 ? (
@@ -267,23 +267,23 @@ export function Welcome() {
                     className="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3 py-3.5 pr-10 pl-3 text-left"
                     onClick={guard(() => openWorkspacePath(w.root_path))}
                   >
-                    <span className="font-mono text-[12px] text-neutral-400 group-hover:text-accent-600 dark:group-hover:text-accent-400">
+                    <span className="font-mono text-[13px] text-neutral-400 group-hover:text-accent-600 dark:group-hover:text-accent-400">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span className="min-w-0">
                       <span className="flex items-center gap-2">
-                        <span className="truncate font-display text-[17px] font-semibold text-neutral-900 dark:text-neutral-100">
+                        <span className="truncate font-display text-[18px] font-semibold text-neutral-900 dark:text-neutral-100">
                           {w.name}
                         </span>
                         {w.is_git_repo && (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[11px] text-neutral-500">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-[12px] text-neutral-500">
                             <GitBranch size={10} /> git
                           </span>
                         )}
                       </span>
-                      <span className="block truncate font-mono text-[12px] text-neutral-500">{w.root_path}</span>
+                      <span className="block truncate font-mono text-[13px] text-neutral-500">{w.root_path}</span>
                     </span>
-                    <span className="flex items-center gap-2 font-mono text-[11px] text-neutral-500">
+                    <span className="flex items-center gap-2 font-mono text-[12px] text-neutral-500">
                       {formatRelative(w.last_opened_at)}
                       <ArrowUpRight
                         size={13}
@@ -303,7 +303,7 @@ export function Welcome() {
             </ol>
           )}
 
-          <div className="mt-auto pt-10 font-mono text-[11.5px] leading-relaxed text-neutral-500">
+          <div className="mt-auto pt-10 font-mono text-[12.5px] leading-relaxed text-neutral-500">
             <Kbd>⌘K</Kbd> {t("command palette")} &nbsp;·&nbsp; <Kbd>⌘+</Kbd>/<Kbd>⌘−</Kbd> {t("zoom")} &nbsp;·&nbsp;{" "}
             {t("sign in with Google in Provider Center to chat with {model} without an API key.", { model: "jenderal-model-flash" })}
           </div>
@@ -315,7 +315,7 @@ export function Welcome() {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded-[3px] border border-neutral-300 bg-white px-1 py-px text-[11px] text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+    <kbd className="rounded-[3px] border border-neutral-300 bg-white px-1 py-px text-[12px] text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
       {children}
     </kbd>
   );

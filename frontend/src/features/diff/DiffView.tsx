@@ -49,7 +49,7 @@ export function DiffView({ diff, title }: { diff: string; title: string }) {
             </div>
             {f.hunks.map((h, i) => (
               <div key={i}>
-                <div className="bg-neutral-100 px-3 py-0.5 font-mono text-[11px] text-neutral-500 dark:bg-neutral-800/50">
+                <div className="bg-neutral-100 px-3 py-0.5 font-mono text-[12px] text-neutral-500 dark:bg-neutral-800/50">
                   {h.header}
                 </div>
                 {split ? <SplitHunk lines={h.lines} /> : <UnifiedHunk lines={h.lines} />}
@@ -64,7 +64,7 @@ export function DiffView({ diff, title }: { diff: string; title: string }) {
 
 function UnifiedHunk({ lines }: { lines: { kind: string; text: string; oldNo?: number; newNo?: number }[] }) {
   return (
-    <div className="font-mono text-[12px] leading-[1.55]">
+    <div className="font-mono text-[13px] leading-[1.55]">
       {lines.map((l, i) => (
         <div
           key={i}
@@ -93,7 +93,7 @@ function SplitHunk({ lines }: { lines: { kind: string; text: string; oldNo?: num
   const right = lines.filter((l) => l.kind === "add" || l.kind === "ctx");
   const rows = Math.max(left.length, right.length);
   return (
-    <div className="grid grid-cols-2 font-mono text-[12px] leading-[1.55]">
+    <div className="grid grid-cols-2 font-mono text-[13px] leading-[1.55]">
       {Array.from({ length: rows }).map((_, i) => {
         const l = left[i];
         const r = right[i];
@@ -133,7 +133,7 @@ const lineColor = (k: string) =>
 
 export function DiffStat({ additions, deletions }: { additions: number; deletions: number }) {
   return (
-    <span className="inline-flex items-center gap-1 text-[11px]">
+    <span className="inline-flex items-center gap-1 text-[12px]">
       <span className="inline-flex items-center gap-0.5 text-emerald-500">
         <Plus size={9} />
         {additions}

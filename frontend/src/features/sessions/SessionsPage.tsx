@@ -36,7 +36,7 @@ export function SessionsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b border-neutral-200 px-4 dark:border-neutral-800">
-        <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2.5 font-display text-[21px] font-semibold tracking-tight">
           <Clock size={16} className="text-accent-500" /> {t("Sessions")}
         </h1>
         <div className="relative ml-auto w-72">
@@ -84,7 +84,7 @@ export function SessionsPage() {
                   )}
                   {s.policy_mode === "yolo" && <Badge tone="amber">{t("full access")}</Badge>}
                 </div>
-                <div className="flex items-center gap-2 text-[12px] text-neutral-500">
+                <div className="flex items-center gap-2 text-[13px] text-neutral-500">
                   <GitBranch size={9} /> {wsName(s.workspace_id)}
                   {s.model_name && <span>· {s.model_name}</span>}
                   <span>· {formatRelative(s.updated_at)}</span>

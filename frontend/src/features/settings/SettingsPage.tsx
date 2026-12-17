@@ -48,7 +48,7 @@ function TrustedProjects() {
       setError(String(e));
     }
   };
-  if (roots.length === 0) return <p className="text-[12px] text-neutral-500">{t("No trusted projects.")}</p>;
+  if (roots.length === 0) return <p className="text-[13px] text-neutral-500">{t("No trusted projects.")}</p>;
   return (
     <div className="rounded-[5px] border border-neutral-200 dark:border-neutral-800">
       {roots.map((root) => (
@@ -56,7 +56,7 @@ function TrustedProjects() {
           key={root}
           className="flex items-center gap-2 border-b border-neutral-200 px-2.5 py-1.5 last:border-b-0 dark:border-neutral-800"
         >
-          <span title={root} className="min-w-0 flex-1 truncate font-mono text-[11px] text-neutral-700 dark:text-neutral-300">
+          <span title={root} className="min-w-0 flex-1 truncate font-mono text-[12px] text-neutral-700 dark:text-neutral-300">
             {root}
           </span>
           <button
@@ -68,7 +68,7 @@ function TrustedProjects() {
           </button>
         </div>
       ))}
-      {error && <p className="px-2.5 py-1.5 text-[11px] text-red-500">{error}</p>}
+      {error && <p className="px-2.5 py-1.5 text-[12px] text-red-500">{error}</p>}
     </div>
   );
 }
@@ -125,7 +125,7 @@ export function SettingsPage() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-14 shrink-0 items-center border-b border-neutral-200 px-4 dark:border-neutral-800">
-        <h1 className="flex items-center gap-2.5 font-display text-[19px] font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2.5 font-display text-[21px] font-semibold tracking-tight">
           <Palette size={16} className="text-accent-500" /> {t("Usage & Settings")}
         </h1>
       </div>
@@ -153,7 +153,7 @@ export function SettingsPage() {
             <h2 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
               <Smartphone size={13} /> {t("Remote control")}
             </h2>
-            <p className="mb-3 text-[12px] text-neutral-500">
+            <p className="mb-3 text-[13px] text-neutral-500">
               {t(
                 "Chat with your sessions and answer approvals from your phone, through a relay server. Messages are end-to-end encrypted between this desktop and the phones you pair here; the relay only forwards them. Approvals from the phone cover one action at a time, and sessions with full access stay desktop-only.",
               )}
@@ -176,7 +176,7 @@ export function SettingsPage() {
                 </div>
                 {usage.by_day.length > 0 && (
                   <div className="mb-4 rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-                    <div className="mb-2 text-[12px] font-medium text-neutral-500">
+                    <div className="mb-2 text-[13px] font-medium text-neutral-500">
                       {t("Tokens per day (last 30 days)")}
                     </div>
                     <div className="flex h-28 items-end gap-1">
@@ -196,7 +196,7 @@ export function SettingsPage() {
                 )}
                 {usage.by_provider.length > 0 && (
                   <div className="rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-                    <div className="mb-2 text-[12px] font-medium text-neutral-500">{t("By provider")}</div>
+                    <div className="mb-2 text-[13px] font-medium text-neutral-500">{t("By provider")}</div>
                     {usage.by_provider.map((p) => (
                       <div key={p.provider_id} className="flex items-center justify-between py-1 text-xs">
                         <span className="font-mono text-neutral-500">{p.provider_id}</span>
@@ -350,7 +350,7 @@ export function SettingsPage() {
             <h2 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
               <BookOpen size={13} /> {t("Skills")}
             </h2>
-            <p className="mb-3 text-[12px] text-neutral-500">
+            <p className="mb-3 text-[13px] text-neutral-500">
               {t("Packaged instructions the agent loads when a task matches (brainstorming, planning, debugging, …). Type")}
               <code className="mx-1 font-mono">/</code>{t("in the chat to run one directly.")}
             </p>
@@ -362,7 +362,7 @@ export function SettingsPage() {
             <h2 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
               <Plug size={13} /> {t("MCP servers")}
             </h2>
-            <p className="mb-3 text-[12px] text-neutral-500">
+            <p className="mb-3 text-[13px] text-neutral-500">
               {t(
                 "Model Context Protocol servers give the agent extra tools: a browser (Playwright), your Laravel app (Laravel Boost), hosted services. Servers run in the open project; the agent asks before each tool call unless you allow MCP tools for the session or use full access. Not available in Plan and Review modes.",
               )}
@@ -375,7 +375,7 @@ export function SettingsPage() {
             <h2 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
               <Bot size={13} /> {t("Agent CLIs")}
             </h2>
-            <p className="mb-3 text-[12px] text-neutral-500">
+            <p className="mb-3 text-[13px] text-neutral-500">
               {t(
                 "Shown in the + menu of the chat column. Each command runs in a terminal tab through your login shell, so it uses your PATH and the CLI's own login. Bypass flags are added only when you choose \"bypass\" in the menu; the agent then runs without asking before edits or commands.",
               )}
@@ -458,7 +458,7 @@ export function SettingsPage() {
               {SHORTCUTS.map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between py-1 text-xs">
                   <span className="text-neutral-500">{t(v)}</span>
-                  <kbd className="rounded border border-neutral-300 px-1.5 py-0.5 font-mono text-[11px] dark:border-neutral-700">
+                  <kbd className="rounded border border-neutral-300 px-1.5 py-0.5 font-mono text-[12px] dark:border-neutral-700">
                     {k}
                   </kbd>
                 </div>
@@ -581,7 +581,7 @@ export function SettingsPage() {
                 <Trash2 size={12} /> {t("Clear all history")}
               </Button>
             </div>
-            {message && <div className="mt-2 text-[12px] text-emerald-500">{message}</div>}
+            {message && <div className="mt-2 text-[13px] text-emerald-500">{message}</div>}
           </section>
         </div>
       </div>
@@ -592,7 +592,7 @@ export function SettingsPage() {
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-neutral-500">{label}</div>
+      <div className="text-[12px] font-medium uppercase tracking-wide text-neutral-500">{label}</div>
       <div className="mt-1 text-lg font-semibold">{value}</div>
     </div>
   );
