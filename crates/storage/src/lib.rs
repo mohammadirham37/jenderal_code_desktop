@@ -35,6 +35,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("022_tool_run_diff", include_str!("../migrations/022_tool_run_diff.sql")),
     ("023_cloud_ai_name", include_str!("../migrations/023_cloud_ai_name.sql")),
     ("024_jenderal_model_flash", include_str!("../migrations/024_jenderal_model_flash.sql")),
+    ("025_raise_iteration_limit_200", include_str!("../migrations/025_raise_iteration_limit_200.sql")),
 ];
 
 /// A migration's SQL with the platform-dependent placeholders filled in:
@@ -1893,6 +1894,28 @@ mod tests {
         })
         .unwrap();
         assert_eq!(d.get_settings().unwrap().max_iterations, 45);
+    }
+
+    #[test]
+    fn default_200_iteration_limit_replaces_stored_100() {
+        let d = db();
+        assert_eq!(d.get_settings().unwrap().max_iterations, 200);
+        let run = || {
+            d.with_conn(|c| {
+                c.execute_batch(include_str!("../migrations/025_raise_iteration_limit_200.sql"))?;
+                Ok(())
+            })
+            .unwrap()
+        };
+        let mut s = d.get_settings().unwrap();
+        s.max_iterations = 100;
+        d.save_settings(&s).unwrap();
+        run();
+        assert_eq!(d.get_settings().unwrap().max_iterations, 200);
+        s.max_iterations = 150;
+        d.save_settings(&s).unwrap();
+        run();
+        assert_eq!(d.get_settings().unwrap().max_iterations, 150);
     }
 
     #[test]

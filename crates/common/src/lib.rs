@@ -801,7 +801,7 @@ fn default_show_hidden_files() -> bool {
     true
 }
 fn default_max_iterations() -> u32 {
-    100
+    200
 }
 fn default_credential_storage() -> String {
     "file".into()
