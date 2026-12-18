@@ -66,8 +66,10 @@ const registry = () => import("@/features/terminal/xtermRegistry");
 const newTabId = () => `center-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 async function spawn(tab: CenterTab, command = tab.command) {
-  (await registry()).ensureXterm(tab.id, useApp.getState().settings.terminal_font_size);
+  const reg = await registry();
+  reg.ensureXterm(tab.id, useApp.getState().settings.terminal_font_size);
   await api.terminalCreate(tab.id, 80, 24, command, tab.title, !!tab.bypass);
+  reg.ptyCreated(tab.id);
 }
 
 let exitListening = false;

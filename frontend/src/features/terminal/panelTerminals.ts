@@ -6,7 +6,7 @@
 import { create } from "zustand";
 import { api } from "@/lib/ipc";
 import { onWorkspaceRemoved, useApp } from "@/stores/app";
-import { disposeXterm, ensureXterm, newTerminalId } from "./xtermRegistry";
+import { disposeXterm, ensureXterm, newTerminalId, ptyCreated } from "./xtermRegistry";
 
 export interface PanelTerminal {
   id: string;
@@ -47,6 +47,7 @@ export const usePanelTerminals = create<PanelTerminalsState>((set, get) => {
       try {
         ensureXterm(id, useApp.getState().settings.terminal_font_size);
         await api.terminalCreate(id, 80, 24, undefined, title);
+        ptyCreated(id);
         update(ws, (p) => ({ tabs: [...p.tabs, { id, title }], activeId: id, next: p.next + 1 }));
       } catch (e) {
         disposeXterm(id);

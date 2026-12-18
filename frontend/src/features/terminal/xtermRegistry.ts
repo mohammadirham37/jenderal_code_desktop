@@ -17,6 +17,10 @@ interface Entry {
   /** PTY size owned elsewhere (a phone): show it at this size, never fit
    *  or resize the PTY from here. */
   fixed: { cols: number; rows: number } | null;
+  /** Last size the PTY accepted ("COLSxROWS"); null when unknown or when
+   *  sending it failed (e.g. before the PTY existed), so the next fit
+   *  sends it again even if xterm's own size did not change. */
+  sent: string | null;
 }
 
 const entries = new Map<string, Entry>();
@@ -142,13 +146,10 @@ export function ensureXterm(id: string, fontSize: number): Entry {
       noteTerminalInput(id);
       void api.terminalWrite(id, data).catch(() => {});
     });
-    term.onResize(({ cols, rows }) => {
-      if (entries.get(id)?.fixed) return;
-      void api.terminalResize(id, cols, rows).catch(() => {});
-    });
+    term.onResize(() => pushSize(id));
     const el = document.createElement("div");
     el.className = "h-full w-full";
-    entry = { term, fit, el, opened: false, sync: null, fixed: null };
+    entry = { term, fit, el, opened: false, sync: null, fixed: null, sent: null };
     entries.set(id, entry);
   }
   return entry;
@@ -181,7 +182,33 @@ export function fitXterm(id: string) {
     entry.term.resize(entry.fixed.cols, entry.fixed.rows);
     return;
   }
-  if (entry?.opened && entry.el.clientWidth > 0 && entry.el.clientHeight > 0) entry.fit.fit();
+  if (entry?.opened && entry.el.clientWidth > 0 && entry.el.clientHeight > 0) {
+    entry.fit.fit();
+    pushSize(id);
+  }
+}
+
+/** Tell the PTY xterm's size unless it already has it. */
+function pushSize(id: string) {
+  const entry = entries.get(id);
+  if (!entry || entry.fixed || !entry.opened) return;
+  const { cols, rows } = entry.term;
+  const key = `${cols}x${rows}`;
+  if (entry.sent === key) return;
+  entry.sent = key;
+  void api.terminalResize(id, cols, rows).catch(() => {
+    if (entry.sent === key) entry.sent = null;
+  });
+}
+
+/** Call once the PTY exists (it starts at 80×24): gives it the size xterm
+ *  already fitted to, which a resize sent before it existed could not. */
+export function ptyCreated(id: string) {
+  const entry = entries.get(id);
+  if (!entry) return;
+  entry.sent = null;
+  fitXterm(id);
+  pushSize(id);
 }
 
 /** Show a terminal that was started elsewhere (by a phone): its recent
@@ -211,6 +238,7 @@ export function unfixXterm(id: string) {
   const entry = entries.get(id);
   if (!entry) return;
   entry.fixed = null;
+  entry.sent = null;
   fitXterm(id);
 }
 
