@@ -31,6 +31,7 @@ import { useApp } from "@/stores/app";
 import { useLspTrust } from "@/stores/lspTrust";
 import { languageOf } from "@/lib/format";
 import { DiffView } from "@/features/diff/DiffView";
+import { DocumentPreview } from "./DocumentPreview";
 import { Button, EmptyState } from "@/components/ui";
 import { snippetExtension } from "./snippets";
 import { lspExtension } from "./lspExtension";
@@ -121,7 +122,7 @@ function cleanError(e: string): string {
 }
 
 export function EditorPane() {
-  const { tabs, activeKey, setActive, closeTab, update, langOverrides, setLanguage } = useEditor();
+  const { tabs, activeKey, setActive, closeTab, update, langOverrides, setLanguage, reloadPreview } = useEditor();
   const workspaceId = useApp((s) => s.workspace?.id ?? "");
   const fontSize = useApp((s) => s.settings.editor_font_size);
   const theme = useApp((s) => s.settings.theme);
@@ -362,6 +363,16 @@ export function EditorPane() {
         {active?.kind === "diff" && (
           <div className="absolute inset-0">
             <DiffView diff={active.diff} title={active.title} />
+          </div>
+        )}
+        {active?.kind === "preview" && (
+          <div className="absolute inset-0">
+            <DocumentPreview
+              key={`${workspaceId}:${active.path}`}
+              path={active.path}
+              rev={active.rev}
+              onReload={() => reloadPreview(active.key)}
+            />
           </div>
         )}
       </div>

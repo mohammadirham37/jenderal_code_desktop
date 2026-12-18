@@ -33,6 +33,8 @@ use std::path::{Component, Path, PathBuf};
 
 pub const MAX_READ_BYTES: u64 = 2 * 1024 * 1024;
 pub const MAX_WRITE_BYTES: u64 = 4 * 1024 * 1024;
+/// Largest file the editor previews (documents, PDFs, images).
+pub const MAX_PREVIEW_BYTES: u64 = 30 * 1024 * 1024;
 pub const MAX_SEARCH_RESULTS: usize = 100;
 pub const MAX_SEARCH_FILE_BYTES: u64 = 5 * 1024 * 1024;
 
@@ -275,6 +277,23 @@ impl Workspace {
             Ok(s) => Ok(s),
             Err(_) => bail!("file is not valid UTF-8 text: {}", self.rel_string(&abs)),
         }
+    }
+
+    /// Raw bytes of a file for the editor's document/image preview.
+    pub fn read_bytes(&self, rel: &str) -> Result<Vec<u8>> {
+        let abs = self.resolve(rel)?;
+        let meta = fs::metadata(&abs)?;
+        if !meta.is_file() {
+            bail!("not a file: {}", self.rel_string(&abs));
+        }
+        if meta.len() > MAX_PREVIEW_BYTES {
+            bail!(
+                "file too large to preview ({} bytes > {} byte limit)",
+                meta.len(),
+                MAX_PREVIEW_BYTES
+            );
+        }
+        fs::read(&abs).with_context(|| format!("reading {}", abs.display()))
     }
 
     pub fn write_file(&self, rel: &str, content: &str) -> Result<EditOutcome> {
@@ -1233,6 +1252,17 @@ mod tests {
             assert!(write_no_follow(&link, b"b").is_err());
             assert_eq!(w.read_file("real.txt").unwrap(), "a");
         }
+    }
+
+    #[test]
+    fn read_bytes_returns_binary_and_stays_in_workspace() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::open(dir.path()).unwrap();
+        std::fs::write(dir.path().join("a.bin"), [0u8, 1, 2, 255]).unwrap();
+        assert_eq!(ws.read_bytes("a.bin").unwrap(), vec![0u8, 1, 2, 255]);
+        assert!(ws.read_bytes("../outside").is_err());
+        std::fs::create_dir(dir.path().join("d")).unwrap();
+        assert!(ws.read_bytes("d").is_err());
     }
 
     #[test]

@@ -3,6 +3,7 @@
  *  folders and language overrides, and brings back the other project's. */
 import { create } from "zustand";
 import { api, type LspPos } from "@/lib/ipc";
+import { previewKind } from "@/lib/preview";
 import { onWorkspaceRemoved, useApp } from "./app";
 
 export interface FileTab {
@@ -22,7 +23,17 @@ export interface DiffTab {
   diff: string;
 }
 
-export type Tab = FileTab | DiffTab;
+/** Read-only preview of a document, PDF or image (see `lib/preview.ts`). */
+export interface PreviewTab {
+  kind: "preview";
+  key: string;
+  title: string;
+  path: string;
+  /** Bumped by Reload so the preview reads the file again. */
+  rev: number;
+}
+
+export type Tab = FileTab | DiffTab | PreviewTab;
 
 interface EditorState {
   tabs: Tab[];
@@ -41,6 +52,7 @@ interface EditorState {
   /** Open a file with the cursor at an LSP position. */
   openFileAt: (path: string, pos: LspPos) => Promise<void>;
   openDiff: (key: string, title: string, diff: string) => Promise<void>;
+  reloadPreview: (key: string) => void;
   closeTab: (key: string) => void;
   setActive: (key: string) => void;
   update: (path: string, content: string) => void;
@@ -68,6 +80,17 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   openFile: async (path) => {
+    if (previewKind(path)) {
+      const key = `preview:${path}`;
+      set((s) => ({
+        revealTick: s.revealTick + 1,
+        activeKey: key,
+        tabs: s.tabs.some((t) => t.kind === "preview" && t.key === key)
+          ? s.tabs
+          : [...s.tabs, { kind: "preview", key, path, title: path.split("/").pop() || path, rev: 0 }],
+      }));
+      return;
+    }
     const key = fileKey(path);
     const existing = get().tabs.find((t) => t.kind === "file" && fileKey(t.path) === key);
     if (existing) {
@@ -103,6 +126,12 @@ export const useEditor = create<EditorState>((set, get) => ({
       return;
     }
     set((s) => ({ tabs: [...s.tabs, { kind: "diff", key, title, diff }], activeKey: key, revealTick: s.revealTick + 1 }));
+  },
+
+  reloadPreview: (key) => {
+    set((s) => ({
+      tabs: s.tabs.map((t) => (t.kind === "preview" && t.key === key ? { ...t, rev: t.rev + 1 } : t)),
+    }));
   },
 
   closeTab: (key) => {

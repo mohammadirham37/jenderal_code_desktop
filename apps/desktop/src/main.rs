@@ -196,6 +196,7 @@ fn main() {
             // Filesystem
             commands::fs_list,
             commands::fs_read,
+            commands::fs_read_bytes,
             commands::fs_write,
             commands::fs_create,
             commands::fs_delete,

@@ -628,6 +628,8 @@ export const api = {
       paths,
     }),
   fsRead: (path: string) => invoke<{ path: string; content: string }>("fs_read", { path }),
+  /** Raw file bytes for the document/image preview (max 30 MB). */
+  fsReadBytes: (path: string) => invoke<ArrayBuffer>("fs_read_bytes", { path }),
   fsWrite: (path: string, content: string) => invoke<void>("fs_write", { path, content }),
 
   // Editor intelligence (language servers); positions are LspPos.

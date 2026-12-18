@@ -175,6 +175,15 @@ pub async fn fs_read(state: State<'_, AppState>, path: String) -> CmdResult<Read
     .await
 }
 
+/// Raw bytes for the editor's document/image preview (sent as binary, not JSON).
+#[tauri::command]
+pub async fn fs_read_bytes(state: State<'_, AppState>, path: String) -> CmdResult<tauri::ipc::Response> {
+    with_workspace(&state, move |ws| {
+        ws.read_bytes(&path).map(tauri::ipc::Response::new).map_err(err)
+    })
+    .await
+}
+
 #[derive(Serialize)]
 pub struct ReadFileResult {
     pub path: String,

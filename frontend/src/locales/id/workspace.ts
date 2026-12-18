@@ -162,5 +162,18 @@ const strings: Record<string, string> = {
   "{path} — click to view diff": "{path}: klik untuk melihat diff",
   "{path} — click to view file": "{path}: klik untuk melihat file",
   "Changed by the agent in this conversation": "Diubah oleh agen di percakapan ini",
+  // Document preview
+  "Word document": "Dokumen Word",
+  Spreadsheet: "Spreadsheet",
+  Presentation: "Presentasi",
+  PDF: "PDF",
+  Image: "Gambar",
+  "Read-only preview": "Pratinjau (hanya baca)",
+  "Loading preview…": "Memuat pratinjau…",
+  "Could not open this file: {error}": "File ini tidak bisa dibuka: {error}",
+  "This file has no sheets.": "File ini tidak punya sheet.",
+  "Showing the first {rows} rows and {cols} columns.": "Menampilkan {rows} baris dan {cols} kolom pertama.",
+  "Showing the first {n} of {total} pages.": "Menampilkan {n} dari {total} halaman pertama.",
+  "No slides could be read from this file.": "Tidak ada slide yang bisa dibaca dari file ini.",
 };
 export default strings;
