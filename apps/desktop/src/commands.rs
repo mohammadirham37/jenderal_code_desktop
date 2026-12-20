@@ -916,7 +916,7 @@ pub async fn git_commit(state: State<'_, AppState>, message: String) -> CmdResul
 #[tauri::command]
 pub async fn git_push(state: State<'_, AppState>) -> CmdResult<String> {
     with_repo(&state, move |repo| {
-        repo.push(jcode_tool_terminal::user_path::user_path(), std::time::Duration::from_secs(120))
+        repo.push(jcode_tool_terminal::user_path::user_path().as_deref(), std::time::Duration::from_secs(120))
             .map_err(err)
     })
     .await

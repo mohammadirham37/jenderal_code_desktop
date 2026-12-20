@@ -252,6 +252,28 @@ export function pasteXterm(id: string, text: string) {
   entries.get(id)?.term.paste(text);
 }
 
+/** The last `maxLines` non-empty-trailing lines of a terminal's screen and
+ *  scrollback, as plain text. */
+export function tailXterm(id: string, maxLines = 80): string {
+  const buf = entries.get(id)?.term.buffer.active;
+  if (!buf) return "";
+  const lines: string[] = [];
+  // Walking up: a wrapped row continues the row above it.
+  let carry = "";
+  for (let i = buf.length - 1; i >= 0 && lines.length < maxLines; i--) {
+    const line = buf.getLine(i);
+    if (!line) continue;
+    const text = line.translateToString(true) + carry;
+    if (line.isWrapped) {
+      carry = text;
+      continue;
+    }
+    carry = "";
+    if (text.trim() || lines.length) lines.push(text);
+  }
+  return lines.reverse().join("\n").trimEnd();
+}
+
 export function writeXterm(id: string, text: string) {
   entries.get(id)?.term.write(text);
 }

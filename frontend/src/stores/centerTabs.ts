@@ -29,6 +29,10 @@ export interface CenterTab {
   /** Runs an agent's installer; not saved, and the agent list is checked
    *  again when it ends. */
   install?: boolean;
+  /** Agent id an install tab installs. */
+  installFor?: string;
+  /** Exit status of the process (null: killed by a signal / unknown). */
+  exitCode?: number | null;
 }
 
 interface ParkedTabs {
@@ -137,7 +141,7 @@ export const useCenterTabs = create<CenterTabsState>((set, get) => {
     if (!exitListening) {
       exitListening = true;
       void events.terminalExit((e) => {
-        patch(e.terminal_id, { exited: true });
+        patch(e.terminal_id, { exited: true, exitCode: e.code });
         const s = get();
         const all = [...s.tabs, ...Object.values(s.parked).flatMap((p) => p.tabs)];
         if (all.some((t) => t.id === e.terminal_id && t.install)) {
@@ -204,14 +208,21 @@ export const useCenterTabs = create<CenterTabsState>((set, get) => {
     installAgent: (agent) => {
       const command = agent.install_command?.trim();
       if (!command) return Promise.resolve();
-      return open({ id: newTabId(), title: t("Install {name}", { name: agent.name }), command, install: true, exited: false });
+      return open({
+        id: newTabId(),
+        title: t("Install {name}", { name: agent.name }),
+        command,
+        install: true,
+        installFor: agent.id,
+        exited: false,
+      });
     },
 
     restart: async (id) => {
       const tab = get().tabs.find((t) => t.id === id);
       if (!tab) return;
       // A restarted phone tab is a desktop tab: sized by the desktop.
-      patch(id, { exited: false, error: undefined, remote: false });
+      patch(id, { exited: false, error: undefined, remote: false, exitCode: undefined });
       const r = await registry();
       r.unfixXterm(id);
       r.writeXterm(id, "\r\n\x1b[90m[restarted]\x1b[0m\r\n");

@@ -172,7 +172,18 @@ pub fn hide_console_async(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
+/// Re-resolves the login-shell PATH when a command ends (however it ends):
+/// it may have installed a tool the next command uses.
+struct RefreshPathOnDrop;
+
+impl Drop for RefreshPathOnDrop {
+    fn drop(&mut self) {
+        user_path::refresh_soon();
+    }
+}
+
 pub async fn run_exec(spec: &ExecSpec, cancel: &CancelToken) -> Result<ExecResult> {
+    let _refresh_path = RefreshPathOnDrop;
     let started = Instant::now();
     let (prog, args) = shell_invocation(&spec.command);
     let mut cmd = Command::new(prog);

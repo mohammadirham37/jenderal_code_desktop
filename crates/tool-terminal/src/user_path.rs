@@ -1,18 +1,25 @@
 //! The user's login-shell PATH for agent commands. Apps started from Finder
 //! inherit a minimal PATH (`/usr/bin:/bin:...`), so tools installed through
-//! Homebrew, nvm, Herd, etc. are missing. The PATH is resolved once in the
-//! background and stored here; until then (or if it fails) commands use the
-//! process PATH.
+//! Homebrew, nvm, Herd, etc. are missing. The PATH is resolved in the
+//! background at startup and again (at most every [`REFRESH_AFTER`]) after
+//! agent commands, so a tool an agent just installed is found by the next
+//! one; until then (or if it fails) commands use the process PATH. Windows
+//! reads the registry each time instead ([`fresh_windows_path`]).
 
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 const START: &str = "__JC_PATH_START__";
 const END: &str = "__JC_PATH_END__";
 const TIMEOUT: Duration = Duration::from_secs(3);
 
-static USER_PATH: OnceLock<String> = OnceLock::new();
+const REFRESH_AFTER: Duration = Duration::from_secs(10);
+
+static USER_PATH: RwLock<Option<String>> = RwLock::new(None);
+static LAST_RESOLVED: Mutex<Option<Instant>> = Mutex::new(None);
+static REFRESHING: AtomicBool = AtomicBool::new(false);
 
 /// Flags that start `shell` the way the OS terminal does, so it sees the
 /// same PATH: login + interactive (`-l -i`), except bash on Linux, which
@@ -33,21 +40,51 @@ fn shell_args_for(shell: &str, linux: bool) -> &'static [&'static str] {
     }
 }
 
-/// The resolved PATH, if [`init_from_login_shell`] has finished.
-pub fn user_path() -> Option<&'static str> {
-    USER_PATH.get().map(String::as_str)
+/// The PATH for programs the app starts: the resolved login-shell PATH
+/// (once [`init_from_login_shell`] has finished), or on Windows the PATH a
+/// new terminal would get.
+pub fn user_path() -> Option<String> {
+    if cfg!(windows) {
+        return fresh_windows_path();
+    }
+    USER_PATH.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Resolve the login-shell PATH again in the background unless that
+/// happened recently (called after agent commands, which may install
+/// tools or add them to `~/.zshrc`).
+pub fn refresh_soon() {
+    if cfg!(windows) {
+        return;
+    }
+    let recent = LAST_RESOLVED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some_and(|t| t.elapsed() < REFRESH_AFTER);
+    if recent || REFRESHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        resolve();
+        REFRESHING.store(false, Ordering::SeqCst);
+    });
+}
+
+fn resolve() {
+    let current = std::env::var("PATH").unwrap_or_default();
+    if let Some(login) = login_shell_path() {
+        *USER_PATH.write().unwrap_or_else(|e| e.into_inner()) = Some(merge_paths(&login, &current));
+    }
+    *LAST_RESOLVED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
 }
 
 /// Resolve the login-shell PATH and store it merged with the process PATH.
 /// Blocking (up to a few seconds): call it from a background thread.
 pub fn init_from_login_shell() {
-    if cfg!(windows) || USER_PATH.get().is_some() {
+    if cfg!(windows) || USER_PATH.read().unwrap_or_else(|e| e.into_inner()).is_some() {
         return;
     }
-    let current = std::env::var("PATH").unwrap_or_default();
-    if let Some(login) = login_shell_path() {
-        let _ = USER_PATH.set(merge_paths(&login, &current));
-    }
+    resolve();
 }
 
 fn login_shell_path() -> Option<String> {

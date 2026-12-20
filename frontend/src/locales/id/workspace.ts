@@ -175,5 +175,24 @@ const strings: Record<string, string> = {
   "Showing the first {rows} rows and {cols} columns.": "Menampilkan {rows} baris dan {cols} kolom pertama.",
   "Showing the first {n} of {total} pages.": "Menampilkan {n} dari {total} halaman pertama.",
   "No slides could be read from this file.": "Tidak ada slide yang bisa dibaca dari file ini.",
+  // Agent install result + help from the chat
+  "Installing {name} failed (exit code {code}).": "Pemasangan {name} gagal (kode keluar {code}).",
+  "{name} was not found after installing.": "{name} tidak ditemukan setelah dipasang.",
+  "Checking whether {name} is installed…": "Memeriksa apakah {name} sudah terpasang…",
+  "{name} is installed.": "{name} sudah terpasang.",
+  "Open {name}": "Buka {name}",
+  "Opens a new chat with the install command and its output, so the AI can find and fix the problem.":
+    "Membuka chat baru berisi perintah pemasangan dan hasilnya, agar AI bisa mencari dan memperbaiki masalahnya.",
+  "Ask JenderalCode AI for help": "Minta bantuan JenderalCode AI",
+  "Run again": "Jalankan lagi",
+  "Help me install {name} on this computer ({os}).": "Bantu saya memasang {name} di komputer ini ({os}).",
+  "The installer finished, but `{program}` is still not found.": "Pemasangan selesai, tetapi `{program}` masih tidak ditemukan.",
+  "The installer stopped before it finished.": "Pemasangan berhenti sebelum selesai.",
+  "The installer failed with exit code {code}.": "Pemasangan gagal dengan kode keluar {code}.",
+  "Install command:": "Perintah pemasangan:",
+  "End of the installer output:": "Bagian akhir output pemasangan:",
+  "(no output)": "(tidak ada output)",
+  "Find out why it failed and fix it: run the commands needed (install missing tools such as Node.js if necessary), then check that `{program} --version` works. Explain briefly what you did.":
+    "Cari tahu penyebab gagalnya lalu perbaiki: jalankan perintah yang diperlukan (pasang alat yang kurang seperti Node.js bila perlu), lalu pastikan `{program} --version` berjalan. Jelaskan singkat apa yang kamu lakukan.",
 };
 export default strings;

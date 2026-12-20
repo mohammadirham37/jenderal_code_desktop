@@ -5,7 +5,7 @@
  *  tabs and the active tab carry over when the layout is switched. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { Bot, Download, Loader2, MessageSquare, Plus, RotateCcw, Settings, ShieldOff, Smartphone, Terminal as TerminalIcon, X } from "lucide-react";
+import { Bot, CheckCircle2, Download, Loader2, MessageSquare, Plus, RotateCcw, Settings, ShieldOff, Smartphone, Terminal as TerminalIcon, X } from "lucide-react";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { useApp } from "@/stores/app";
 import { CHAT_TAB, useCenterTabs, type CenterTab } from "@/stores/centerTabs";
@@ -15,6 +15,7 @@ import { AgentUsageButton } from "./AgentUsage";
 import { confirmAction } from "@/lib/confirm";
 import { useAgentActivity } from "@/stores/agentActivity";
 import { t } from "@/lib/i18n";
+import { askInstallHelp } from "@/lib/agentInstallHelp";
 
 export function CenterColumn({
   leading,
@@ -119,7 +120,9 @@ async function confirmClose(tab: CenterTab) {
 function TerminalTabBody({ tab, active }: { tab: CenterTab; active: boolean }) {
   return (
     <div className={`absolute inset-0 flex-col ${active ? "flex" : "hidden"}`}>
-      {tab.exited && (
+      {tab.exited && tab.install && !tab.error ? (
+        <InstallResult tab={tab} />
+      ) : tab.exited && (
         <div className="flex shrink-0 items-center gap-2 border-b border-neutral-200 px-3 py-1 font-mono text-[13px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
           <span className={`min-w-0 flex-1 truncate ${tab.error ? "text-red-600 dark:text-red-400" : ""}`}>
             {tab.error ?? t("Process exited")}
@@ -132,6 +135,76 @@ function TerminalTabBody({ tab, active }: { tab: CenterTab; active: boolean }) {
       <div className="relative min-h-0 flex-1">
         <LazyXtermView terminalId={tab.id} active={active} />
       </div>
+    </div>
+  );
+}
+
+/** End of an agent's install tab: open the agent, or get help from the
+ *  built-in chat when the installer failed or the program is still missing. */
+function InstallResult({ tab }: { tab: CenterTab }) {
+  const agent = useApp((s) => s.settings.agent_clis.find((a) => a.id === tab.installFor));
+  const installed = useCenterTabs((s) => (tab.installFor && s.installed ? s.installed[tab.installFor] : undefined));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = agent?.name ?? tab.title;
+  const ok = installed === true && (tab.exitCode === 0 || tab.exitCode == null);
+  const checking = installed === undefined;
+  const failedText =
+    tab.exitCode != null && tab.exitCode !== 0
+      ? t("Installing {name} failed (exit code {code}).", { name, code: String(tab.exitCode) })
+      : t("{name} was not found after installing.", { name });
+
+  return (
+    <div
+      className={`flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1.5 text-[13px] ${
+        ok
+          ? "border-accent-500/30 bg-accent-500/10 text-accent-700 dark:text-accent-300"
+          : checking
+            ? "border-neutral-200 text-neutral-500 dark:border-neutral-800"
+            : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+      }`}
+    >
+      {checking ? (
+        <span className="flex flex-1 items-center gap-1.5">
+          <Loader2 size={12} className="animate-spin" /> {t("Checking whether {name} is installed…", { name })}
+        </span>
+      ) : ok ? (
+        <>
+          <span className="flex flex-1 items-center gap-1.5">
+            <CheckCircle2 size={13} /> {t("{name} is installed.", { name })}
+          </span>
+          {agent && (
+            <Button size="sm" onClick={() => void useCenterTabs.getState().openAgent(agent)}>
+              <Bot size={11} /> {t("Open {name}", { name })}
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1">
+            {failedText} {error && <span className="font-mono text-[12px]">{error}</span>}
+          </span>
+          {agent && (
+            <Button
+              size="sm"
+              disabled={busy}
+              title={t("Opens a new chat with the install command and its output, so the AI can find and fix the problem.")}
+              onClick={() => {
+                setBusy(true);
+                setError(null);
+                askInstallHelp(agent, tab)
+                  .catch((e) => setError(String(e)))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              {busy ? <Loader2 size={11} className="animate-spin" /> : <MessageSquare size={11} />} {t("Ask JenderalCode AI for help")}
+            </Button>
+          )}
+        </>
+      )}
+      <Button size="sm" variant="ghost" onClick={() => void useCenterTabs.getState().restart(tab.id)}>
+        <RotateCcw size={11} /> {t("Run again")}
+      </Button>
     </div>
   );
 }
@@ -190,7 +263,9 @@ function NewTabMenu() {
 
   useEffect(() => {
     if (!open) return;
-    if (useCenterTabs.getState().installed === null) void useCenterTabs.getState().detectInstalled();
+    // Checked on every open: an agent installed outside its install tab
+    // (from the chat, another terminal) shows up without a restart.
+    void useCenterTabs.getState().detectInstalled();
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
