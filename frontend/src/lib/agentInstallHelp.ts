@@ -1,6 +1,7 @@
 /** "Ask JenderalCode AI for help" after an agent CLI failed to install:
  *  opens a new chat (on the Cloud model when signed in) with the install
- *  command, the OS and the end of the install tab's output, and sends it. */
+ *  command, the OS and the end of the install tab's output, and sends it.
+ *  Signed out, it waits for the Cloud sign-in and then sends. */
 import type { AgentCli } from "@/lib/ipc";
 import { CLOUD_DEFAULT_MODEL, CLOUD_PROVIDER_ID } from "@/lib/cloud";
 import { useApp } from "@/stores/app";
@@ -50,17 +51,38 @@ export function installHelpPrompt(agent: AgentCli, command: string, exitCode: nu
   ].join("\n");
 }
 
+/** A request made while signed out; sent once the user signs in to Cloud
+ *  (from the chat's sign-in gate) if the same project is still open. */
+let pending: { workspaceId: string; prompt: string; at: number } | null = null;
+const PENDING_FOR_MS = 15 * 60 * 1000;
+
+useCloud.subscribe((s, prev) => {
+  if (!s.account || prev.account || !pending) return;
+  const p = pending;
+  pending = null;
+  if (Date.now() - p.at > PENDING_FOR_MS || useApp.getState().workspace?.id !== p.workspaceId) return;
+  void send(p.workspaceId, p.prompt).catch(() => {});
+});
+
+async function send(workspaceId: string, prompt: string) {
+  const sessionId = await useChat.getState().newSession(workspaceId, undefined, CLOUD_PROVIDER_ID, CLOUD_DEFAULT_MODEL);
+  useCenterTabs.getState().setActive(CHAT_TAB);
+  await useChat.getState().sendTo(sessionId, prompt, []);
+}
+
 export async function askInstallHelp(agent: AgentCli, tab: CenterTab): Promise<void> {
   const ws = useApp.getState().workspace?.id;
   if (!ws) throw new Error("no open project");
   const { tailXterm } = await import("@/features/terminal/xtermRegistry");
   const prompt = installHelpPrompt(agent, tab.command ?? agent.install_command ?? "", tab.exitCode, tailXterm(tab.id));
-  const signedIn = !!useCloud.getState().account;
-  const chat = useChat.getState();
-  const sessionId = signedIn
-    ? await chat.newSession(ws, undefined, CLOUD_PROVIDER_ID, CLOUD_DEFAULT_MODEL)
-    : await chat.newSession(ws);
+  if (useCloud.getState().account) {
+    pending = null;
+    await send(ws, prompt);
+    return;
+  }
+  // Signed out: the chat shows its sign-in gate; the request goes out by
+  // itself once the sign-in succeeds.
+  pending = { workspaceId: ws, prompt, at: Date.now() };
+  await useChat.getState().newSession(ws);
   useCenterTabs.getState().setActive(CHAT_TAB);
-  // Without a Cloud sign-in the chat shows its sign-in gate instead.
-  if (signedIn) await useChat.getState().sendTo(sessionId, prompt, []);
 }
