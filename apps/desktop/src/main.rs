@@ -17,6 +17,7 @@ mod remote_ops;
 mod remote_http;
 mod sink;
 mod state;
+mod sysmon;
 mod terminal;
 mod watcher;
 
@@ -197,6 +198,7 @@ fn main() {
             commands::fs_list,
             commands::fs_read,
             commands::fs_read_bytes,
+            commands::system_stats,
             commands::fs_write,
             commands::fs_create,
             commands::fs_delete,

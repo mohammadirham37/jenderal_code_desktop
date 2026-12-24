@@ -15,6 +15,7 @@ import { useApp, type LayoutMode } from "@/stores/app";
 import { IconButton } from "@/components/ui";
 import { UpdateButton } from "@/components/UpdateButton";
 import { t } from "@/lib/i18n";
+import { SystemMonitor } from "./SystemMonitor";
 
 export function WorkspacePage() {
   const workspace = useApp((s) => s.workspace);
@@ -129,7 +130,10 @@ function CodeLayout() {
             <button className={tabClass("browser")} onClick={() => showTab("browser")}>
               <Globe size={11} /> {t("Browser")}
             </button>
-            <IconButton className="ml-auto self-center" title={t("Hide bottom panel")} onClick={() => setBottomOpen(false)}>
+            <div className="ml-auto flex items-stretch">
+              <SystemMonitor active={bottomOpen} />
+            </div>
+            <IconButton className="self-center" title={t("Hide bottom panel")} onClick={() => setBottomOpen(false)}>
               <PanelBottomClose size={13} />
             </IconButton>
           </div>
@@ -156,6 +160,9 @@ function CodeLayout() {
             <button className={tabClass("browser")} onClick={() => showTab("browser")}>
               <Globe size={11} /> {t("Browser")}
             </button>
+            <div className="ml-auto flex items-stretch">
+              <SystemMonitor active />
+            </div>
           </div>
         )}
       </div>

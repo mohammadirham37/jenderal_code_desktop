@@ -532,6 +532,25 @@ export interface RemoteTerminalEvent {
   bypass: boolean;
 }
 
+export interface ProcessGroup {
+  name: string;
+  count: number;
+  cpu_percent: number;
+  mem_bytes: number;
+}
+
+export interface SystemStats {
+  /** Whole machine, 0–100. */
+  cpu_percent: number;
+  cpu_count: number;
+  mem_used: number;
+  mem_total: number;
+  /** Busiest GPU, 0–100; null when this system cannot report it. */
+  gpu_percent: number | null;
+  /** JenderalCode and the programs it started (only with `detail`). */
+  app: { cpu_percent: number; mem_bytes: number; processes: ProcessGroup[] } | null;
+}
+
 export interface TerminalExitEvent {
   terminal_id: string;
   code: number | null;
@@ -628,6 +647,8 @@ export const api = {
       paths,
     }),
   fsRead: (path: string) => invoke<{ path: string; content: string }>("fs_read", { path }),
+  /** CPU / RAM / GPU load; `detail` adds JenderalCode's own processes. */
+  systemStats: (detail = false) => invoke<SystemStats>("system_stats", { detail }),
   /** Raw file bytes for the document/image preview (max 30 MB). */
   fsReadBytes: (path: string) => invoke<ArrayBuffer>("fs_read_bytes", { path }),
   fsWrite: (path: string, content: string) => invoke<void>("fs_write", { path, content }),

@@ -194,5 +194,12 @@ const strings: Record<string, string> = {
   "(no output)": "(tidak ada output)",
   "Find out why it failed and fix it: run the commands needed (install missing tools such as Node.js if necessary), then check that `{program} --version` works. Explain briefly what you did.":
     "Cari tahu penyebab gagalnya lalu perbaiki: jalankan perintah yang diperlukan (pasang alat yang kurang seperti Node.js bila perlu), lalu pastikan `{program} --version` berjalan. Jelaskan singkat apa yang kamu lakukan.",
+  // System monitor (bottom panel)
+  "System load": "Beban sistem",
+  "This computer": "Komputer ini",
+  "CPU ({n} cores)": "CPU ({n} core)",
+  "not available": "tidak tersedia",
+  "JenderalCode and the programs it started": "JenderalCode dan program yang dijalankannya",
+  Total: "Total",
 };
 export default strings;

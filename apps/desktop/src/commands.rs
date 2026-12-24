@@ -175,6 +175,12 @@ pub async fn fs_read(state: State<'_, AppState>, path: String) -> CmdResult<Read
     .await
 }
 
+/// CPU / RAM / GPU load for the bottom panel's monitor (see `sysmon.rs`).
+#[tauri::command]
+pub async fn system_stats(detail: Option<bool>) -> CmdResult<crate::sysmon::SystemStats> {
+    blocking(move || crate::sysmon::stats(detail.unwrap_or(false))).await
+}
+
 /// Raw bytes for the editor's document/image preview (sent as binary, not JSON).
 #[tauri::command]
 pub async fn fs_read_bytes(state: State<'_, AppState>, path: String) -> CmdResult<tauri::ipc::Response> {
