@@ -1,4 +1,5 @@
-/** CPU / RAM / GPU meters in the bottom panel's tab strip. Polls
+/** CPU / RAM / GPU meters: Code layout's bottom-panel tab strip and the Chat
+ *  layout's status bar. Polls
  *  `system_stats` every 2 s only while `active` and the window is visible;
  *  the popover adds what JenderalCode and the programs it started (shells,
  *  agent CLIs, language servers, dev servers) use. */
