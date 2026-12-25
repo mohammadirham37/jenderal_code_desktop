@@ -360,6 +360,7 @@ dibaca.
 |---|---|---|
 | `fs.list` | `{workspace_id, path, show_hidden?:bool}` | `{entries:[FileEntry]}`. `path:""` = root. |
 | `fs.read` | `{workspace_id, path}` | `{path, content, size}`. File > 512 KiB atau biner → `bad_request`. |
+| `fs.read_bytes` | `{workspace_id, path, offset?}` | `{path, size, offset, data:b64, done:bool}`. Isi file apa adanya (gambar, PDF, dokumen Office) untuk pratinjau, potongan ≤ 384 KiB mulai `offset` (default 0); ponsel meminta potongan berikutnya dengan `offset` + panjang data sampai `done`. File > 30 MiB, file rahasia, atau di luar proyek → `bad_request`. Desktop lama menjawab `bad_request` "unknown method". |
 | `fs.write` | `{workspace_id, path, content}` | `{}`. Butuh `edit`. Konten ≤ 512 KiB. |
 | `fs.create` | `{workspace_id, path, is_dir:bool}` | `{}`. Butuh `edit`. |
 | `fs.delete` | `{workspace_id, path}` | `{}`. Butuh `edit`. |

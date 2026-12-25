@@ -13,6 +13,9 @@ use std::path::Path;
 
 // Below the relay's 1 MiB frame once JSON-escaped, sealed and base64-encoded.
 const MAX_FILE_BYTES: usize = 512 * 1024;
+/// `fs.read_bytes` piece size: base64 of it stays well under the relay's
+/// 1 MiB frame once encrypted (same as `http.read`).
+const BYTES_CHUNK: usize = 384 * 1024;
 const MAX_DIFF_BYTES: usize = 512 * 1024;
 
 pub fn bad(msg: impl Into<String>) -> AppError {
@@ -218,6 +221,22 @@ pub fn dispatch(db: &Db, method: &str, params: &Value, can_edit: bool) -> Option
                 return Err(bad("file is larger than 512 KiB"));
             }
             Ok(json!({ "path": path, "size": content.len(), "content": content }))
+        })(),
+        "fs.read_bytes" => (|| {
+            use base64::Engine;
+            let ws = workspace(db, params)?;
+            let path = str_param(params, "path")?;
+            check_not_sensitive(&ws, path)?;
+            let offset = params.get("offset").and_then(|v| v.as_u64()).unwrap_or(0);
+            let (size, data) = ws.read_range(path, offset, BYTES_CHUNK).map_err(|e| bad(format!("{e:#}")))?;
+            let done = offset + data.len() as u64 >= size;
+            Ok(json!({
+                "path": path,
+                "size": size,
+                "offset": offset,
+                "data": base64::engine::general_purpose::STANDARD.encode(&data),
+                "done": done,
+            }))
         })(),
         "fs.write" => edit().and_then(|_| {
             let ws = workspace(db, params)?;
@@ -442,6 +461,14 @@ mod tests {
         let env = dispatch(&db, "fs.read", &json!({ "workspace_id": wid, "path": ".env" }), false).unwrap();
         assert_eq!(env.unwrap_err().code, "bad_request");
         let escape = dispatch(&db, "fs.read", &json!({ "workspace_id": wid, "path": "../t.db" }), false).unwrap();
+        assert!(escape.is_err());
+
+        let bytes = dispatch(&db, "fs.read_bytes", &json!({ "workspace_id": wid, "path": "src/main.rs" }), false).unwrap().unwrap();
+        assert_eq!((bytes["size"].as_u64(), bytes["done"].as_bool()), (Some(13), Some(true)));
+        assert_eq!(bytes["data"], "Zm4gbWFpbigpIHt9Cg==");
+        let env = dispatch(&db, "fs.read_bytes", &json!({ "workspace_id": wid, "path": ".env" }), false).unwrap();
+        assert_eq!(env.unwrap_err().code, "bad_request");
+        let escape = dispatch(&db, "fs.read_bytes", &json!({ "workspace_id": wid, "path": "../t.db" }), false).unwrap();
         assert!(escape.is_err());
     }
 

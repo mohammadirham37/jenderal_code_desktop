@@ -296,6 +296,33 @@ impl Workspace {
         fs::read(&abs).with_context(|| format!("reading {}", abs.display()))
     }
 
+    /// Up to `len` bytes of a file from `offset`, plus the file's size, for
+    /// previews fetched in pieces (the phone). Same limits as `read_bytes`.
+    pub fn read_range(&self, rel: &str, offset: u64, len: usize) -> Result<(u64, Vec<u8>)> {
+        use std::io::{Read, Seek, SeekFrom};
+        let abs = self.resolve(rel)?;
+        let mut file = fs::File::open(&abs).with_context(|| format!("opening {}", abs.display()))?;
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            bail!("not a file: {}", self.rel_string(&abs));
+        }
+        if meta.len() > MAX_PREVIEW_BYTES {
+            bail!(
+                "file too large to preview ({} bytes > {} byte limit)",
+                meta.len(),
+                MAX_PREVIEW_BYTES
+            );
+        }
+        let size = meta.len();
+        if offset >= size {
+            return Ok((size, Vec::new()));
+        }
+        file.seek(SeekFrom::Start(offset))?;
+        let mut buf = Vec::with_capacity(len.min((size - offset) as usize));
+        file.take(len as u64).read_to_end(&mut buf)?;
+        Ok((size, buf))
+    }
+
     pub fn write_file(&self, rel: &str, content: &str) -> Result<EditOutcome> {
         if content.len() as u64 > MAX_WRITE_BYTES {
             bail!("content too large ({} bytes)", content.len());
@@ -1252,6 +1279,20 @@ mod tests {
             assert!(write_no_follow(&link, b"b").is_err());
             assert_eq!(w.read_file("real.txt").unwrap(), "a");
         }
+    }
+
+    #[test]
+    fn read_range_reads_pieces() {
+        let dir = tempfile::tempdir().unwrap();
+        let data: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
+        fs::write(dir.path().join("a.bin"), &data).unwrap();
+        let ws = Workspace::open(dir.path()).unwrap();
+        let (size, first) = ws.read_range("a.bin", 0, 400).unwrap();
+        assert_eq!((size, first.as_slice()), (1000, &data[..400]));
+        let (_, last) = ws.read_range("a.bin", 800, 400).unwrap();
+        assert_eq!(last.as_slice(), &data[800..]);
+        assert!(ws.read_range("a.bin", 1000, 400).unwrap().1.is_empty());
+        assert!(ws.read_range("../x", 0, 10).is_err());
     }
 
     #[test]
