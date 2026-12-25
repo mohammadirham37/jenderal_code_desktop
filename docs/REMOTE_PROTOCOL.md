@@ -308,7 +308,7 @@ terminal yang dibuka dari ponsel.
 | `terminal.open` | `{workspace_id, cols, rows}` | `{terminal:Terminal}`. Shell baru di folder proyek (`origin:"remote"`, maks. 6 per desktop, termasuk sesi agent CLI §6.9). Desktop juga menampilkannya sebagai tab proyek itu (PTY yang sama). Ukurannya tetap mengikuti ponsel. |
 | `terminal.attach` | `{terminal_id}` | `{terminal:Terminal, scrollback:string}`. Output terakhir (≤ 128 KiB), lalu event `terminal.data`/`terminal.exit`/`terminal.resized` mulai dikirim. |
 | `terminal.detach` | `{terminal_id}` | `{}` |
-| `terminal.input` | `{terminal_id, data}` | `{}`. Teks yang diketik (≤ 64 KiB), termasuk escape sequence tombol. |
+| `terminal.input` | `{terminal_id, data}` | `{}`. Teks yang diketik (≤ 64 KiB), termasuk escape sequence tombol. Desktop menulisnya ke PTY satu per satu sesuai urutan datang. |
 | `terminal.resize` | `{terminal_id, cols, rows}` | `{}`. Hanya `origin:"remote"`; tab desktop → `not_allowed` (ponsel menampilkan ukuran desktop). |
 | `terminal.close` | `{terminal_id}` | `{}`. Hanya `origin:"remote"`. |
 

@@ -165,6 +165,9 @@ pub struct RemoteController {
     /// Agents working right now, as the desktop's project list shows them
     /// (reported by the webview, `remote_set_activity`; §6.3 `activity`).
     activity: Mutex<Vec<AgentActivity>>,
+    /// `terminal.input` requests, handled one at a time in arrival order.
+    /// Spawning a task per keystroke let writes reach the PTY out of order.
+    input_queue: OnceLock<tokio::sync::mpsc::UnboundedSender<(String, String, Value)>>,
 }
 
 /// One agent at work: a built-in chat session or an agent-CLI terminal.
@@ -249,6 +252,7 @@ impl RemoteController {
                     }
                 }),
                 reconnect_lock: tokio::sync::Mutex::new(()),
+                input_queue: OnceLock::new(),
             }
         })
     }
@@ -562,6 +566,11 @@ impl RemoteController {
             return;
         };
         self.lock().online.insert(from.clone());
+        if method == "terminal.input" {
+            // Messages arrive here in the phone's order; one worker keeps it.
+            let _ = self.input_queue().send((from, id, params));
+            return;
+        }
         let me = self.arc();
         tauri::async_runtime::spawn(async move {
             let res = match me.handle_request(&from, &method, params).await {
@@ -570,6 +579,24 @@ impl RemoteController {
             };
             me.send_to(&from, &res);
         });
+    }
+
+    fn input_queue(&self) -> &tokio::sync::mpsc::UnboundedSender<(String, String, Value)> {
+        self.input_queue.get_or_init(|| {
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(String, String, Value)>();
+            let me = self.me.clone();
+            tauri::async_runtime::spawn(async move {
+                while let Some((from, id, params)) = rx.recv().await {
+                    let Some(c) = me.upgrade() else { break };
+                    let res = match c.handle_request(&from, "terminal.input", params).await {
+                        Ok(v) => AppMessage::ok(id, v),
+                        Err(e) => AppMessage::err(id, e),
+                    };
+                    c.send_to(&from, &res);
+                }
+            });
+            tx
+        })
     }
 
     fn send_to(&self, peer: &str, m: &AppMessage) {
