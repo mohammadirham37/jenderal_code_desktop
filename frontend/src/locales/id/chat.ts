@@ -12,8 +12,8 @@ const strings: Record<string, string> = {
   "File edits apply immediately; commands and deletions still ask.":
     "Edit file langsung diterapkan; perintah dan penghapusan tetap ditanyakan.",
   "Full access": "Akses penuh",
-  "Always allow — no prompts at all. Edits, deletions, commands, git push/pull, and sensitive files like .env run automatically. Only catastrophic commands (rm -rf /, mkfs, …) and writes outside the project stay blocked.":
-    "Selalu izinkan, tanpa konfirmasi sama sekali. Edit, penghapusan, perintah, git push/pull, dan file sensitif seperti .env berjalan otomatis. Hanya perintah berbahaya (rm -rf /, mkfs, …) dan penulisan di luar proyek yang tetap diblokir.",
+  "Always allow — no prompts at all. Edits, deletions, commands, git push/pull, sensitive files like .env and files outside the project run automatically. Only catastrophic commands (rm -rf /, mkfs, …), system folders and secret files outside the project stay blocked.":
+    "Selalu izinkan, tanpa konfirmasi sama sekali. Edit, penghapusan, perintah, git push/pull, file sensitif seperti .env, dan file di luar proyek berjalan otomatis. Hanya perintah berbahaya (rm -rf /, mkfs, …), folder sistem, dan file rahasia di luar proyek yang tetap diblokir.",
   active: "aktif",
   // Suggestions
   "Explain the architecture of this project": "Jelaskan arsitektur proyek ini",
@@ -133,8 +133,8 @@ const strings: Record<string, string> = {
   "Allow once": "Izinkan sekali",
   "Allow MCP tools for this session": "Izinkan tool MCP untuk sesi ini",
   "Allow for this session": "Izinkan untuk sesi ini",
-  "Approve this and everything else for the rest of the session — no more prompts. Catastrophic commands and writes outside the project stay blocked.":
-    "Setujui ini dan semua lainnya selama sisa sesi, tanpa konfirmasi lagi. Perintah berbahaya dan penulisan di luar proyek tetap diblokir.",
+  "Approve this and everything else for the rest of the session — no more prompts. Catastrophic commands, system folders and secret files outside the project stay blocked.":
+    "Setujui ini dan semua lainnya selama sisa sesi, tanpa konfirmasi lagi. Perintah berbahaya, folder sistem, dan file rahasia di luar proyek tetap diblokir.",
   Deny: "Tolak",
   Approved: "Disetujui",
   Denied: "Ditolak",

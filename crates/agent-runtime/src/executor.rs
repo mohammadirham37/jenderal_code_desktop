@@ -188,7 +188,7 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
              the number prefix is not part of the file. Returns up to 2000 lines; use offset/limit for \
              long files. Read several files in one response when you need them.",
             json!({
-                "path": {"type": "string", "description": "File path relative to the workspace root (or absolute inside it)"},
+                "path": {"type": "string", "description": "File path relative to the workspace root, or absolute (outside the workspace needs approval)"},
                 "offset": {"type": "integer", "description": "1-based line number to start from (default 1)"},
                 "limit": {"type": "integer", "description": "Maximum number of lines to return (default 2000)"}
             }),
@@ -197,7 +197,7 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
         spec(
             "fs_list",
             "List entries of a directory (one level). Omit path for the workspace root.",
-            json!({"path": {"type": "string", "description": "Directory path; defaults to the workspace root"}}),
+            json!({"path": {"type": "string", "description": "Directory path; defaults to the workspace root. Absolute paths outside it need approval"}}),
             &[],
         ),
         spec(
@@ -431,7 +431,7 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
         ));
         specs.push(spec(
             "fs_delete",
-            "Delete a file or directory inside the workspace.",
+            "Delete a file or directory (outside the workspace needs approval).",
             json!({"path": {"type": "string"}}),
             &["path"],
         ));
@@ -593,6 +593,8 @@ struct ClassifiedPath {
 /// If resolution fails the path is treated as outside the workspace
 /// (writes/deletes are then denied, reads need approval).
 fn classify_path(ws: &Workspace, input: &str) -> ClassifiedPath {
+    let expanded = expand_home(input);
+    let input = expanded.as_str();
     let trimmed = trim_model_path(input);
     let raw_sensitive = is_sensitive_path(Path::new(trimmed));
     match ws.resolve(input) {
@@ -630,6 +632,14 @@ pub fn classify(name: &str, args: &Value, ctx: &ToolContext) -> Result<Action> {
         }
         // `todo_write` only echoes its arguments and `question` only talks to
         // the user: classify them as plain reads.
+        "fs_list" | "fs_search" if get_str_opt(args, "path").is_some_and(|p| !p.trim().is_empty()) => {
+            let c = classify_path(&ctx.workspace, &get_str(args, "path")?);
+            if c.inside {
+                Ok(Action::ReadFile { path: ctx.workspace.root().to_path_buf(), sensitive: false })
+            } else {
+                Ok(Action::ReadOutsideWorkspace { path: c.path })
+            }
+        }
         "fs_list" | "glob_files" | "fs_search" | "git_status" | "git_diff" | "git_log" | "todo_write" | "todo_read"
         | "task" | "skill" | "question" => {
             // Read-only tools: reads stay inside the workspace (enforced at
@@ -661,7 +671,10 @@ pub fn classify(name: &str, args: &Value, ctx: &ToolContext) -> Result<Action> {
                     let Some(input) = input else { continue };
                     let c = classify_path(&ctx.workspace, input);
                     if !c.inside {
-                        return Ok(Action::WriteOutsideWorkspace { path: c.path });
+                        bail!(
+                            "apply_patch only changes files inside the project. For {} use fs_edit or fs_write.",
+                            c.path.display()
+                        );
                     }
                     list.push(c.path);
                 }
@@ -706,6 +719,9 @@ pub fn classify(name: &str, args: &Value, ctx: &ToolContext) -> Result<Action> {
 /// Produce a human-readable preview for an approval card (diff for edits,
 /// command line for terminal). Does not mutate anything.
 pub fn preview(name: &str, args: &Value, ctx: &ToolContext) -> Option<String> {
+    if let Some((outside, args)) = outside_context(name, args, ctx) {
+        return preview(name, &args, &outside);
+    }
     if jcode_tool_mcp::is_mcp_tool(name) {
         let pretty = serde_json::to_string_pretty(args).ok()?;
         return Some(if pretty.len() > 4_000 {
@@ -1371,7 +1387,54 @@ fn apply_multi_edit(before: &str, args: &Value, path: &str) -> Result<String> {
     Ok(content)
 }
 
+/// File tools whose `path` may point outside the project once the policy
+/// allowed it (`ReadOutsideWorkspace` / `WriteOutsideWorkspace`).
+const OUTSIDE_PATH_TOOLS: &[&str] =
+    &["fs_read", "fs_list", "fs_search", "fs_write", "fs_edit", "fs_multi_edit", "fs_delete"];
+
+/// For a file tool aimed outside the project: a context rooted at the
+/// path's filesystem root (so `Workspace::resolve` still canonicalizes and
+/// rejects dangling symlinks) with the absolute path in `args`, and no
+/// checkpoints (restores only cover project files). The permission check ran
+/// before this, on the same classification.
+fn outside_context(name: &str, args: &Value, ctx: &ToolContext) -> Option<(ToolContext, Value)> {
+    if !OUTSIDE_PATH_TOOLS.contains(&name) {
+        return None;
+    }
+    let input = get_str_opt(args, "path").filter(|p| !p.trim().is_empty())?;
+    let c = classify_path(&ctx.workspace, &input);
+    if c.inside {
+        return None;
+    }
+    let root = c.path.ancestors().last()?.to_path_buf();
+    let workspace = Workspace::open(&root).ok()?;
+    let mut args = args.clone();
+    args["path"] = Value::String(c.path.to_string_lossy().into_owned());
+    Some((ToolContext { workspace, checkpoints: None, ..ctx.clone() }, args))
+}
+
+/// `~/x` → the home folder's `x`, for paths outside the project.
+fn expand_home(input: &str) -> String {
+    let t = trim_model_path(input);
+    match (t.strip_prefix("~/").or_else(|| t.strip_prefix("~\\")), crate::skills::home_dir()) {
+        (Some(rest), Some(home)) => home.join(rest).to_string_lossy().into_owned(),
+        _ if t == "~" => crate::skills::home_dir().map(|h| h.to_string_lossy().into_owned()).unwrap_or_else(|| input.to_string()),
+        _ => input.to_string(),
+    }
+}
+
 fn execute_blocking(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOutcome> {
+    if let Some((outside, args)) = outside_context(name, args, ctx) {
+        let mut outcome = execute_inside(name, &args, &outside)?;
+        if matches!(name, "fs_write" | "fs_edit" | "fs_multi_edit" | "fs_delete") {
+            outcome.summary.push_str(" (outside the project, no checkpoint)");
+        }
+        return Ok(outcome);
+    }
+    execute_inside(name, args, ctx)
+}
+
+fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOutcome> {
     let ws = &ctx.workspace;
     match name {
         "fs_read" => {
@@ -2387,8 +2450,8 @@ for line in sys.stdin:
             }
             other => panic!("{other:?}"),
         }
-        let a = classify("apply_patch", &patch("*** Add File: ../escape.txt\n+1\n"), &c).unwrap();
-        assert!(matches!(a, Action::WriteOutsideWorkspace { .. }), "{a:?}");
+        let e = classify("apply_patch", &patch("*** Add File: ../escape.txt\n+1\n"), &c).unwrap_err();
+        assert!(e.to_string().contains("fs_edit or fs_write"), "{e}");
         assert!(classify("apply_patch", &json!({"patch": "nope"}), &c).is_err());
     }
 
@@ -2477,6 +2540,41 @@ for line in sys.stdin:
         assert_eq!(get("glob_files").description, "List workspace files matching a glob pattern (e.g. **/*.ts).");
         assert_eq!(get("fs_read").description, "Read a text file from the workspace.");
         assert_eq!(first_sentence("No period here"), "No period here");
+    }
+
+    #[tokio::test]
+    async fn file_tools_work_outside_the_project_once_allowed() {
+        let (_dir, c) = ctx();
+        let other = tempfile::tempdir().unwrap();
+        let file = other.path().join("notes.txt");
+        std::fs::write(&file, "one\ntwo\n").unwrap();
+        let path = file.to_string_lossy().to_string();
+
+        assert!(matches!(classify("fs_read", &json!({"path": path}), &c).unwrap(), Action::ReadOutsideWorkspace { .. }));
+        let dir = other.path().to_string_lossy().to_string();
+        assert!(matches!(classify("fs_list", &json!({"path": dir}), &c).unwrap(), Action::ReadOutsideWorkspace { .. }));
+        assert!(matches!(classify("fs_list", &json!({"path": "src"}), &c).unwrap(), Action::ReadFile { .. }));
+        assert!(matches!(classify("fs_edit", &json!({"path": path}), &c).unwrap(), Action::WriteOutsideWorkspace { .. }));
+
+        let cancel = CancelToken::new();
+        let out = execute("fs_read", &json!({"path": path}), &c, &cancel).await.unwrap();
+        assert!(out.result_for_model.contains("two"), "{}", out.result_for_model);
+        let out = execute("fs_list", &json!({"path": dir}), &c, &cancel).await.unwrap();
+        assert!(out.result_for_model.contains("notes.txt"));
+        let edit = json!({"path": path, "old_string": "two", "new_string": "TWO"});
+        assert!(preview("fs_edit", &edit, &c).unwrap().contains("+TWO"));
+        let out = execute("fs_edit", &edit, &c, &cancel).await.unwrap();
+        assert!(out.summary.contains("no checkpoint"), "{}", out.summary);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "one\nTWO\n");
+        let created = other.path().join("new/made.txt").to_string_lossy().to_string();
+        execute("fs_write", &json!({"path": created, "content": "hi"}), &c, &cancel).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&created).unwrap(), "hi");
+        execute("fs_delete", &json!({"path": created}), &c, &cancel).await.unwrap();
+        assert!(!Path::new(&created).exists());
+        // Edits still need a fresh read, outside as inside.
+        std::fs::write(&file, "changed\n").unwrap();
+        let stale = json!({"path": path, "old_string": "changed", "new_string": "x"});
+        assert!(execute("fs_edit", &stale, &c, &cancel).await.is_err());
     }
 
     #[test]

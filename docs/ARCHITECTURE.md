@@ -48,7 +48,7 @@ Setiap event dilewatkan `EventSink` (trait di agent-runtime) yang diimplementasi
 | Kekhawatiran | Penanganan | Lokasi |
 |---|---|---|
 | Path traversal / symlink escape | `Workspace::resolve` — canonicalize + containment; jalur baru dinormalisasi leksikal | `tool-filesystem/src/lib.rs` |
-| Akses di luar workspace | Ditolak untuk tulis; baca perlu persetujuan eksplisit | `permissions/src/lib.rs` |
+| Akses di luar workspace | Baca dan tulis perlu persetujuan (Full access: langsung); folder sistem dan file rahasia selalu ditolak untuk ditulis | `permissions/src/lib.rs` |
 | File sensitif (.env, key) | Selalu butuh persetujuan + peringatan | `permissions::is_sensitive_path` |
 | Perintah destruktif | Tokenizer per segmen + deny-list mutlak (rm -rf /, mkfs, …) | `permissions::assess_command`, `is_catastrophic_command` |
 | git push/pull/fetch/remote, sudo, curl\|sh | Minta persetujuan di Safe/Balanced; Yolo (Full access) selalu mengizinkan | `permissions::is_git_remote_command` |

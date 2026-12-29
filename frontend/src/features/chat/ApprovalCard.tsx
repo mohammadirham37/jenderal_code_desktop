@@ -98,7 +98,7 @@ export function ApprovalCard({
                 variant="primary"
                 size="sm"
                 disabled={busy}
-                title={t("Approve this and everything else for the rest of the session — no more prompts. Catastrophic commands and writes outside the project stay blocked.")}
+                title={t("Approve this and everything else for the rest of the session — no more prompts. Catastrophic commands, system folders and secret files outside the project stay blocked.")}
                 onClick={() => void fullAccess()}
               >
                 <Zap size={11} /> {t("Full access")}

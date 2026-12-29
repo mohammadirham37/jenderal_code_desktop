@@ -163,9 +163,9 @@ SQLite (`jenderalcode.db`) menyimpan metadata aplikasi sesuai PRD §11: `workspa
 ## Keamanan
 
 - API key disimpan **di luar database**: default berupa file khusus dengan permission 0600 (tanpa prompt password OS sama sekali), atau OS keychain (macOS Keychain / Windows Credential Manager / Secret Service) bila dipilih di **Settings → Privacy** — key yang sudah tersimpan dimigrasi otomatis saat berganti.
-- Semua path dari model divalidasi: canonicalize + containment terhadap root workspace; symlink escape ditolak; penulisan di luar workspace selalu ditolak.
+- Semua path dari model divalidasi: canonicalize + containment terhadap root workspace; symlink escape ditolak. File di luar workspace bisa dibaca dan diubah agent setelah disetujui (di Full access tanpa konfirmasi), kecuali folder sistem dan file rahasia, yang selalu ditolak untuk diubah.
 - File sensitif (`.env`, `*.pem`, `id_rsa`, …) selalu meminta persetujuan sebelum dibaca.
-- Perintah shell dianalisis per segmen (`;`, `|`, `&&`, `$(…)`, `bash -c`, …): perintah destruktif (`rm -rf /`, `rm -fr ~`, `mkfs`, …) ditolak mutlak; git push/pull/fetch/remote, `sudo`, dan pola download-lalu-eksekusi (`curl … | sh`) minta persetujuan di Safe/Balanced. Mode Balanced meminta persetujuan untuk setiap perintah. Mode **Full access** (Yolo) tidak pernah meminta persetujuan; hanya perintah katastrofik dan penulisan di luar proyek yang tetap ditolak.
+- Perintah shell dianalisis per segmen (`;`, `|`, `&&`, `$(…)`, `bash -c`, …): perintah destruktif (`rm -rf /`, `rm -fr ~`, `mkfs`, …) ditolak mutlak; git push/pull/fetch/remote, `sudo`, dan pola download-lalu-eksekusi (`curl … | sh`) minta persetujuan di Safe/Balanced. Mode Balanced meminta persetujuan untuk setiap perintah. Mode **Full access** (Yolo) tidak pernah meminta persetujuan; hanya perintah katastrofik serta perubahan pada folder sistem dan file rahasia di luar proyek yang tetap ditolak.
 - Penulisan file tidak pernah mengikuti symlink (O_NOFOLLOW); pencarian melewati symlink dan file rahasia.
 - Webview dikunci dengan CSP ketat dan pembatasan navigasi; output model tidak bisa memuat gambar/URL eksternal.
 - Variabel lingkungan rahasia (`*_API_KEY`, `*_TOKEN`, …) dihapus dari proses terminal dan perintah agent.

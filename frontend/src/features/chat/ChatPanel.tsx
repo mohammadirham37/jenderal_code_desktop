@@ -91,7 +91,7 @@ const POLICY_OPTIONS: {
   {
     value: "yolo",
     label: "Full access",
-    desc: "Always allow — no prompts at all. Edits, deletions, commands, git push/pull, and sensitive files like .env run automatically. Only catastrophic commands (rm -rf /, mkfs, …) and writes outside the project stay blocked.",
+    desc: "Always allow — no prompts at all. Edits, deletions, commands, git push/pull, sensitive files like .env and files outside the project run automatically. Only catastrophic commands (rm -rf /, mkfs, …), system folders and secret files outside the project stay blocked.",
   },
 ];
 

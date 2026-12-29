@@ -55,8 +55,8 @@ const strings: Record<string, string> = {
     "Tanya sebelum setiap penulisan file, penghapusan, dan perintah (disarankan).",
   "File edits inside the workspace apply immediately; commands and deletions still ask.":
     "Perubahan file di dalam proyek langsung diterapkan; perintah dan penghapusan tetap ditanyakan.",
-  "Always allow: no prompts at all (including git push and sensitive files). Catastrophic commands and writes outside the workspace remain blocked.":
-    "Selalu izinkan: tanpa konfirmasi sama sekali (termasuk git push dan file sensitif). Perintah berbahaya dan penulisan di luar proyek tetap diblokir.",
+  "Always allow: no prompts at all (including git push, sensitive files and files outside the project). Catastrophic commands, system folders and secret files outside the project remain blocked.":
+    "Selalu izinkan: tanpa konfirmasi sama sekali (termasuk git push, file sensitif, dan file di luar proyek). Perintah berbahaya, folder sistem, dan file rahasia di luar proyek tetap diblokir.",
   Build: "Build",
   Plan: "Plan",
   Review: "Review",

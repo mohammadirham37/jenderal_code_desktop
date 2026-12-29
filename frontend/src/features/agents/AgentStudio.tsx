@@ -32,7 +32,7 @@ const GUIDE_KEY = "jcode:agent-studio-guide";
 const POLICY_HINT: Record<PolicyMode, string> = {
   safe: "Ask before every file write, deletion, and command (recommended).",
   balanced: "File edits inside the workspace apply immediately; commands and deletions still ask.",
-  yolo: "Always allow: no prompts at all (including git push and sensitive files). Catastrophic commands and writes outside the workspace remain blocked.",
+  yolo: "Always allow: no prompts at all (including git push, sensitive files and files outside the project). Catastrophic commands, system folders and secret files outside the project remain blocked.",
 };
 
 const MODE_INFO: Record<AgentProfile["mode"], { label: string; hint: string; tone: "accent" | "blue" | "amber" | "neutral" }> = {

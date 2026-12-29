@@ -54,7 +54,8 @@ pub enum Action {
     ReadOutsideWorkspace { path: PathBuf },
     /// Create or overwrite a file inside the workspace.
     WriteFile { path: PathBuf },
-    /// Create or overwrite a file outside the workspace root (always denied).
+    /// Create, change or delete a file outside the workspace root (asks; full
+    /// access allows it; secret-like and system paths are always denied).
     WriteOutsideWorkspace { path: PathBuf },
     /// Patch-edit a file inside the workspace (old -> new string).
     EditFile { path: PathBuf },
@@ -143,6 +144,27 @@ const SENSITIVE_PATTERNS: &[&str] = &[
 const SENSITIVE_EXTENSIONS: &[&str] = &["pem", "key", "p12", "pfx", "keystore"];
 
 /// True when the path looks like it contains secrets/credentials.
+/// Operating-system folders the agent's file tools never change, even in
+/// full access (shell commands are judged by `assess_command`).
+pub fn is_protected_system_path(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let p = path.to_string_lossy().to_lowercase().replace('/', "\\");
+        let p = p.trim_start_matches("\\\\?\\");
+        ["c:\\windows", "c:\\program files", "c:\\programdata"]
+            .iter()
+            .any(|root| p == *root || p.starts_with(&format!("{root}\\")))
+    }
+    #[cfg(not(windows))]
+    {
+        const ROOTS: &[&str] = &[
+            "/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/sbin", "/sys", "/usr", "/System",
+            "/Library", "/private/etc", "/private/var/db", "/var/lib", "/var/db",
+        ];
+        ROOTS.iter().any(|r| path.starts_with(r))
+    }
+}
+
 pub fn is_sensitive_path(path: &Path) -> bool {
     let name = path
         .file_name()
@@ -1138,10 +1160,7 @@ impl PolicyEngine {
             },
             Action::WriteFile { path } | Action::EditFile { path } => {
                 if !path.starts_with(&self.workspace_root) {
-                    return Denied(format!(
-                        "Writing outside the workspace is not allowed: {}",
-                        path.display()
-                    ));
+                    return self.check(&Action::WriteOutsideWorkspace { path: path.clone() });
                 }
                 if self.grants.contains(&Grant::WriteFiles)
                     || self.mode == PolicyMode::Balanced
@@ -1164,16 +1183,38 @@ impl PolicyEngine {
                     })
                 }
             }
-            Action::WriteOutsideWorkspace { path } => Denied(format!(
-                "Writing outside the workspace is not allowed: {}",
-                path.display()
-            )),
-            Action::DeleteFile { path } => {
-                if !path.starts_with(&self.workspace_root) {
+            // Outside the project: asks every time (no grant covers it), full
+            // access (Yolo) allows it. Secret-like files stay closed in every
+            // mode, and so do system folders.
+            Action::WriteOutsideWorkspace { path } => {
+                if is_sensitive_path(path) {
                     return Denied(format!(
-                        "Deleting outside the workspace is not allowed: {}",
+                        "Changing a secret-like file outside the project is not allowed: {}",
                         path.display()
                     ));
+                }
+                if is_protected_system_path(path) {
+                    return Denied(format!(
+                        "Changing system files is not allowed: {}",
+                        path.display()
+                    ));
+                }
+                match self.mode {
+                    PolicyMode::Yolo => Allowed,
+                    _ => NeedsApproval(ApprovalRequest {
+                        kind: action.kind().into(),
+                        description: format!("Change a file outside the project: {}", path.display()),
+                        preview: Some(
+                            "This path is outside the opened project folder. Changes there have no checkpoint, \
+                             so they cannot be restored from JenderalCode."
+                                .into(),
+                        ),
+                    }),
+                }
+            }
+            Action::DeleteFile { path } => {
+                if !path.starts_with(&self.workspace_root) {
+                    return self.check(&Action::WriteOutsideWorkspace { path: path.clone() });
                 }
                 if self.grants.contains(&Grant::DeleteFiles) || self.mode == PolicyMode::Yolo {
                     Allowed
@@ -1473,15 +1514,27 @@ mod tests {
     }
 
     #[test]
-    fn writes_outside_workspace_always_denied() {
+    fn writes_outside_workspace_ask_or_full_access() {
+        let outside = |p: &str| Action::WriteFile { path: PathBuf::from(p) };
+        let del = Action::DeleteFile { path: PathBuf::from("/home/u/other/old.txt") };
+        for mode in [PolicyMode::Safe, PolicyMode::Balanced] {
+            let e = engine(mode);
+            assert!(matches!(e.check(&outside("/home/u/other/a.rs")), CheckOutcome::NeedsApproval(ref r) if r.kind == "write_outside_workspace"));
+            assert!(matches!(e.check(&del), CheckOutcome::NeedsApproval(_)));
+        }
+        let yolo = engine(PolicyMode::Yolo);
+        assert!(matches!(yolo.check(&outside("/home/u/other/a.rs")), CheckOutcome::Allowed));
+        assert!(matches!(yolo.check(&del), CheckOutcome::Allowed));
+        // A write grant covers the project only.
+        let mut granted = engine(PolicyMode::Safe);
+        granted.grant(Grant::WriteFiles);
+        assert!(matches!(granted.check(&outside("/home/u/other/a.rs")), CheckOutcome::NeedsApproval(_)));
+        // System folders and secret-like files stay closed in every mode.
         for mode in [PolicyMode::Safe, PolicyMode::Balanced, PolicyMode::Yolo] {
             let e = engine(mode);
-            assert!(matches!(
-                e.check(&Action::WriteFile {
-                    path: PathBuf::from("/etc/passwd")
-                }),
-                CheckOutcome::Denied(_)
-            ));
+            for p in ["/etc/passwd", "/usr/local/bin/x", "/System/Library/a", "/home/u/.ssh/id_rsa", "/home/u/app/.env"] {
+                assert!(matches!(e.check(&outside(p)), CheckOutcome::Denied(_)), "{mode:?} {p}");
+            }
         }
     }
 
