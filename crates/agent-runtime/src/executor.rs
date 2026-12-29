@@ -5,8 +5,8 @@
 //! permission engine, and execution goes through the workspace-layer safety
 //! checks (path containment, symlinks, sensitive files).
 
-use anyhow::{anyhow, bail, Result};
-use jcode_common::{AgentMode, AgentProfile, ToolSpec, WorkspaceInfo};
+use anyhow::{anyhow, bail, Context, Result};
+use jcode_common::{AgentMode, AgentProfile, ImageAttachment, ToolSpec, WorkspaceInfo};
 use jcode_permissions::{is_sensitive_path, Action};
 use jcode_tool_filesystem::{lexical_normalize, CheckpointStore, SearchQuery, Workspace};
 use jcode_tool_git::GitRepo;
@@ -40,6 +40,12 @@ pub struct ToolContext {
     pub db: Option<Arc<jcode_storage::Db>>,
     /// JenderalCode Cloud search for `web_search` (signed-in users).
     pub cloud_search: Option<crate::web::CloudSearch>,
+    /// Whether the model takes images (`fs_read` on a picture); `None` =
+    /// unknown, which is allowed.
+    pub vision: Option<bool>,
+    /// Images produced by tool calls in this turn, by tool-call id, picked
+    /// up when the tool result message is stored.
+    pub tool_images: Arc<std::sync::Mutex<std::collections::HashMap<String, Vec<ImageAttachment>>>>,
 }
 
 /// Size and modification time of a file when the agent last saw it.
@@ -72,7 +78,26 @@ impl ToolContext {
             mcp: None,
             db: None,
             cloud_search: None,
+            vision: None,
+            tool_images: Arc::default(),
         }
+    }
+
+    pub fn with_vision(mut self, vision: Option<bool>) -> Self {
+        self.vision = vision;
+        self
+    }
+
+    /// Keep a tool call's images for its result message.
+    pub fn stash_images(&self, call_id: &str, images: Vec<ImageAttachment>) {
+        if !images.is_empty() {
+            self.tool_images.lock().unwrap_or_else(|e| e.into_inner()).insert(call_id.to_string(), images);
+        }
+    }
+
+    /// The images a tool call produced (once).
+    pub fn take_images(&self, call_id: &str) -> Vec<ImageAttachment> {
+        self.tool_images.lock().unwrap_or_else(|e| e.into_inner()).remove(call_id).unwrap_or_default()
     }
 
     pub fn with_cloud_search(mut self, cloud: Option<crate::web::CloudSearch>) -> Self {
@@ -184,7 +209,7 @@ pub fn tool_specs(read_only: bool, allowed: Option<&[String]>) -> Vec<ToolSpec> 
     let mut specs = vec![
         spec(
             "fs_read",
-            "Read a text file from the workspace. Lines are numbered like `cat -n` (`<number>\\t<line>`); \
+            "Read a text file from the workspace, or look at an image (png, jpg, gif, webp: returned as a picture). Lines are numbered like `cat -n` (`<number>\\t<line>`); \
              the number prefix is not part of the file. Returns up to 2000 lines; use offset/limit for \
              long files. Read several files in one response when you need them.",
             json!({
@@ -907,6 +932,8 @@ pub struct ToolOutcome {
     /// What a file-changing tool wrote ([`run_diff`]); stored on the tool
     /// run and shown inline in the chat.
     pub diff: Option<String>,
+    /// Pictures for the model (`fs_read` on an image; vision models).
+    pub images: Vec<ImageAttachment>,
 }
 
 pub async fn execute(
@@ -1021,7 +1048,7 @@ async fn run_terminal(args: &Value, ws: &Workspace, cancel: &CancelToken) -> Res
             ""
         }
     );
-    Ok(ToolOutcome {
+    Ok(ToolOutcome { images: Vec::new(),
         summary,
         result_for_model: truncate_middle_for_model(&body),
         diff: None,
@@ -1039,7 +1066,7 @@ async fn run_mcp(name: &str, args: &Value, ctx: &ToolContext, cancel: &CancelTok
     }
     let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("done");
     let summary: String = first.chars().take(120).collect();
-    Ok(ToolOutcome {
+    Ok(ToolOutcome { images: Vec::new(),
         summary,
         result_for_model: truncate_middle_for_model(if text.is_empty() { "(no output)" } else { &text }),
         diff: None,
@@ -1058,7 +1085,7 @@ async fn run_web_fetch(args: &Value, cancel: &CancelToken) -> Result<ToolOutcome
     } else {
         format!("--- {url} -> {} ({}) ---", fetched.final_url, fetched.content_type)
     };
-    Ok(ToolOutcome {
+    Ok(ToolOutcome { images: Vec::new(),
         summary: format!("Fetched {} ({:.1} KB)", truncate(&url, 60), fetched.bytes as f64 / 1024.0),
         result_for_model: truncate_for_model(&format!("{header}\n{}", fetched.text)),
         diff: None,
@@ -1076,7 +1103,7 @@ async fn run_web_search(args: &Value, cloud: Option<&crate::web::CloudSearch>, c
         r = crate::web::search_any(cloud, &query, max) => r?,
         _ = cancel.cancelled() => bail!("cancelled"),
     };
-    Ok(ToolOutcome {
+    Ok(ToolOutcome { images: Vec::new(),
         summary: format!("Searched {:?} — {} result(s)", truncate(&query, 60), results.len()),
         result_for_model: truncate_for_model(&crate::web::format_results(&query, &results)),
         diff: None,
@@ -1116,7 +1143,7 @@ async fn run_lsp(args: &Value, ctx: &ToolContext, cancel: &CancelToken) -> Resul
             _ = cancel.cancelled() => bail!("cancelled"),
         };
         let errors = diags.iter().filter(|d| d.severity == 1).count();
-        return Ok(ToolOutcome {
+        return Ok(ToolOutcome { images: Vec::new(),
             summary: format!("Diagnostics {rel}: {errors} error(s), {} other", diags.len() - errors),
             result_for_model: jcode_tool_lsp::format_all(&rel, &diags),
             diff: None,
@@ -1166,7 +1193,7 @@ async fn run_lsp(args: &Value, ctx: &ToolContext, cancel: &CancelToken) -> Resul
             }
         }
     };
-    Ok(ToolOutcome { summary, result_for_model: truncate_for_model(&body), diff: None })
+    Ok(ToolOutcome { images: Vec::new(), summary, result_for_model: truncate_for_model(&body), diff: None })
 }
 
 /// One file change of a planned `apply_patch`.
@@ -1357,7 +1384,7 @@ fn execute_patch(ctx: &ToolContext, patch: &str) -> Result<ToolOutcome> {
             after: c.after.as_deref(),
         })
         .collect();
-    Ok(ToolOutcome {
+    Ok(ToolOutcome { images: Vec::new(),
         summary: format!("Patched {} file(s): {}", changes.len(), parts.join(", ")),
         result_for_model: truncate_for_model(&format!(
             "Successfully applied the patch:\n{}\nResulting diff:\n{diff}",
@@ -1385,6 +1412,26 @@ fn apply_multi_edit(before: &str, args: &Value, path: &str) -> Result<String> {
             .after;
     }
     Ok(content)
+}
+
+/// `fs_read` on a picture: the image itself for the model (scaled down when
+/// large), or a clear refusal when the model has no vision.
+fn read_image(ctx: &ToolContext, path: &str, mime: &str) -> Result<ToolOutcome> {
+    if ctx.vision == Some(false) {
+        bail!("{path} is an image, and the current model cannot see images. Pick a model with vision to look at it.");
+    }
+    let bytes = ctx.workspace.read_bytes(path)?;
+    let p = crate::tool_image::prepare(&bytes, mime).with_context(|| format!("reading the image {path}"))?;
+    let size = match p.scaled_from {
+        Some((w, h)) => format!("{}×{} px, scaled down from {w}×{h}", p.width, p.height),
+        None => format!("{}×{} px", p.width, p.height),
+    };
+    Ok(ToolOutcome {
+        summary: format!("Viewed image {path} ({size})"),
+        result_for_model: format!("Image {path} ({size}, {} bytes on disk) is attached for you to look at.", bytes.len()),
+        diff: None,
+        images: vec![p.image],
+    })
 }
 
 /// File tools whose `path` may point outside the project once the policy
@@ -1439,6 +1486,9 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
     match name {
         "fs_read" => {
             let path = get_str(args, "path")?;
+            if let Some(mime) = crate::tool_image::image_mime(&path) {
+                return read_image(ctx, &path, mime);
+            }
             let content = ws.read_file(&path)?;
             let offset = args.get("offset").and_then(|v| v.as_u64()).unwrap_or(1).max(1) as usize;
             let limit = args
@@ -1452,7 +1502,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
             if let Some(extra) = directory_instructions(ctx, &path) {
                 body.push_str(&extra);
             }
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Read {path} ({shown})"),
                 result_for_model: body,
                 diff: None,
@@ -1473,7 +1523,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                 .collect::<Vec<_>>()
                 .join("\n");
             let summary = format!("Listed {} ({}/ entries)", if path.is_empty() { "." } else { &path }, entries.len());
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary,
                 result_for_model: truncate_for_model(&format!("--- {} ---\n{}", if path.is_empty() { "." } else { &path }, listing)),
                 diff: None,
@@ -1499,7 +1549,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                     "\n(Stopped at {cap} matches. Narrow the query, or use path / include_glob.)"
                 ));
             }
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary,
                 result_for_model: truncate_for_model(&body),
                 diff: None,
@@ -1509,7 +1559,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
             let pattern = get_str(args, "pattern")?;
             let files = ws.glob_files(&pattern, 500)?;
             let summary = format!("Glob {} — {} file(s)", pattern, files.len());
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary,
                 result_for_model: truncate_for_model(&files.join("\n")),
                 diff: None,
@@ -1534,7 +1584,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                     after: Some(&content),
                 }]),
             };
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Wrote {} ({} bytes)", out.path, content.len()),
                 result_for_model: format!("Successfully wrote {}.", out.path),
                 diff,
@@ -1572,7 +1622,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                 "Successfully edited {}{note}. Resulting diff:\n{}",
                 out.path, out.diff
             ));
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Edited {} ({} replacement(s)){note}", out.path, out.occurrences),
                 result_for_model,
                 diff,
@@ -1587,7 +1637,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
             ctx.checkpoint(&path)?;
             let out = ws.write_file(&path, &after)?;
             ctx.record_seen(&path);
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Edited {} ({count} edit(s))", out.path),
                 result_for_model: truncate_for_model(&format!(
                     "Successfully applied {count} edit(s) to {}. Resulting diff:\n{}",
@@ -1614,11 +1664,11 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                 ),
                 None => (format!("Loaded skill {}", skill.name), crate::skills::load(skill)?),
             };
-            Ok(ToolOutcome { summary, result_for_model: truncate_for_model(&body), diff: None })
+            Ok(ToolOutcome { images: Vec::new(), summary, result_for_model: truncate_for_model(&body), diff: None })
         }
         "todo_write" => {
             let (summary, result_for_model) = crate::todo::apply(args)?;
-            Ok(ToolOutcome { summary, result_for_model, diff: None })
+            Ok(ToolOutcome { images: Vec::new(), summary, result_for_model, diff: None })
         }
         "todo_read" => {
             let messages = match &ctx.db {
@@ -1626,14 +1676,14 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                 None => Vec::new(),
             };
             let (summary, result_for_model) = crate::todo::read(&messages);
-            Ok(ToolOutcome { summary, result_for_model, diff: None })
+            Ok(ToolOutcome { images: Vec::new(), summary, result_for_model, diff: None })
         }
         "apply_patch" => execute_patch(ctx, &get_str(args, "patch")?),
         "fs_delete" => {
             let path = get_str(args, "path")?;
             ctx.checkpoint(&path)?;
             let deleted = ws.delete_path(&path)?;
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Deleted {deleted}"),
                 result_for_model: format!("Successfully deleted {deleted}."),
                 diff: None,
@@ -1658,7 +1708,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                     .collect::<Vec<_>>()
                     .join("\n")
             };
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Git status: {} change(s)", status.len()),
                 result_for_model: truncate_for_model(&body),
                 diff: None,
@@ -1669,7 +1719,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
             let path = get_str_opt(args, "path");
             let staged = args.get("staged").and_then(|v| v.as_bool()).unwrap_or(false);
             let diff = repo.diff(path.as_deref(), staged)?;
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Git diff ({} chars)", diff.len()),
                 result_for_model: truncate_for_model(&diff),
                 diff: None,
@@ -1684,7 +1734,7 @@ fn execute_inside(name: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOut
                 .map(|c| format!("{} {} — {} ({})", c.short_hash, c.subject, c.author, c.timestamp))
                 .collect::<Vec<_>>()
                 .join("\n");
-            Ok(ToolOutcome {
+            Ok(ToolOutcome { images: Vec::new(),
                 summary: format!("Git log: {} commit(s)", log.len()),
                 result_for_model: truncate_for_model(&body),
                 diff: None,
@@ -2538,8 +2588,31 @@ for line in sys.stdin:
         assert!(!get("apply_patch").read_only && !get("terminal_run").read_only && get("fs_read").read_only);
         assert_eq!(get("lsp").group, "Code intelligence");
         assert_eq!(get("glob_files").description, "List workspace files matching a glob pattern (e.g. **/*.ts).");
-        assert_eq!(get("fs_read").description, "Read a text file from the workspace.");
+        assert_eq!(get("fs_read").description, "Read a text file from the workspace, or look at an image (png, jpg, gif, webp: returned as a picture).");
         assert_eq!(first_sentence("No period here"), "No period here");
+    }
+
+    #[tokio::test]
+    async fn fs_read_returns_images_as_pictures() {
+        let (dir, c) = ctx();
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(8, 4))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(dir.path().join("shot.png"), &png).unwrap();
+        let cancel = CancelToken::new();
+        let out = execute("fs_read", &json!({"path": "shot.png"}), &c, &cancel).await.unwrap();
+        assert_eq!(out.images.len(), 1);
+        assert_eq!(out.images[0].mime, "image/png");
+        assert!(out.result_for_model.contains("8×4 px"), "{}", out.result_for_model);
+        // The runtime keeps them per tool call for the result message.
+        c.stash_images("call-1", out.images);
+        assert_eq!(c.take_images("call-1").len(), 1);
+        assert!(c.take_images("call-1").is_empty());
+        // A model without vision gets a clear message instead.
+        let blind = c.clone().with_vision(Some(false));
+        let Err(e) = execute("fs_read", &json!({"path": "shot.png"}), &blind, &cancel).await else { panic!("expected an error") };
+        assert!(e.to_string().contains("cannot see images"), "{e}");
     }
 
     #[tokio::test]

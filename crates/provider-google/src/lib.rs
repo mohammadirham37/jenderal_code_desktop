@@ -114,15 +114,21 @@ impl GoogleProvider {
                             "response": response,
                         }
                     });
+                    // Images a tool returned (fs_read on a picture) follow its
+                    // response in the same turn.
+                    let mut parts = vec![part];
+                    parts.extend(
+                        m.images.iter().map(|img| json!({"inlineData": {"mimeType": img.mime, "data": img.data}})),
+                    );
                     // Merge consecutive function responses into one user turn.
                     if let Some(last) = out.last_mut() {
                         if last["role"] == "user" && last["parts"][0].get("functionResponse").is_some()
                         {
-                            last["parts"].as_array_mut().unwrap().push(part);
+                            last["parts"].as_array_mut().unwrap().extend(parts);
                             continue;
                         }
                     }
-                    out.push(json!({"role": "user", "parts": [part]}));
+                    out.push(json!({"role": "user", "parts": parts}));
                 }
             }
         }
@@ -384,6 +390,40 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    fn tool_image_req() -> ModelRequest {
+        let mut call = ChatMessage::new(Role::Assistant, "");
+        call.tool_calls = vec![
+            jcode_common::ToolCall { id: "c1".into(), name: "fs_read".into(), arguments: "{\"path\":\"a.png\"}".into() },
+            jcode_common::ToolCall { id: "c2".into(), name: "fs_read".into(), arguments: "{\"path\":\"b.rs\"}".into() },
+        ];
+        let mut img = ChatMessage::new(Role::Tool, "Image a.png is attached");
+        img.tool_call_id = Some("c1".into());
+        img.tool_name = Some("fs_read".into());
+        img.images.push(jcode_common::ImageAttachment { mime: "image/png".into(), data: "AAAA".into() });
+        let mut text = ChatMessage::new(Role::Tool, "fn main() {}");
+        text.tool_call_id = Some("c2".into());
+        text.tool_name = Some("fs_read".into());
+        ModelRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::new(Role::User, "look"), call, img, text],
+            tools: vec![],
+            system: None,
+            temperature: None,
+            max_tokens: None,
+        }
+    }
+
+    #[test]
+    fn tool_images_follow_their_function_response() {
+        let contents = GoogleProvider::convert_contents(&tool_image_req()).unwrap();
+        assert_eq!(contents.len(), 3);
+        let parts = contents[2]["parts"].as_array().unwrap();
+        assert!(parts[0].get("functionResponse").is_some());
+        assert_eq!(parts[1]["inlineData"]["data"], "AAAA");
+        assert!(parts[2].get("functionResponse").is_some());
+    }
 
     #[test]
     fn user_images_become_inline_data() {

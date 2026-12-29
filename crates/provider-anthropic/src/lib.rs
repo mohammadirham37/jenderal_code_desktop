@@ -127,10 +127,24 @@ impl AnthropicProvider {
                     // Tool results are user-role tool_result blocks. Merge
                     // consecutive tool results into a single user turn
                     // (Anthropic requires one turn per assistant response).
+                    // Images a tool returned (fs_read on a picture) go inside
+                    // its tool_result, after the text.
+                    let content = if m.images.is_empty() {
+                        json!(m.content)
+                    } else {
+                        let mut parts = vec![json!({"type": "text", "text": m.content})];
+                        parts.extend(m.images.iter().map(|img| {
+                            json!({
+                                "type": "image",
+                                "source": {"type": "base64", "media_type": img.mime, "data": img.data}
+                            })
+                        }));
+                        Value::Array(parts)
+                    };
                     let block = json!({
                         "type": "tool_result",
                         "tool_use_id": m.tool_call_id.clone().unwrap_or_default(),
-                        "content": m.content,
+                        "content": content,
                     });
                     if let Some(last) = out.last_mut() {
                         if last["role"] == "user"
@@ -435,6 +449,43 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    fn tool_image_req() -> ModelRequest {
+        let mut call = ChatMessage::new(Role::Assistant, "");
+        call.tool_calls = vec![
+            jcode_common::ToolCall { id: "c1".into(), name: "fs_read".into(), arguments: "{\"path\":\"a.png\"}".into() },
+            jcode_common::ToolCall { id: "c2".into(), name: "fs_read".into(), arguments: "{\"path\":\"b.rs\"}".into() },
+        ];
+        let mut img = ChatMessage::new(Role::Tool, "Image a.png is attached");
+        img.tool_call_id = Some("c1".into());
+        img.tool_name = Some("fs_read".into());
+        img.images.push(jcode_common::ImageAttachment { mime: "image/png".into(), data: "AAAA".into() });
+        let mut text = ChatMessage::new(Role::Tool, "fn main() {}");
+        text.tool_call_id = Some("c2".into());
+        text.tool_name = Some("fs_read".into());
+        ModelRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::new(Role::User, "look"), call, img, text],
+            tools: vec![],
+            system: None,
+            temperature: None,
+            max_tokens: None,
+        }
+    }
+
+    #[test]
+    fn tool_images_go_inside_the_tool_result() {
+        let msgs = AnthropicProvider::convert_messages(&tool_image_req()).unwrap();
+        assert_eq!(msgs.len(), 3);
+        let results = msgs[2]["content"].as_array().unwrap();
+        assert_eq!(results.len(), 2);
+        let inner = results[0]["content"].as_array().unwrap();
+        assert_eq!(inner[0]["type"], "text");
+        assert_eq!(inner[1]["type"], "image");
+        assert_eq!(inner[1]["source"]["data"], "AAAA");
+        assert_eq!(results[1]["content"], "fn main() {}");
+    }
 
     #[test]
     fn user_images_become_base64_image_blocks() {

@@ -97,7 +97,7 @@ impl AgentRuntime {
         let tools = executor::tool_specs(true, Some(&allowed));
         // Own read tracking (its reads must not let the main agent edit
         // files it has not seen) and no language servers.
-        let sub_ctx = executor::ToolContext::new(session_id, tool_ctx.workspace.clone(), None);
+        let sub_ctx = executor::ToolContext::new(session_id, tool_ctx.workspace.clone(), None).with_vision(tool_ctx.vision);
         let system = format!("{}{SUBAGENT_PROMPT}", env.system);
         let mut history = vec![ChatMessage::new(Role::User, prompt)];
         let mut calls_made = 0;
@@ -148,6 +148,7 @@ impl AgentRuntime {
                 let mut m = ChatMessage::new(Role::Tool, content);
                 m.tool_call_id = Some(call.id.clone());
                 m.tool_name = Some(call.name.clone());
+                m.images = sub_ctx.take_images(&call.id);
                 history.push(m);
             }
             if step + 1 == MAX_STEPS {
@@ -184,7 +185,10 @@ async fn subagent_tool(
     let check = policy.lock().unwrap_or_else(|e| e.into_inner()).check(&action);
     match check {
         CheckOutcome::Allowed => match executor::execute(&call.name, &args, ctx, cancel).await {
-            Ok(out) => out.result_for_model,
+            Ok(out) => {
+                ctx.stash_images(&call.id, out.images);
+                out.result_for_model
+            }
             Err(e) => format!("Error: {e:#}"),
         },
         CheckOutcome::NeedsApproval(req) => format!(

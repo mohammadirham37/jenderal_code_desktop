@@ -10,7 +10,7 @@ use futures::channel::mpsc;
 use futures::stream::BoxStream;
 use futures::StreamExt;
 use jcode_common::{
-    ModelCapabilities, ModelInfo, ModelRequest, Role, StopReason, StreamEvent,
+    ImageAttachment, ModelCapabilities, ModelInfo, ModelRequest, Role, StopReason, StreamEvent,
     TokenUsage,
 };
 use jcode_provider_core::{
@@ -59,7 +59,8 @@ impl OpenAiProvider {
         if let Some(sys) = &request.system {
             out.push(json!({"role": "system", "content": sys}));
         }
-        for m in &request.messages {
+        let mut tool_images: Vec<&ImageAttachment> = Vec::new();
+        for (i, m) in request.messages.iter().enumerate() {
             match m.role {
                 Role::System => out.push(json!({"role": "system", "content": m.content})),
                 Role::User if m.images.is_empty() => out.push(json!({"role": "user", "content": m.content})),
@@ -113,7 +114,22 @@ impl OpenAiProvider {
                         "tool_call_id": m.tool_call_id.clone().unwrap_or_default(),
                         "content": m.content,
                     }));
+                    tool_images.extend(m.images.iter());
                 }
+            }
+            // Tool messages carry text only on OpenAI-compatible APIs: images
+            // a tool returned (fs_read on a picture) follow the batch of tool
+            // results as one user message.
+            let next_is_tool = request.messages.get(i + 1).is_some_and(|n| n.role == Role::Tool);
+            if !tool_images.is_empty() && !next_is_tool {
+                let mut parts = vec![json!({"type": "text", "text": "Images returned by the tool calls above:"})];
+                for img in tool_images.drain(..) {
+                    parts.push(json!({
+                        "type": "image_url",
+                        "image_url": {"url": format!("data:{};base64,{}", img.mime, img.data)}
+                    }));
+                }
+                out.push(json!({"role": "user", "content": parts}));
             }
         }
         out
@@ -398,6 +414,40 @@ mod tests {
         assert_eq!(e.to_string(), "provider error (401 device_conflict) while calling chat completions: dikeluarkan");
         let e = extract_api_error(r#"{"error":{"message":"m","code":429}}"#, 429, "x");
         assert_eq!(e.to_string(), "provider error (429) while calling x: m");
+    }
+
+
+    fn tool_image_req() -> ModelRequest {
+        let mut call = ChatMessage::new(Role::Assistant, "");
+        call.tool_calls = vec![
+            jcode_common::ToolCall { id: "c1".into(), name: "fs_read".into(), arguments: "{\"path\":\"a.png\"}".into() },
+            jcode_common::ToolCall { id: "c2".into(), name: "fs_read".into(), arguments: "{\"path\":\"b.rs\"}".into() },
+        ];
+        let mut img = ChatMessage::new(Role::Tool, "Image a.png is attached");
+        img.tool_call_id = Some("c1".into());
+        img.tool_name = Some("fs_read".into());
+        img.images.push(jcode_common::ImageAttachment { mime: "image/png".into(), data: "AAAA".into() });
+        let mut text = ChatMessage::new(Role::Tool, "fn main() {}");
+        text.tool_call_id = Some("c2".into());
+        text.tool_name = Some("fs_read".into());
+        ModelRequest {
+            model: "m".into(),
+            messages: vec![ChatMessage::new(Role::User, "look"), call, img, text],
+            tools: vec![],
+            system: None,
+            temperature: None,
+            max_tokens: None,
+        }
+    }
+
+    #[test]
+    fn tool_images_follow_the_tool_results_as_a_user_message() {
+        let msgs = OpenAiProvider::convert_messages(&tool_image_req());
+        let roles: Vec<&str> = msgs.iter().map(|m| m["role"].as_str().unwrap()).collect();
+        assert_eq!(roles, ["user", "assistant", "tool", "tool", "user"]);
+        assert!(msgs[2]["content"].is_string());
+        let parts = msgs[4]["content"].as_array().unwrap();
+        assert_eq!(parts[1]["image_url"]["url"], "data:image/png;base64,AAAA");
     }
 
     #[test]

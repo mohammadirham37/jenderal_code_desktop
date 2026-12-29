@@ -11,6 +11,7 @@ pub mod question;
 pub mod retry;
 pub mod skills;
 pub mod subagent;
+pub mod tool_image;
 pub mod todo;
 pub mod web;
 
@@ -903,6 +904,7 @@ impl AgentRuntime {
 
         // Model pricing for cost estimates + context window for the budget.
         let model_info = db.get_model(&format!("{}/{}", provider_cfg.id, model_name)).ok().flatten();
+        tool_ctx = tool_ctx.with_vision(model_info.as_ref().and_then(|m| m.capabilities.vision));
         let history_budget = context::history_budget(
             model_info.as_ref().and_then(|m| m.capabilities.context_window),
             model_info.as_ref().and_then(|m| m.capabilities.max_output_tokens),
@@ -1225,7 +1227,7 @@ impl AgentRuntime {
 
             for (call, outcome_content) in tool_calls.iter().zip(outcomes) {
                 let tool_msg = MessageRecord {
-                    images: vec![],
+                    images: tool_ctx.take_images(&call.id),
                     id: new_id(),
                     session_id: session_id.into(),
                     role: Role::Tool,
@@ -1445,7 +1447,7 @@ impl AgentRuntime {
         let check = policy.lock().unwrap().check(&action);
         match check {
             CheckOutcome::Allowed => Ok(self
-                .run_tool(session_id, &call.name, &args, &run.id, tool_ctx, cancel, sink, db, assistant_id)
+                .run_tool(session_id, &call.id, &call.name, &args, &run.id, tool_ctx, cancel, sink, db, assistant_id)
                 .await),
             CheckOutcome::Denied(reason) => {
                 let msg = format!("Blocked by permission policy: {reason}");
@@ -1501,7 +1503,7 @@ impl AgentRuntime {
                             policy.lock().unwrap().grant(g);
                         }
                         Ok(self
-                            .run_tool(session_id, &call.name, &args, &run.id, tool_ctx, cancel, sink, db, assistant_id)
+                            .run_tool(session_id, &call.id, &call.name, &args, &run.id, tool_ctx, cancel, sink, db, assistant_id)
                             .await)
                     }
                     Decision::Denied { reason } => {
@@ -1585,6 +1587,7 @@ impl AgentRuntime {
     async fn run_tool(
         &self,
         session_id: &str,
+        call_id: &str,
         name: &str,
         args: &Value,
         run_id: &str,
@@ -1607,6 +1610,7 @@ impl AgentRuntime {
                     .ok();
                 emit_tool_update(sink, session_id, run_id, ToolRunStatus::Success, db).await;
                 let _ = assistant_id;
+                tool_ctx.stash_images(call_id, outcome.images);
                 outcome.result_for_model
             }
             Err(e) => {

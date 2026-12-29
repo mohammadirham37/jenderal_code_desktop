@@ -288,6 +288,7 @@ pub fn history_budget(context_window: Option<u64>, max_output_tokens: Option<u64
 pub fn prepare_history(history: &[ChatMessage], budget: usize) -> Vec<ChatMessage> {
     let mut msgs = sanitize_tool_pairs(merge_consecutive_user_messages(history.to_vec()));
     drop_reasoning_before_last_user(&mut msgs);
+    drop_tool_images_before_last_user(&mut msgs);
     let budget_chars = if budget == 0 { DEFAULT_HISTORY_CHARS } else { budget };
     let protect = PROTECTED_TOOL_CHARS.min(budget_chars / 2);
     truncate_old_tool_results(&mut msgs, protect, OLD_TOOL_RESULT_BYTES);
@@ -386,6 +387,19 @@ pub fn drop_reasoning_before_last_user(messages: &mut [ChatMessage]) {
     let last_user = messages.iter().rposition(|m| m.role == Role::User).unwrap_or(0);
     for m in &mut messages[..last_user] {
         m.reasoning = None;
+    }
+}
+
+/// Images a tool returned (`fs_read` on a picture) are sent only for the
+/// turn in progress; earlier ones would resend megabytes with every request.
+/// The tool result keeps a note so the model knows to read it again.
+pub fn drop_tool_images_before_last_user(messages: &mut [ChatMessage]) {
+    let last_user = messages.iter().rposition(|m| m.role == Role::User).unwrap_or(0);
+    for m in &mut messages[..last_user] {
+        if m.role == Role::Tool && !m.images.is_empty() {
+            m.images.clear();
+            m.content.push_str("\n(The image is no longer attached; read the file again to look at it.)");
+        }
     }
 }
 
